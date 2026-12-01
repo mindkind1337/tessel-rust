@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 236/282 (83.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 237/283 (83.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 19/203 (9.4%) |
+| Parcours inventoriés avec parité vérifiée | 20/203 (9.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les onglets des classeurs restent sous la grille en mode Compatibilité. Les deux interfaces indiquent le nombre exact de lignes omises. La grille Compatibilité réutilise les cellules décodées entre les rafraîchissements.
+L’ajustement des PDF à la largeur de la page la plus large a été comparé sur le même document dans Vue et les deux vues Rust.
 
-Deux classeurs de 5 003 lignes avec une feuille vide, dont un ODS à lignes et cellules répétées. Comparaison Vue/Rust de la limite de 5 000, des valeurs, du pied de page et des changements de feuille.
+Deux pages de dimensions différentes, trois largeurs de volet et trois niveaux de zoom. Comparaison en Chromium avec pdf.js et dans Rust avec le moteur PDF en processus isolé.
 
 ## Travail ouvert
 
@@ -41,6 +41,7 @@ Deux classeurs de 5 003 lignes avec une feuille vide, dont un ODS à lignes et c
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-232-743811 | Adapter le rendu PDF à la densité de pixels et vérifier le zoom, le défilement et le changement de document (P15-02) | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -63,7 +64,6 @@ Deux classeurs de 5 003 lignes avec une feuille vide, dont un ODS à lignes et c
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
-| task-226-939453 | Comparer l’ajustement à la page PDF la plus large et le redimensionnement du volet (P15-01) | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -104,7 +104,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
-| Documents | 13 | 5 | 5/13 (38%) | HTML trust, PDF, images, Markdown, office documents |
+| Documents | 13 | 6 | 6/13 (46%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
@@ -167,7 +167,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P05-10](docs/parity/FILES_EDITOR.md) | Sort, filter and collapse nested Outline symbols. Move the caret, then change the file. | À confirmer | À vérifier |
 | [P05-11](docs/parity/FILES_EDITOR.md) | Scroll a deep tree and inspect Open Editors with preview, dirty and browser tabs. | À confirmer | À vérifier |
 | [P05-12](docs/parity/FILES_EDITOR.md) | Navigate breadcrumbs in a local source file and a file on an SSH host. | À confirmer | À vérifier |
-| [P15-01](docs/parity/DOCUMENTS.md) | Ouvrir un PDF multipage dont les pages ont des largeurs différentes. | À confirmer | À vérifier |
+| [P15-01](docs/parity/DOCUMENTS.md) | Ouvrir un PDF multipage dont les pages ont des largeurs différentes. | Oui | Oui |
 | [P15-02](docs/parity/DOCUMENTS.md) | Faire défiler un PDF long, zoomer et changer de document pendant le rendu. | À confirmer | À vérifier |
 | [P15-03](docs/parity/DOCUMENTS.md) | Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA. | À confirmer | À vérifier |
 | [P15-04](docs/parity/DOCUMENTS.md) | Ouvrir un DOCX avec titres, listes imbriquées, tableau et liens. | Oui | Oui |

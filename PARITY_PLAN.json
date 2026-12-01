@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "b9d1345",
+  "last_verified_rust_commit": "69045f3",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -413,6 +413,13 @@
       "completed": "Les onglets des classeurs restent sous la grille en mode Compatibilité. Les deux interfaces indiquent le nombre exact de lignes omises. La grille Compatibilité réutilise les cellules décodées entre les rafraîchissements.",
       "validation": "Deux classeurs de 5 003 lignes avec une feuille vide, dont un ODS à lignes et cellules répétées. Comparaison Vue/Rust de la limite de 5 000, des valeurs, du pied de page et des changements de feuille.",
       "remaining": "Les parcours PDF et les autres scénarios ouverts restent à valider."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b619",
+      "completed": "L’ajustement des PDF à la largeur de la page la plus large a été comparé sur le même document dans Vue et les deux vues Rust.",
+      "validation": "Deux pages de dimensions différentes, trois largeurs de volet et trois niveaux de zoom. Comparaison en Chromium avec pdf.js et dans Rust avec le moteur PDF en processus isolé.",
+      "remaining": "Le défilement d’un document long, la netteté en haute densité et les autres parcours PDF restent suivis séparément."
     }
   ],
   "domains": [
@@ -1158,9 +1165,14 @@
       "domain": "P15",
       "scenario": "Ouvrir un PDF multipage dont les pages ont des largeurs différentes.",
       "acceptance": "Vérifier le nombre de pages, l’ajustement à la plus large et le recalcul après redimensionnement.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_pdf_width.mjs",
+        "src/pdf/continuous.rs::mixed_pdf_worker_and_both_viewports_refit_on_resize"
+      ]
     },
     {
       "id": "P15-02",

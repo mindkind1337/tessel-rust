@@ -45,3 +45,11 @@ Les tests Rust vérifient le texte, la plage cliquable et l’adresse affichée 
 ## P15-07 — Classeurs XLSX et ODS
 
 Les deux [classeurs de comparaison](../../tests/fixtures/workbooks) contiennent une feuille Data de 5 003 lignes à deux colonnes et une feuille Blank vide. L’ODS utilise la répétition OpenDocument pour les lignes et les cellules. Le [test Vue](../../tests/fixtures/vue_workbook_rows.spec.js) vérifie la mention lecture seule, les colonnes A et B, les deux valeurs de la ligne 5 000, le nombre de lignes omises et le passage à la feuille vide puis le retour à Data. Pour le rejouer dans le clone de référence, définir TESSEL_WORKBOOK_FIXTURES sur le dossier des classeurs. Les tests Rust lisent les deux mêmes archives. Ils vérifient les valeurs de la dernière ligne visible et les trois lignes supplémentaires. Dans GPUI et Compatibilité, un clic ouvre la feuille vide et masque l’avis. Un clic sur Data réaffiche la grille avec l’avis.
+
+## P15-01 — PDF à pages de largeurs différentes
+
+Le [PDF synthétique](../../tests/fixtures/pdf/mixed-widths.pdf) contient deux pages de 300 × 180 et 600 × 320 points. À une densité de 1, les largeurs de volet de 648, 948 et 348 pixels donnent respectivement 100 %, 150 % et 50 %. La page étroite conserve la moitié de la largeur de la seconde page.
+
+Le [test Vue dans Chromium](../../tests/fixtures/vue_pdf_width.mjs) monte le composant PdfView du clone de référence, fournit les octets du PDF à son lecteur et utilise le worker de pdf.js. Il vérifie le nombre de pages, le zoom, les dimensions des canevas et un pixel coloré sur chaque page après redimensionnement. Pour le rejouer, copier le script à la racine du clone Vue avec ses dépendances installées, définir TESSEL_CHROMIUM sur l’exécutable Chromium et TESSEL_PDF_FIXTURE sur le PDF synthétique, puis lancer le script avec Node.
+
+Côté Rust, le test ouvre le même fichier dans les deux vues, attend le rendu isolé des pages et vérifie les dimensions des images GPUI ainsi que celles des textures et des rectangles dessinés en mode Compatibilité à chaque largeur.

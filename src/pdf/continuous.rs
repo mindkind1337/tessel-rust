@@ -243,6 +243,66 @@ mod tests {
     }
 
     #[test]
+    fn mixed_pdf_worker_and_both_viewports_refit_on_resize() {
+        use std::time::Instant;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mixed-widths.pdf");
+        std::fs::write(
+            &path,
+            include_bytes!("../../tests/fixtures/pdf/mixed-widths.pdf"),
+        )
+        .unwrap();
+        let mut native = PdfView::open(&path).unwrap();
+        let mut compat = PdfView::open(&path).unwrap();
+        let ctx = egui::Context::default();
+        for (width, scale) in [(648., 1.), (948., 1.5), (348., 0.5)] {
+            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 850.));
+            native.set_native_viewport(viewport);
+            let deadline = Instant::now() + Duration::from_secs(30);
+            loop {
+                let summary = native.gpui_poll_summary();
+                assert!(summary.error.is_empty(), "{}", summary.error);
+                let frame = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(viewport),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default()
+                            .frame(egui::Frame::NONE)
+                            .show(ctx, |ui| compat.show(ui));
+                    },
+                );
+                assert!(compat.error.is_empty(), "{}", compat.error);
+                if !summary.busy && compat.pending.is_none() {
+                    assert_eq!((summary.pages, summary.scale), (2, scale));
+                    assert_eq!((compat.pages, compat.effective_scale()), (2, scale));
+                    assert_eq!(summary.visible.len(), 2);
+                    let meshes = ctx.tessellate(frame.shapes, frame.pixels_per_point);
+                    for (index, (w, h)) in [(300., 180.), (600., 320.)].into_iter().enumerate() {
+                        let size = egui::vec2(w * scale, h * scale);
+                        let page = &summary.visible[index];
+                        assert_eq!(page.rect.size(), size);
+                        assert_eq!(
+                            page.pixels.as_ref().unwrap().as_bytes(0).unwrap().len(),
+                            size.x as usize * size.y as usize * 4
+                        );
+                        let texture = &compat.continuous.textures[&index].1;
+                        assert_eq!(texture.size(), [size.x as usize, size.y as usize]);
+                        assert!(meshes.iter().any(|p| matches!(&p.primitive,egui::epaint::Primitive::Mesh(m) if m.texture_id == texture.id() && m.calc_bounds().size() == size)));
+                    }
+                    break;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "PDF worker did not finish at width {width}"
+                );
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+    }
+
+    #[test]
     fn scrolling_between_different_page_sizes_keeps_both_original_textures() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("original.pdf");

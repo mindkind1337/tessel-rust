@@ -1,1 +1,2 @@
 resources/host/**/tessel-host-* binary
+tests/fixtures/pdf/*.pdf binary

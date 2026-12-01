@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 6,
-    "Doing": 23,
+    "To do": 7,
+    "Doing": 22,
     "Review": 17,
-    "Done": 236
+    "Done": 237
   },
   "open": [
     {
@@ -37,6 +37,11 @@
       "state": "To do",
       "id": "task-145-123205",
       "title": "Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue"
+    },
+    {
+      "state": "To do",
+      "id": "task-232-743811",
+      "title": "Adapter le rendu PDF à la densité de pixels et vérifier le zoom, le défilement et le changement de document (P15-02)"
     },
     {
       "state": "Doing",
@@ -147,11 +152,6 @@
       "state": "Doing",
       "id": "task-212-935354",
       "title": "Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11)"
-    },
-    {
-      "state": "Doing",
-      "id": "task-226-939453",
-      "title": "Comparer l’ajustement à la page PDF la plus large et le redimensionnement du volet (P15-01)"
     },
     {
       "state": "Review",
