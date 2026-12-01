@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "cc64c96",
+  "last_verified_rust_commit": "65e4d6f",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -315,6 +315,13 @@
       "completed": "Les deux listes SSH affichent le compte, le serveur, le port et le fichier d’identité configuré. La fiche de modification affiche le libellé et la destination du brouillon. Deux comptes portant le même nom restent identifiables.",
       "validation": "Les 27 tests Vue du formulaire et du panneau, les 12 tests du panneau Compatibility et les 8 tests Rust du profil SSH passent. Un clic sur Modifier dans GPUI ouvre le deuxième compte. Les deux captures Windows sont publiées.",
       "remaining": "Le scénario de présentation SSH-08 est validé. Les états de connexion, les erreurs d’accès et les reconnexions ont leurs propres critères dans le suivi SSH."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b605",
+      "completed": "Les profils SSH importés affichent les paramètres de leur bloc Host. Un profil modifié manuellement conserve ses paramètres après synchronisation.",
+      "validation": "Comparaison avec 48 tests Vue, tests de configuration Rust et parcours de modification dans GPUI et Compatibility.",
+      "remaining": "SSH-06 reste ouvert pour les doublons et la limite de profils."
     }
   ],
   "domains": [
@@ -586,10 +593,16 @@
       "id": "SSH-05",
       "domain": "P08",
       "scenario": "Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import.",
-      "acceptance": "Rust checks alias replacement and removed-alias retention. Compare import of a stanza with HostName/User/Port/IdentityFile to the resolved values actually shown. Verify explicit import restores a removed alias exactly once.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/SSH.md"
+      "acceptance": "Import resolved fields, retain the alias when its endpoint is unchanged, drop it when the host is replaced, and restore a removed alias once on explicit import.",
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/SSH.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/SSH.md",
+        "src/app/gpui_bridge.rs::ssh_import_edit_refresh_remove_and_readopt_the_same_alias",
+        "tests/ui_ssh_hosts_panel.rs::editing_an_imported_alias_preserves_or_replaces_its_destination",
+        "src/host_actions.rs::import_refreshes_only_config_profiles_and_preserves_the_store_on_error"
+      ]
     },
     {
       "id": "SSH-06",

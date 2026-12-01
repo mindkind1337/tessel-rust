@@ -1,5 +1,6 @@
-//! Bounded discovery of concrete Host aliases; OpenSSH owns all connection options.
+//! Bounded import of concrete Host profiles. OpenSSH resolves unedited aliases at connection time.
 //! Include handling follows the retained Tessel parser. No commands are evaluated.
+use crate::ssh_profile::{Profile, Source};
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
@@ -16,9 +17,115 @@ pub(crate) const KEEPALIVE_COUNT: &str = "ServerAliveCountMax=12";
 
 #[derive(Default, Debug)]
 pub struct Discovery {
-    pub aliases: Vec<String>,
+    pub profiles: Vec<Profile>,
     pub truncated: bool,
     pub skipped_files: usize,
+}
+
+#[derive(Default)]
+struct HostBlock {
+    aliases: Vec<String>,
+    hostname: Option<String>,
+    port: Option<u16>,
+    user: Option<String>,
+    identity_file: Option<String>,
+    proxy_command: Option<String>,
+    jump_host: Option<String>,
+}
+
+fn identity_path(value: String, home: &Path, program_data: Option<PathBuf>) -> String {
+    let root_and_tail = value
+        .strip_prefix('~')
+        .map(|tail| (home, tail))
+        .or_else(|| {
+            program_data
+                .as_deref()
+                .zip(value.strip_prefix("__PROGRAMDATA__"))
+        });
+    if let Some((root, tail)) = root_and_tail
+        && (tail.is_empty() || tail.starts_with(['/', '\\']))
+    {
+        let mut path = root.to_owned();
+        for part in tail.split(['/', '\\']).filter(|part| !part.is_empty()) {
+            path.push(part);
+        }
+        return path.to_string_lossy().into_owned();
+    }
+    value
+}
+
+// The reference reads the leading decimal integer and uses 22 for zero or missing digits.
+fn config_port(value: &str) -> u16 {
+    let digits = value.strip_prefix(['-', '+']).unwrap_or(value);
+    let count = digits.bytes().take_while(u8::is_ascii_digit).count();
+    let digits = digits[..count].trim_start_matches('0');
+    if digits.is_empty() {
+        return 22;
+    }
+    if value.starts_with('-') {
+        return 0;
+    }
+    digits.parse().unwrap_or(0)
+}
+
+impl HostBlock {
+    fn finish(self, discovery: &mut Discovery) {
+        for alias in self.aliases {
+            let profile = Profile {
+                host: self
+                    .hostname
+                    .as_ref()
+                    .filter(|host| !host.is_empty())
+                    .unwrap_or(&alias)
+                    .clone(),
+                label: alias.clone(),
+                config_host: alias,
+                port: self.port.unwrap_or(22),
+                username: self.user.clone().unwrap_or_default(),
+                identity_file: self.identity_file.clone().unwrap_or_default(),
+                jump_host: self.jump_host.clone().unwrap_or_default(),
+                proxy_command: self.proxy_command.clone().unwrap_or_default(),
+                source: Source::SshConfig,
+            };
+            if let Ok(profile) = profile.checked() {
+                discovery.profiles.push(profile);
+            }
+        }
+    }
+
+    fn option(&mut self, key: &str, raw: &str, home: &Path) {
+        if self.aliases.is_empty() {
+            return;
+        }
+        let first = || arguments(raw).into_iter().next().unwrap_or_default();
+        match key.to_ascii_lowercase().as_str() {
+            "hostname" => {
+                self.hostname.get_or_insert_with(first);
+            }
+            "user" => {
+                self.user.get_or_insert_with(first);
+            }
+            "port" => {
+                self.port.get_or_insert_with(|| config_port(&first()));
+            }
+            "identityfile" => {
+                self.identity_file.get_or_insert_with(|| {
+                    identity_path(
+                        first(),
+                        home,
+                        std::env::var_os("ProgramData").map(PathBuf::from),
+                    )
+                });
+            }
+            "proxycommand" => {
+                self.proxy_command.get_or_insert_with(|| raw.to_owned());
+            }
+            "proxyjump" => {
+                self.jump_host.get_or_insert_with(first);
+            }
+            _ => {}
+        }
+    }
 }
 
 struct Scan<'a> {
@@ -28,6 +135,7 @@ struct Scan<'a> {
     result: Discovery,
     cache: HashMap<PathBuf, Option<String>>,
     seen_aliases: HashSet<String>,
+    block: HostBlock,
     expansions: usize,
     files: usize,
     read_bytes: usize,
@@ -50,6 +158,7 @@ fn discover_with_identity(home: &Path, identity: crate::system_identity::Identit
         result: Default::default(),
         cache: Default::default(),
         seen_aliases: Default::default(),
+        block: Default::default(),
         expansions: 0,
         files: 0,
         read_bytes: 0,
@@ -61,6 +170,7 @@ fn discover_with_identity(home: &Path, identity: crate::system_identity::Identit
     };
     let file = scan.root.join("config");
     scan.expand(&file, &mut HashSet::new());
+    scan.block.finish(&mut scan.result);
     scan.result
 }
 
@@ -193,21 +303,26 @@ impl Scan<'_> {
                         }
                     }
                 } else if key.eq_ignore_ascii_case("host") {
+                    std::mem::take(&mut self.block).finish(&mut self.result);
                     for alias in arguments(value) {
                         if alias.starts_with('!')
                             || alias.contains(['*', '?'])
-                            || crate::workspace::validate_host(&alias).is_err()
+                            || !crate::ssh_profile::valid_config_alias(&alias)
                         {
                             continue;
                         }
                         if self.seen_aliases.insert(alias.clone()) {
-                            if self.result.aliases.len() >= 1000 {
+                            if self.seen_aliases.len() > 1000 {
                                 self.result.truncated = true;
                                 break;
                             }
-                            self.result.aliases.push(alias);
+                            self.block.aliases.push(alias);
                         }
                     }
+                } else if key.eq_ignore_ascii_case("match") {
+                    std::mem::take(&mut self.block).finish(&mut self.result);
+                } else {
+                    self.block.option(key, value, self.home);
                 }
             }
         }
@@ -529,7 +644,7 @@ fn glob_match(pattern: &str, name: &str, work: &mut usize) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn includes_quotes_comments_cycles_and_keys_are_handled_without_copying_options() {
+    fn includes_quotes_comments_cycles_and_keys_are_handled_without_running_commands() {
         let dir = tempfile::tempdir().unwrap();
         let ssh = dir.path().join(".ssh");
         fs::create_dir_all(ssh.join("conf.d")).unwrap();
@@ -546,9 +661,88 @@ mod tests {
         )
         .unwrap();
         let result = discover(dir.path());
-        assert_eq!(result.aliases, ["main", "alias", "included", "last"]);
+        assert_eq!(
+            result
+                .profiles
+                .iter()
+                .map(|p| p.config_host.as_str())
+                .collect::<Vec<_>>(),
+            ["main", "alias", "included", "last"]
+        );
         assert!(!result.truncated);
     }
+    #[test]
+    fn config_profiles_follow_block_boundaries_and_first_values_across_includes() {
+        let dir = tempfile::tempdir().unwrap();
+        let ssh = dir.path().join(".ssh");
+        fs::create_dir_all(&ssh).unwrap();
+        fs::write(
+            ssh.join("config"),
+            "Host one two
+  Include local-options
+  User ignored
+Match all
+  Port 33
+Host three
+Host *
+  User wildcard
+Host one
+  HostName duplicate
+",
+        )
+        .unwrap();
+        fs::write(
+            ssh.join("local-options"),
+            r#"HostName example.org
+User deploy
+Port=2222
+IdentityFile "~/demo key"
+IdentityFile ignored
+ProxyJump gateway
+"#,
+        )
+        .unwrap();
+        let result = discover(dir.path());
+        assert_eq!(result.profiles.len(), 3);
+        for p in &result.profiles[..2] {
+            assert_eq!(
+                (&*p.host, &*p.username, p.port, &*p.jump_host),
+                ("example.org", "deploy", 2222, "gateway")
+            );
+            assert_eq!(Path::new(&p.identity_file), dir.path().join("demo key"));
+            assert_eq!(p.argv().unwrap(), ["--", &p.config_host]);
+        }
+        assert_eq!(result.profiles[2].host, "three");
+        assert_eq!(result.profiles[2].port, 22);
+        assert!(result.profiles[2].username.is_empty());
+    }
+
+    #[test]
+    fn import_keeps_valid_unicode_aliases_and_skips_out_of_range_ports() {
+        let dir = tempfile::tempdir().unwrap();
+        let ssh = dir.path().join(".ssh");
+        fs::create_dir(&ssh).unwrap();
+        fs::write(
+            ssh.join("config"),
+            "Host équipe
+ HostName example.org
+ Port +02222
+Host invalid
+ Port 65536
+Host fallback
+ Port no
+",
+        )
+        .unwrap();
+        let profiles = discover(dir.path()).profiles;
+        assert_eq!(profiles.len(), 2);
+        assert_eq!(
+            (profiles[0].config_host.as_str(), profiles[0].port),
+            ("équipe", 2222)
+        );
+        assert_eq!(profiles[1].port, 22);
+    }
+
     #[test]
     fn broad_include_and_repeated_expansion_are_bounded() {
         let dir = tempfile::tempdir().unwrap();
@@ -557,7 +751,14 @@ mod tests {
         fs::write(ssh.join("config"), "Include one\n".repeat(300)).unwrap();
         fs::write(ssh.join("one"), "Host discovered\n").unwrap();
         let result = discover(dir.path());
-        assert_eq!(result.aliases, ["discovered"]);
+        assert_eq!(
+            result
+                .profiles
+                .iter()
+                .map(|p| p.config_host.as_str())
+                .collect::<Vec<_>>(),
+            ["discovered"]
+        );
         assert!(result.truncated);
     }
     #[test]
@@ -594,7 +795,14 @@ mod tests {
         )
         .unwrap();
         let result = discover(dir.path());
-        assert_eq!(result.aliases, ["available"]);
+        assert_eq!(
+            result
+                .profiles
+                .iter()
+                .map(|p| p.config_host.as_str())
+                .collect::<Vec<_>>(),
+            ["available"]
+        );
         assert_eq!(result.skipped_files, 1);
     }
 
@@ -610,7 +818,14 @@ mod tests {
         }
         let result = discover(dir.path());
         assert!(result.truncated);
-        assert_eq!(result.aliases, ["alias0", "alias1", "alias2", "alias3"]);
+        assert_eq!(
+            result
+                .profiles
+                .iter()
+                .map(|p| p.config_host.as_str())
+                .collect::<Vec<_>>(),
+            ["alias0", "alias1", "alias2", "alias3"]
+        );
     }
     #[test]
     fn env_and_token_expansion_stop_before_an_oversized_allocation() {
@@ -680,10 +895,17 @@ mod tests {
             uid: Some("42".into()),
         };
         let result = discover_with_identity(dir.path(), identity);
-        assert_eq!(result.aliases, ["from_identity"]);
+        assert_eq!(
+            result
+                .profiles
+                .iter()
+                .map(|p| p.config_host.as_str())
+                .collect::<Vec<_>>(),
+            ["from_identity"]
+        );
         assert!(!result.truncated);
         let unavailable = discover_with_identity(dir.path(), Default::default());
-        assert!(unavailable.aliases.is_empty());
+        assert!(unavailable.profiles.is_empty());
         assert_eq!(unavailable.skipped_files, 1);
     }
 }

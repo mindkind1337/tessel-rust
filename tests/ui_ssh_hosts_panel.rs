@@ -1624,3 +1624,73 @@ fn saved_host_card_and_edit_heading_distinguish_two_accounts() {
         "Editing Lab · audit@lab.example:2200"
     ));
 }
+
+#[test]
+fn editing_an_imported_alias_preserves_or_replaces_its_destination() {
+    let mut spec = SshHostSpec::new("lab", "");
+    spec.profile = Some(Box::new(ssh_profile::Profile {
+        label: "Lab".into(),
+        host: "lab.example".into(),
+        config_host: "lab".into(),
+        port: 2222,
+        username: "deploy".into(),
+        identity_file: "C:/keys/demo".into(),
+        source: ssh_profile::Source::SshConfig,
+        ..Default::default()
+    }));
+    let rows = [SshHostRow::new(spec.clone())];
+    for changed in [false, true] {
+        let ctx = egui::Context::default();
+        let mut panel = SshHostsPanel::new();
+        panel.open_edit(0, spec.clone());
+        let mut frame = |events| {
+            run_panel_frame(
+                &ctx,
+                Vec2::new(1200., 1100.),
+                events,
+                &mut panel,
+                SshHostsInput {
+                    hosts: &rows,
+                    loaded: true,
+                    loading: false,
+                    load_error: None,
+                    notice: None,
+                    french: false,
+                    capabilities: SshHostsCapabilities::native_openssh(),
+                },
+            )
+        };
+        let (_, shapes) = frame(vec![]);
+        for field in ["lab.example", "deploy", "2222", "C:/keys/demo"] {
+            assert!(has_painted_text(&shapes, field), "{field}");
+        }
+        if changed {
+            frame(key_press_release(Key::A, Modifiers::COMMAND));
+            frame(vec![egui::Event::Text("new.example".into())]);
+        }
+        let (action, _) = frame(key_press_release(Key::Enter, Modifiers::NONE));
+        let Some(SshHostsAction::Save { replacement, .. }) = action else {
+            panic!("Missing edit result");
+        };
+        let profile = replacement.profile.unwrap();
+        if changed {
+            assert_eq!(profile.config_host, "new.example");
+            assert_eq!(
+                profile.argv().unwrap(),
+                [
+                    "-p",
+                    "2222",
+                    "-l",
+                    "deploy",
+                    "-i",
+                    "C:/keys/demo",
+                    "--",
+                    "new.example"
+                ]
+            );
+        } else {
+            assert_eq!(profile.source, ssh_profile::Source::SshConfig);
+            assert_eq!(profile.argv().unwrap(), ["--", "lab"]);
+        }
+    }
+}

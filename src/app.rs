@@ -10719,7 +10719,7 @@ impl Tessel {
                         crate::host_actions::sync_config(
                             &mut self.state,
                             store,
-                            &discovery.aliases,
+                            &discovery.profiles,
                             re_adopt,
                         )
                     });

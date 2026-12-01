@@ -8,7 +8,7 @@ Audited on November 30, 2026 against Vue `36f02bab` and published Rust `3c21800`
 | SSH-02 | Add a manual host. Inspect defaults before typing. | Vue uses port 22, persistence enabled and daemon disabled. Rust daemon defaults enabled. Record the intentional product difference until resolved. |
 | SSH-03 | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | Verified in b603. The reference and both Rust forms expand valid endpoints on blur and reject an invalid port on submission. See the comparison below. |
 | SSH-04 | Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field. | GPUI has a save/restore test. Compatibility at b565 exposes alias/folder and session switches. Capture actual keyboard/pointer input, both locales, collapsed and expanded views and small windows. |
-| SSH-05 | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | Rust checks alias replacement and removed-alias retention. Compare import of a stanza with HostName/User/Port/IdentityFile to the resolved values actually shown. Verify explicit import restores a removed alias exactly once. |
+| SSH-05 | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | Import resolved fields, retain the alias when its endpoint is unchanged, drop it when the host is replaced, and restore a removed alias once on explicit import. |
 | SSH-06 | Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store. | Vue main add appends validated records up to 500. Rust rejects duplicate connection/folder pairs and permits 1000 entries. Verify through each Settings entry point and reconcile the differences. |
 | SSH-07 | Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen. | Vue explicitly traps Tab and checks dirty state on backdrop. Compare both renderers, including a held Escape inside the Settings modal. Save errors should clear upon changing the offending field. |
 | SSH-08 | Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server. | Verified in b604 for both Rust renderers. See the two-account comparison below. |
@@ -67,3 +67,7 @@ Dans Vue `36f02bab`, modifier le nom d’utilisateur actualise le résumé. Modi
 | Liste GPUI | Modification du deuxième compte |
 |---|---|
 | ![Comptes SSH distincts](captures/2026-12-01/gpui-ssh-account-list.png) | ![Compte et destination dans le formulaire](captures/2026-12-01/gpui-ssh-account-edit.png) |
+
+### SSH-05 — Importer et modifier un alias
+
+Les tests utilisent une configuration temporaire avec HostName, User, Port et IdentityFile. Les deux formulaires affichent les valeurs importées. OpenSSH reçoit encore l’alias pour une connexion sans modification. Modifier le nom d’hôte remplace la destination. Une synchronisation actualise les profils issus de la configuration et conserve les profils manuels, y compris les anciens profils sans provenance enregistrée. Dans GPUI, un alias supprimé reste absent après synchronisation et revient une seule fois après import explicite.

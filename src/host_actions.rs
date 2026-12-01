@@ -1,5 +1,6 @@
 //! Host metadata mutations only. Never reads credentials or opens a connection.
-use crate::workspace::{Host, Result, Store, Workspace, validate_host};
+use crate::ssh_profile::{Profile, Source};
+use crate::workspace::{Host, Result, Store, Workspace};
 
 pub const MAX_HOSTS: usize = 1000;
 
@@ -34,20 +35,46 @@ pub fn persist(
 pub fn sync_config(
     state: &mut Workspace,
     store: &Store,
-    aliases: &[String],
+    profiles: &[Profile],
     re_adopt: bool,
 ) -> Result<usize> {
     let mut next = state.clone();
     if re_adopt {
         next.removed_ssh_aliases.clear();
     }
-    let aliases: Vec<_> = aliases
-        .iter()
-        .filter(|alias| !next.removed_ssh_aliases.contains(alias))
-        .cloned()
-        .collect();
-    let added = import_aliases(&mut next.hosts, &aliases)?;
-    if added != 0 || next.removed_ssh_aliases != state.removed_ssh_aliases {
+    let mut added = 0;
+    for profile in profiles {
+        if next.removed_ssh_aliases.contains(&profile.config_host) {
+            continue;
+        }
+        if let Some(host) = next
+            .hosts
+            .iter_mut()
+            .find(|h| h.alias == profile.config_host)
+        {
+            if let Some(saved) = host
+                .profile
+                .as_mut()
+                .filter(|p| p.source == Source::SshConfig)
+            {
+                let label = saved.label.clone();
+                **saved = profile.clone();
+                saved.label = label;
+            }
+            continue;
+        }
+        save(
+            &mut next.hosts,
+            None,
+            Host {
+                alias: profile.config_host.clone(),
+                profile: Some(Box::new(profile.clone())),
+                ..Default::default()
+            },
+        )?;
+        added += 1;
+    }
+    if next.hosts != state.hosts || next.removed_ssh_aliases != state.removed_ssh_aliases {
         store.save(&next)?;
         state.hosts = next.hosts;
         state.removed_ssh_aliases = next.removed_ssh_aliases;
@@ -133,30 +160,6 @@ pub fn remove(hosts: &mut Vec<Host>, index: usize, expected: &Host) -> Result<()
     Ok(())
 }
 
-/// Explicit import preserves existing manual targets and never partially applies a failed batch.
-pub fn import_aliases(hosts: &mut Vec<Host>, aliases: &[String]) -> Result<usize> {
-    let mut next = hosts.clone();
-    let mut added = 0;
-    for alias in aliases {
-        validate_host(alias)?;
-        if next.iter().any(|host| host.alias == *alias) {
-            continue;
-        }
-        save(
-            &mut next,
-            None,
-            Host {
-                alias: alias.clone(),
-                folder: String::new(),
-                ..Default::default()
-            },
-        )?;
-        added += 1;
-    }
-    *hosts = next;
-    Ok(added)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,27 +171,58 @@ mod tests {
         }
     }
 
+    fn imported(alias: &str) -> Profile {
+        Profile {
+            config_host: alias.to_owned(),
+            host: alias.to_owned(),
+            label: alias.to_owned(),
+            source: Source::SshConfig,
+            ..Default::default()
+        }
+    }
+
     #[test]
-    fn config_import_keeps_manual_folders_and_rolls_back_a_failed_batch() {
-        let mut hosts = vec![host("existing", "/srv/custom")];
+    fn import_refreshes_only_config_profiles_and_preserves_the_store_on_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, mut state) = Store::open(dir.path()).unwrap();
+        state.hosts.push(host("manual", "/custom"));
+        let mut profile = imported("lab");
+        profile.host = "first.example".into();
         assert_eq!(
-            import_aliases(&mut hosts, &["existing".into(), "new".into(), "new".into()]).unwrap(),
+            sync_config(
+                &mut state,
+                &store,
+                &[imported("manual"), profile.clone()],
+                false
+            )
+            .unwrap(),
             1
         );
-        assert_eq!(hosts.len(), 2);
-        assert_eq!(hosts[0], host("existing", "/srv/custom"));
-        assert_eq!(hosts[1].alias, "new");
-        assert!(hosts[1].folder.is_empty());
-        assert!(hosts[1].target_id.is_some());
-        let before = hosts.clone();
-        assert!(import_aliases(&mut hosts, &["valid".into(), "-bad".into()]).is_err());
-        assert_eq!(hosts, before);
-        hosts = (0..MAX_HOSTS - 1)
-            .map(|i| host(&format!("host{i}"), ""))
-            .collect();
-        let before = hosts.clone();
-        assert!(import_aliases(&mut hosts, &["one".into(), "two".into()]).is_err());
-        assert_eq!(hosts, before);
+        let id = state.hosts[1].target_id.clone();
+        profile.host = "second.example".into();
+        profile.port = 2222;
+        assert_eq!(
+            sync_config(&mut state, &store, std::slice::from_ref(&profile), false).unwrap(),
+            0
+        );
+        assert_eq!(state.hosts[1].target_id, id);
+        assert_eq!(state.hosts[1].profile.as_deref(), Some(&profile));
+        assert_eq!(state.hosts[1].connection_args().unwrap(), ["--", "lab"]);
+        assert_eq!(state.hosts[0], host("manual", "/custom"));
+        let before = state.hosts.clone();
+        assert!(
+            sync_config(
+                &mut state,
+                &store,
+                &[imported("valid"), imported("-bad")],
+                true
+            )
+            .is_err()
+        );
+        assert_eq!(state.hosts, before);
+        drop(store);
+        let (_store, restored) = Store::open(dir.path()).unwrap();
+        assert_eq!(restored.hosts, before);
     }
 
     #[test]
@@ -362,7 +396,7 @@ mod tests {
     fn passive_sync_remembers_removed_and_renamed_aliases_across_restart() {
         let dir = tempfile::tempdir().unwrap();
         let (store, mut state) = Store::open(dir.path()).unwrap();
-        let aliases = vec!["lab".into(), "office".into()];
+        let aliases = vec![imported("lab"), imported("office")];
         assert_eq!(sync_config(&mut state, &store, &aliases, false).unwrap(), 2);
         let lab = state.hosts[0].clone();
         persist(&mut state, &store, |hosts| {
@@ -398,7 +432,7 @@ mod tests {
         let (store, mut state) = Store::open(dir.path()).unwrap();
         state.removed_ssh_aliases = vec!["lab".into()];
         std::fs::create_dir(dir.path().join("workspace.json")).unwrap();
-        assert!(sync_config(&mut state, &store, &["lab".into()], true).is_err());
+        assert!(sync_config(&mut state, &store, &[imported("lab")], true).is_err());
         assert!(state.hosts.is_empty());
         assert_eq!(state.removed_ssh_aliases, ["lab"]);
         std::fs::remove_dir(dir.path().join("workspace.json")).unwrap();
@@ -408,7 +442,7 @@ mod tests {
         .unwrap();
         assert!(state.removed_ssh_aliases.is_empty());
         assert_eq!(
-            sync_config(&mut state, &store, &["lab".into()], false).unwrap(),
+            sync_config(&mut state, &store, &[imported("lab")], false).unwrap(),
             0
         );
         assert_eq!(state.hosts[0].folder, "/manual");

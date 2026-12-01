@@ -12615,7 +12615,7 @@ mod panel_snapshot_tests {
         std::fs::create_dir(&config).unwrap();
         std::fs::write(
             config.join("config"),
-            "Host lab office\n  HostName localhost\nHost *\n  Port 22\n",
+            "Host lab office\n  HostName localhost\n User deploy\n Port 2222\n IdentityFile ~/.ssh/demo-key\nHost *\n  Port 22\n",
         )
         .unwrap();
         let state = dir.path().join("state");
@@ -12644,11 +12644,111 @@ mod panel_snapshot_tests {
         let restored = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
         let hosts = &restored.state.hosts;
         assert_eq!(hosts.len(), 2);
-        assert!(hosts.iter().any(|h| h.alias == "office"));
+        let office = hosts.iter().find(|h| h.alias == "office").unwrap();
+        let profile = office.profile.as_deref().unwrap();
+        assert_eq!(
+            (
+                profile.host.as_str(),
+                profile.username.as_str(),
+                profile.port
+            ),
+            ("localhost", "deploy", 2222)
+        );
+        assert_eq!(
+            std::path::Path::new(&profile.identity_file),
+            dir.path().join(".ssh/demo-key")
+        );
+        assert_eq!(office.connection_args().unwrap(), ["--", "office"]);
         assert!(
             hosts
                 .iter()
                 .any(|h| h.alias == "lab" && h.folder == "/srv/app")
+        );
+    }
+
+    #[test]
+    fn ssh_import_edit_refresh_remove_and_readopt_the_same_alias() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let config = home.join(".ssh");
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::write(
+            config.join("config"),
+            "Host lab
+ HostName lab.example
+ User deploy
+ Port 2222
+",
+        )
+        .unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let import = |app: &mut Tessel, explicit| {
+            app.start_ssh_import(home.clone(), explicit);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while app.host_import.is_some() {
+                app.poll_host_import();
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+        };
+        import(&mut app, false);
+        let edit = |app: &mut Tessel| {
+            app.apply_gpui_action(GpuiAction::BeginSshEdit(0, app.state.hosts[0].clone()));
+        };
+        edit(&mut app);
+        assert_eq!(app.gpui_extra.new_ssh_alias, "lab.example");
+        assert_eq!(app.gpui_extra.ssh_profile_draft.username, "deploy");
+        assert_eq!(app.gpui_extra.ssh_profile_draft.port, "2222");
+        app.apply_gpui_action(GpuiAction::SetSshProfileField(
+            crate::ssh_profile::Field::Label,
+            "Local lab".into(),
+        ));
+        app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
+        let manually_edited = app.state.hosts[0].clone();
+        assert_eq!(
+            manually_edited.connection_args().unwrap(),
+            [
+                "-o",
+                "HostName=lab.example",
+                "-p",
+                "2222",
+                "-l",
+                "deploy",
+                "--",
+                "lab"
+            ]
+        );
+        import(&mut app, false);
+        assert_eq!(app.state.hosts, [manually_edited]);
+        edit(&mut app);
+        app.apply_gpui_action(GpuiAction::SetSshDraft {
+            alias: "new.example".into(),
+            folder: String::new(),
+        });
+        app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
+        assert_eq!(app.state.hosts[0].alias, "new.example");
+        assert_eq!(
+            app.state.hosts[0]
+                .connection_args()
+                .unwrap()
+                .last()
+                .unwrap(),
+            "new.example"
+        );
+        import(&mut app, false);
+        assert_eq!(app.state.hosts.len(), 1);
+        import(&mut app, true);
+        assert_eq!(app.state.hosts.len(), 2);
+        let restored = app.state.hosts[1].clone();
+        assert_eq!(restored.connection_args().unwrap(), ["--", "lab"]);
+        app.apply_gpui_action(GpuiAction::RemoveSshHost(1, restored));
+        import(&mut app, false);
+        assert_eq!(app.state.hosts.len(), 1);
+        import(&mut app, true);
+        import(&mut app, true);
+        assert_eq!(
+            app.state.hosts.iter().filter(|h| h.alias == "lab").count(),
+            1
         );
     }
 
