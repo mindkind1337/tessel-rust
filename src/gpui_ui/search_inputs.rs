@@ -725,6 +725,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let view =
             cx.add_window(|_, cx| TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx));
+        view.update(cx, |root, _, cx| {
+            root.dispatch_action(GpuiAction::SetLanguage { french: false }, cx);
+        })
+        .unwrap();
         cx.refresh().unwrap();
         view.update(cx, |root, window, cx| window.focus(&root.focus_handle, cx))
             .unwrap();

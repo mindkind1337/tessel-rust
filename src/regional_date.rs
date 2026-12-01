@@ -116,7 +116,11 @@ fn system_languages() -> Vec<String> {
         .collect()
 }
 
-pub fn preferred_locale(french: bool) -> &'static str {
+pub fn preferred_languages() -> &'static [String] {
     static PREFERRED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    locale(french, PREFERRED.get_or_init(system_languages))
+    PREFERRED.get_or_init(system_languages)
+}
+
+pub fn preferred_locale(french: bool) -> &'static str {
+    locale(french, preferred_languages())
 }

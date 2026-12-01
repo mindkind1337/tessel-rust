@@ -52,3 +52,5 @@ Les captures ci-dessous montrent la même zone de 540 × 750 pixels du panneau g
 | Vue | GPUI |
 |---|---|
 | ![Panneau gauche au premier lancement de Vue](captures/2026-12-01/vue-fresh-sidebar.png) | ![Panneau gauche au premier lancement de GPUI](captures/2026-12-01/gpui-fresh-sidebar.png) |
+
+Depuis b599, un nouveau profil Rust sélectionne le français sur ce poste. Le regroupement des terminaux reste à corriger. [Vérification de la langue et nouvelle capture](LOCALIZATION_ACCESSIBILITY.md#langue-du-premier-lancement).

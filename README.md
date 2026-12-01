@@ -6,6 +6,8 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 
 ## Features
 
+- A new workspace starts in the first supported language in your system preferences (English or French). You can change it in Settings. Tessel remembers the saved language when you reopen the workspace.
+
 - The desktop opens maximized. A fresh workspace starts with six shell panes, the project list on the left and the right sidebar closed. Restore the window to use the 1280 × 800 starting size, then resize it down to 640 × 400 logical pixels.
 
 - Both native renderers show the six-tile Tessel mark in the title bar. Release builds use blue tiles and development builds use gold.

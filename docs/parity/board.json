@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 7,
+    "To do": 8,
     "Doing": 21,
     "Review": 17,
-    "Done": 211
+    "Done": 212
   },
   "open": [
     {
@@ -42,6 +42,11 @@
       "state": "To do",
       "id": "task-197-981596",
       "title": "Rattacher les six terminaux du premier lancement à l’espace de travail initial comme dans Vue"
+    },
+    {
+      "state": "To do",
+      "id": "task-199-854838",
+      "title": "Permettre de revenir à la langue système dans les réglages et de suivre un changement de langue Windows"
     },
     {
       "state": "Doing",

@@ -121,7 +121,10 @@ mod tests {
         assert_eq!(app.running_at_quit().agents, 3);
         assert_eq!(app.running_at_quit().terminals, 2);
         assert!(app.gpui_open_running_quit());
+        app.apply_gpui_action(GpuiAction::SetLanguage { french: false });
         assert!(app.gpui_exit_message().contains("3 agents and 2 terminals"));
+        app.apply_gpui_action(GpuiAction::SetLanguage { french: true });
+        assert!(app.gpui_exit_message().contains("3 agents et 2 terminaux"));
     }
 
     #[test]

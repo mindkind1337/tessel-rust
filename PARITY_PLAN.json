@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "7207527",
+  "last_verified_rust_commit": "ca78ea7",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -273,6 +273,13 @@
       "completed": "GPUI et Compatibility démarrent maximisés comme Vue. Un profil vierge laisse le panneau droit fermé pour afficher les six terminaux. Le test du paquet vérifie ces conditions avant de réduire la fenêtre.",
       "validation": "Comparaison de Vue et du ZIP b596 sur le même écran, puis mesure des fenêtres corrigées des deux moteurs Rust. Le parcours GPUI a réussi avec un nouveau profil, y compris la restauration et la fermeture. Les captures du panneau gauche sont disponibles dans le rapport du cycle de vie.",
       "remaining": "Regrouper les six terminaux sous le premier espace de travail, aligner la langue initiale et comparer les commandes et les décorations de fenêtre."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b599",
+      "completed": "Les nouveaux profils Rust choisissent la première langue prise en charge parmi les préférences système. Le bureau démarre en français sur le poste de comparaison. Les profils existants reprennent leur langue enregistrée.",
+      "validation": "23 tests de référence Vue et 1 213 tests du binaire Rust réussis, dont 122 de Live Share. 44 tests du binaire sont marqués ignorés. Rust couvre la priorité des langues, les variantes régionales, le repli vers l’anglais et la persistance d’un choix manuel. Sur le bureau GPUI réel, un profil neuf en français et un profil enregistré en anglais ont été ouverts avec les mêmes préférences Windows.",
+      "remaining": "Ajouter le retour au mode Système dans les réglages. Regrouper les six terminaux sous le premier espace de travail et aligner les commandes du panneau gauche."
     }
   ],
   "domains": [

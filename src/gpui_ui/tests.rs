@@ -3180,6 +3180,7 @@ fn gpui_modals_palette_finder_launch_notes_teams_and_popovers_roundtrip() {
     std::fs::write(proj_dir.join("hello.txt"), "hello world\n").expect("write hello.txt");
 
     let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().to_path_buf()), false, || {});
+    app.apply_gpui_action(GpuiAction::SetLanguage { french: false });
     app.apply_gpui_action(GpuiAction::AddProjectPath(proj_dir.clone()));
     let pid = app.gpui_snapshot(960.0, 640.0, 4.0).projects[0].id;
 

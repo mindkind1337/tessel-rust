@@ -1,5 +1,13 @@
 # Langue et accessibilité
 
+## Langue du premier lancement
+
+Sur le poste Windows de comparaison, les langues d’affichage sont `fr-FR` puis `en-US`. Vue et GPUI ouvrent un profil vierge en français. Rust examine les langues dans l’ordre, accepte les variantes régionales de l’anglais et du français, puis utilise l’anglais si la liste est vide ou sans langue prise en charge. Au redémarrage, le profil reprend la langue enregistrée. Le choix « Système » permettant de suivre une modification ultérieure de Windows reste à porter.
+
+Les deux suites de référence Vue couvrent 23 tests. Les tests Rust vérifient les priorités inversées, les langues non prises en charge, les variantes régionales et la réouverture après un choix manuel. Le [panneau gauche au premier lancement](captures/2026-12-01/gpui-fresh-sidebar-fr.png) a été capturé sur un bureau isolé, avec six sessions et sans réglages préexistants.
+
+## Parcours à comparer
+
 Premier inventaire du domaine P20 au commit Vue `36f02bab`. Les chemins sont relatifs à `src/`.
 
 | Parcours | Critère de comparaison | Référence Vue |

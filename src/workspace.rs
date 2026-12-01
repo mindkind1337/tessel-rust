@@ -1706,7 +1706,15 @@ impl Store {
                 state.validate()?;
                 (state, false)
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Workspace::default(), true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (
+                Workspace {
+                    language: crate::i18n::Language::from_preferred(
+                        crate::regional_date::preferred_languages(),
+                    ),
+                    ..Workspace::default()
+                },
+                true,
+            ),
             Err(e) => return Err(e.to_string()),
         };
         let mut warning = String::new();
@@ -2052,11 +2060,18 @@ mod tests {
         assert_eq!(old.language, crate::i18n::Language::English);
         let dir = tempfile::tempdir().unwrap();
         let (store, mut state) = Store::open(dir.path()).unwrap();
-        state.language = crate::i18n::Language::French;
+        let system =
+            crate::i18n::Language::from_preferred(crate::regional_date::preferred_languages());
+        assert_eq!(state.language, system);
+        let manual = match system {
+            crate::i18n::Language::French => crate::i18n::Language::English,
+            crate::i18n::Language::English => crate::i18n::Language::French,
+        };
+        state.language = manual;
         store.save(&state).unwrap();
         drop(store);
         let (_, loaded) = Store::open(dir.path()).unwrap();
-        assert_eq!(loaded.language, crate::i18n::Language::French);
+        assert_eq!(loaded.language, manual);
         assert!(loaded.sessions.is_empty());
     }
     #[test]
