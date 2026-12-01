@@ -1543,6 +1543,22 @@ impl QuitAction {
 }
 
 impl Tessel {
+    #[cfg(all(test, feature = "visual-test", windows))]
+    pub(crate) fn telemetry_request_for_test(&self) -> &crate::status_metrics::TelemetryRequest {
+        self.status_telemetry.last_request().unwrap()
+    }
+
+    pub(crate) fn gpui_sync_telemetry(&mut self, focused: bool, visible: bool) {
+        use crate::status_strip::StatusBarItemId;
+        let open = self.gpui_extra.status_popover;
+        self.sync_status_telemetry(
+            focused,
+            !visible,
+            open == Some(StatusBarItemId::Resources),
+            open == Some(StatusBarItemId::Ports),
+        );
+    }
+
     pub(crate) fn gpui_running_quit_prompt(&self) -> Option<bool> {
         self.pending_exit.then_some(self.skip_running_quit_prompt)
     }

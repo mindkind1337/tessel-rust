@@ -18,6 +18,80 @@ use serde_json::json;
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn window_visibility_starts_hidden_and_restores_resource_and_port_requests(
+    cx: &mut gpui::TestAppContext,
+) {
+    use gpui::WindowVisibility::{Hidden, Visible};
+
+    let dir = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(dir.path().to_owned()));
+        root.app.state.status_bar.show_ports = true;
+        root.app.state.status_bar.show_resources = true;
+        root
+    });
+    let visibility = |value, cx: &mut gpui::TestAppContext| {
+        cx.simulate_window_visibility_change(view.into(), value);
+        cx.run_until_parked();
+    };
+    visibility(Hidden, cx);
+    view.update(cx, |root, window, cx| root.observe_visibility(window, cx))
+        .unwrap();
+    let project_path = dir.path().canonicalize().unwrap();
+    let assert_state = |visible, cx: &mut gpui::TestAppContext| {
+        view.update(cx, |root, _, _| {
+            assert_eq!(root.frame_visibility, Some(visible));
+            let request = root.app.telemetry_request_for_test();
+            assert_eq!(request.window_minimized, !visible);
+            assert!(request.show_ports && request.show_resources);
+            assert!(request.workspaces.iter().any(|ws| ws.path == project_path));
+        })
+        .unwrap();
+    };
+    assert_state(false, cx);
+    for value in [Visible, Hidden, Hidden, Visible] {
+        visibility(value, cx);
+        assert_state(value.is_visible(), cx);
+    }
+    // Open Resources even when the headless window has no OS focus.
+    view.update(cx, |root, window, _| {
+        root.app.gpui_extra.status_popover = Some(crate::status_strip::StatusBarItemId::Resources);
+        root.app
+            .gpui_sync_telemetry(window.is_window_active(), window.is_visible());
+    })
+    .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        let bytes = view
+            .update(cx, |root, _, _| {
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .modals
+                    .telemetry_app_rss_bytes
+            })
+            .unwrap();
+        if bytes > 0 {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the GPUI resource view never received a process sample"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    view.update(cx, |root, _, _| {
+        root.app.state.status_bar.visible = false;
+        root.app.gpui_sync_telemetry(false, true);
+        let request = root.app.telemetry_request_for_test();
+        assert!(!request.show_ports && !request.show_resources);
+    })
+    .unwrap();
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn running_quit_checkbox_cancels_then_persists_after_confirm(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let profile = dir.path().join("state");

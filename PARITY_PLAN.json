@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "ca0380a",
+  "last_verified_rust_commit": "1f65532",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -2050,9 +2050,16 @@
       "domain": "P01",
       "scenario": "Minimiser la fenêtre, puis la restaurer.",
       "acceptance": "Comparer les notifications de visibilité et l’état initial lorsque l’application démarre déjà masquée.",
-      "implementation_complete": false,
-      "parity_verified": false,
+      "implementation_complete": true,
+      "parity_verified": true,
       "source": "docs/parity/APP_LIFECYCLE.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/APP_LIFECYCLE.md",
+        "src/app.rs",
+        "src/gpui_ui/mod.rs",
+        "src/gpui_ui/tests.rs",
+        "src/status_metrics.rs"
+      ],
       "reference_path": "src/renderer/src/__tests__/windowVisibility.spec.js"
     },
     {

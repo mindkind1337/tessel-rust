@@ -9991,12 +9991,85 @@ impl Tessel {
         }
     }
 
+    fn sync_status_telemetry(
+        &mut self,
+        focused: bool,
+        hidden: bool,
+        resources_open: bool,
+        ports_open: bool,
+    ) -> std::sync::Arc<crate::status_metrics::TelemetryReport> {
+        use crate::status_metrics::{TelemetryRequest, TerminalPidProbe, WorkspacePortProbe};
+        let workspace_key = |id: Option<u64>| {
+            id.map_or_else(|| "__scratch__".to_owned(), |id| format!("project:{id}"))
+        };
+        let mut pid_probes = Vec::with_capacity(self.sessions.len() + 1);
+        for s in &self.sessions {
+            let pid = match &s.launch {
+                Launch::CodexChat => self
+                    .chats
+                    .iter()
+                    .find(|c| c.pane == s.id)
+                    .and_then(crate::chat::Chat::process_id),
+                Launch::ClaudeChat => self
+                    .claude_chats
+                    .iter()
+                    .find(|c| c.pane == s.id)
+                    .and_then(crate::claude::Chat::process_id),
+                _ => s
+                    .terminal
+                    .as_ref()
+                    .and_then(|t| (!t.exited()).then(|| t.process_id()).flatten()),
+            };
+            pid_probes.push(TerminalPidProbe {
+                id: s.id.to_string(),
+                workspace_key: workspace_key(s.project),
+                pid,
+            });
+        }
+        if let Some(pid) = self.floating.process_id() {
+            pid_probes.push(TerminalPidProbe {
+                id: "floating".into(),
+                workspace_key: workspace_key(self.state.active_project),
+                pid: Some(pid),
+            });
+        }
+        let ws_probes: Vec<WorkspacePortProbe> = self
+            .state
+            .projects
+            .iter()
+            .map(|p| {
+                let key = format!("project:{}", p.id);
+                let pids = pid_probes
+                    .iter()
+                    .filter(|tp| tp.workspace_key == key)
+                    .filter_map(|tp| tp.pid)
+                    .collect();
+                WorkspacePortProbe {
+                    key,
+                    name: p.name.clone(),
+                    path: p.path.clone(),
+                    pids,
+                }
+            })
+            .collect();
+
+        let bar = &self.state.status_bar;
+        self.status_telemetry.sync_and_read(&TelemetryRequest {
+            window_focused: focused,
+            window_minimized: hidden,
+            show_resources: bar.visible && bar.show_resources,
+            resources_popover_open: bar.visible && resources_open,
+            show_ports: bar.visible && bar.show_ports,
+            ports_popover_open: bar.visible && ports_open,
+            terminals: pid_probes,
+            workspaces: ws_probes,
+        })
+    }
+
     fn render_status_bar(&mut self, ctx: &egui::Context) {
         use crate::native_host_manager::Failure;
         use crate::sidebar_model::TerminalMeta;
-        use crate::status_metrics::{
-            TelemetryRequest, TerminalPidProbe, WorkspacePortProbe, should_keep_awake,
-        };
+        use crate::status_metrics::should_keep_awake;
         use crate::status_strip::{
             RemoteHostRowInput, RemoteHostStatusKind, StatusBarAction, StatusBarInput,
             StatusBarItemId, Target,
@@ -10062,6 +10135,7 @@ impl Tessel {
 
         if !self.state.status_bar.visible {
             self.status_bar.close_popovers();
+            self.sync_status_telemetry(false, true, false, false);
             return;
         }
 
@@ -10084,26 +10158,8 @@ impl Tessel {
 
         let mut terminals = Vec::with_capacity(self.sessions.len() + 1);
         let mut bound_terminals = std::collections::HashSet::with_capacity(self.sessions.len() + 1);
-        let mut pid_probes = Vec::with_capacity(self.sessions.len() + 1);
-
         for s in &self.sessions {
             let (ws_key, ws_name) = ws_meta(s.project, &self.state.projects);
-            let pid = match &s.launch {
-                Launch::CodexChat => self
-                    .chats
-                    .iter()
-                    .find(|c| c.pane == s.id)
-                    .and_then(crate::chat::Chat::process_id),
-                Launch::ClaudeChat => self
-                    .claude_chats
-                    .iter()
-                    .find(|c| c.pane == s.id)
-                    .and_then(crate::claude::Chat::process_id),
-                _ => s
-                    .terminal
-                    .as_ref()
-                    .and_then(|t| (!t.exited()).then(|| t.process_id()).flatten()),
-            };
             let sid = s.id.to_string();
             if s.project == self.state.active_project {
                 bound_terminals.insert(sid.clone());
@@ -10113,25 +10169,20 @@ impl Tessel {
                 Launch::Agent(_) | Launch::CodexChat | Launch::ClaudeChat
             );
             terminals.push(TerminalMeta {
-                id: sid.clone(),
-                workspace_id: ws_key.clone(),
+                id: sid,
+                workspace_id: ws_key,
                 workspace_name: ws_name,
                 name: s.label().to_owned(),
                 is_agent,
             });
-            pid_probes.push(TerminalPidProbe {
-                id: sid,
-                workspace_key: ws_key,
-                pid,
-            });
         }
 
-        if let Some(fpid) = self.floating.process_id() {
+        if self.floating.process_id().is_some() {
             let (f_key, f_name) = ws_meta(self.state.active_project, &self.state.projects);
             bound_terminals.insert("floating".to_owned());
             terminals.push(TerminalMeta {
                 id: "floating".to_owned(),
-                workspace_id: f_key.clone(),
+                workspace_id: f_key,
                 workspace_name: f_name,
                 name: if french {
                     "Terminal flottant".to_owned()
@@ -10140,45 +10191,16 @@ impl Tessel {
                 },
                 is_agent: false,
             });
-            pid_probes.push(TerminalPidProbe {
-                id: "floating".to_owned(),
-                workspace_key: f_key,
-                pid: Some(fpid),
-            });
         }
-
-        let ws_probes: Vec<WorkspacePortProbe> = self
-            .state
-            .projects
-            .iter()
-            .map(|p| {
-                let key = format!("project:{}", p.id);
-                let pids = pid_probes
-                    .iter()
-                    .filter(|tp| tp.workspace_key == key)
-                    .filter_map(|tp| tp.pid)
-                    .collect();
-                WorkspacePortProbe {
-                    key,
-                    name: p.name.clone(),
-                    path: p.path.clone(),
-                    pids,
-                }
-            })
-            .collect();
 
         let (window_focused, window_minimized) =
             ctx.input(|i| (i.focused, i.viewport().minimized.unwrap_or(false)));
-        let telemetry = self.status_telemetry.sync_and_read(&TelemetryRequest {
+        let telemetry = self.sync_status_telemetry(
             window_focused,
             window_minimized,
-            show_resources: self.state.status_bar.show_resources,
-            resources_popover_open: self.status_bar.is_resources_open(),
-            show_ports: self.state.status_bar.show_ports,
-            ports_popover_open: self.status_bar.is_ports_open(),
-            terminals: pid_probes,
-            workspaces: ws_probes,
-        });
+            self.status_bar.is_resources_open(),
+            self.status_bar.is_ports_open(),
+        );
 
         let mut seen_aliases = std::collections::HashSet::new();
         let mut remote_hosts = Vec::with_capacity(self.state.hosts.len());
@@ -17136,6 +17158,34 @@ mod tests {
             .unwrap()
             .terminal = Some(terminal);
         assert!(!app.running_sessions_require_confirm());
+    }
+
+    #[cfg(all(feature = "visual-test", windows))]
+    #[test]
+    fn window_visibility_compatibility_follows_the_viewport_without_treating_blur_as_minimize() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let ctx = egui::Context::default();
+        app.state.status_bar.visible = true;
+        app.state.status_bar.show_ports = true;
+        for (minimized, focused) in [(true, false), (true, false), (false, false), (false, true)] {
+            let mut input = egui::RawInput {
+                focused,
+                ..Default::default()
+            };
+            input
+                .viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .minimized = Some(minimized);
+            let _ = ctx.run(input, |ctx| app.render_status_bar(ctx));
+            let request = app.status_telemetry.last_request().unwrap();
+            assert_eq!(
+                (request.window_minimized, request.window_focused),
+                (minimized, focused)
+            );
+            assert!(request.show_ports);
+        }
     }
 
     #[test]

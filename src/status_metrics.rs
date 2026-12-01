@@ -699,6 +699,11 @@ impl StatusTelemetry {
         }
     }
 
+    #[cfg(all(test, feature = "visual-test", windows))]
+    pub(crate) fn last_request(&self) -> Option<&TelemetryRequest> {
+        self.last_sent.as_ref()
+    }
+
     pub fn sync_and_read(&mut self, next: &TelemetryRequest) -> Arc<TelemetryReport> {
         let (lock, cvar) = &*self.shared;
         let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());

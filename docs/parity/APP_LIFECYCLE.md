@@ -28,3 +28,9 @@ Pour P01-05, le test Rust `quit_confirmation_localizes_counts_and_resume_notice`
 ### Décompte des sessions lors de la fermeture
 
 Le scénario P01-03 compare les totaux de `countRunning` dans Vue au décompte commun à Compatibility et GPUI. Le cas mixte comporte deux agents en terminal, deux terminaux, un chat connecté entre deux commandes et des panneaux endormis ou déconnectés. Les deux versions annoncent trois agents et deux terminaux. Un test distinct ouvre un fichier et un onglet navigateur, puis vérifie qu’un chat déconnecté ne déclenche aucune confirmation et qu’un chat connecté à un processus de test en déclenche une. Les terminaux déjà arrêtés et une reconnexion SSH mise en veille sont également couverts. La confirmation conserve le décompte initial et respecte le choix coché lorsque le dernier processus s’arrête pendant la lecture.
+
+## Visibilité de la fenêtre
+
+Sous Windows, GPUI utilise le signal de présentation de la fenêtre. Son moteur le déduit de la visibilité Win32 et de l’état réduit. Le bureau lit cet état à l’ouverture, ignore les notifications identiques et demande un rafraîchissement à la restauration. Le travail des agents et des terminaux continue en arrière-plan. Les deux interfaces transmettent la visibilité au collecteur des ressources et des ports. La perte de focus seule garde la fenêtre visible.
+
+Le test GPUI `window_visibility_starts_hidden_and_restores_resource_and_port_requests` démarre avec une fenêtre de test masquée, simule les transitions, vérifie la requête de collecte et attend un relevé mémoire non nul dans la vue. Le test Compatibility `window_visibility_compatibility_follows_the_viewport_without_treating_blur_as_minimize` passe par les informations de fenêtre d’egui avec et sans focus. La suite Vue `windowVisibility.spec.js` vérifie l’état initial, la réduction, une notification dupliquée et la restauration. La manipulation d’une version distribuée sur un bureau Windows réel reste à tester.

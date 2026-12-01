@@ -118,6 +118,7 @@ pub(crate) struct TesselGpuiRoot {
     pub(crate) right_width: f32,
     pub(crate) active_drag: Option<DragTarget>,
     repaint_flag: Arc<AtomicBool>,
+    frame_visibility: Option<bool>,
     presented_images: crate::gpui_pixels::PresentedImages,
     remote_inputs: remote_inputs::Inputs,
     editor_input: editor_input::Input,
@@ -146,6 +147,31 @@ pub(crate) struct TesselGpuiRoot {
 }
 
 impl TesselGpuiRoot {
+    fn observe_visibility(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_frame_visibility(window.is_visible(), window, cx);
+        cx.observe_window_visibility(window, |root, visibility, window, cx| {
+            root.set_frame_visibility(visibility.is_visible(), window, cx);
+        })
+        .detach();
+        cx.observe_window_activation(window, |root, window, _| {
+            root.app
+                .gpui_sync_telemetry(window.is_window_active(), window.is_visible());
+        })
+        .detach();
+    }
+
+    fn set_frame_visibility(&mut self, visible: bool, window: &Window, cx: &mut Context<Self>) {
+        if self.frame_visibility == Some(visible) {
+            return;
+        }
+        self.frame_visibility = Some(visible);
+        self.app
+            .gpui_sync_telemetry(window.is_window_active(), visible);
+        if visible {
+            cx.notify();
+        }
+    }
+
     fn install_close_handler(window: &Window, cx: &Context<Self>) {
         let weak = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
@@ -442,7 +468,9 @@ impl TesselGpuiRoot {
                 let ok = this.update(cx, |root, cx| {
                     let flagged = poll_flag.swap(false, Ordering::AcqRel);
                     let worker_refresh = root.poll_backend(cx);
-                    if flagged || worker_refresh {
+                    if (flagged || worker_refresh)
+                        && (root.frame_visibility != Some(false) || root.app.gpui_exit_ready())
+                    {
                         cx.notify();
                     }
                 });
@@ -461,6 +489,7 @@ impl TesselGpuiRoot {
             right_width: crate::palette::TASK_PANEL_DEFAULT_WIDTH as f32,
             active_drag: None,
             repaint_flag,
+            frame_visibility: None,
             presented_images: crate::gpui_pixels::PresentedImages::default(),
             remote_inputs: remote_inputs::Inputs::default(),
             editor_input: editor_input::Input::default(),
@@ -1603,6 +1632,10 @@ impl Render for TesselGpuiRoot {
         #[cfg(windows)]
         crate::file_actions::set_recycle_owner(window);
         self.poll_backend(cx);
+        if let Some(visible) = self.frame_visibility {
+            self.app
+                .gpui_sync_telemetry(window.is_window_active(), visible);
+        }
         if self.app.gpui_exit_ready() {
             window.remove_window();
         }
@@ -2365,7 +2398,8 @@ pub fn run_gpui_app() -> Result<(), String> {
 
             match cx.open_window(options, |window, cx| {
                 let view = cx.new(TesselGpuiRoot::new);
-                view.update(cx, |_, cx| {
+                view.update(cx, |root, cx| {
+                    root.observe_visibility(window, cx);
                     TesselGpuiRoot::install_close_handler(window, cx)
                 });
                 let focus = view.read(cx).focus_handle.clone();
