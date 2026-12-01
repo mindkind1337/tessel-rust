@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "5dd1e52",
+  "last_verified_rust_commit": "afc729f",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -45,7 +45,7 @@
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389",
-      "checkpoint": "Au 1er décembre, 77 scénarios sont inventoriés dans 7 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
+      "checkpoint": "Au 1er décembre, 90 scénarios sont inventoriés dans 8 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
     },
     {
       "id": "M4",
@@ -175,6 +175,13 @@
       "completed": "Les séparateurs de grille GPUI sont accessibles au clavier dans les deux orientations. Les proportions sont enregistrées après chaque déplacement.",
       "validation": "Le composant Vue de référence et la fenêtre de test GPUI donnent 52/48 après une flèche, 6/94 à la limite et 8/92 au retour. Le test Rust lit les proportions sur disque et vérifie que la flèche perpendiculaire ne change rien.",
       "remaining": "Le même parcours au clavier reste à vérifier de bout en bout dans le moteur Compatibility."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b581",
+      "completed": "La grille Compatibility garde le focus sur le séparateur pendant le redimensionnement au clavier. Le parcours P06-03 est vérifié dans Vue, GPUI et Compatibility. Le suivi inclut 13 parcours du tableau de tâches.",
+      "validation": "Deux tests de fenêtres Rust vérifient les orientations, le focus et la sauvegarde. Le composant Vue au commit de référence donne les mêmes proportions dans les deux orientations.",
+      "remaining": "Les 13 parcours du tableau de tâches attendent une comparaison de bout en bout. Douze domaines attendent leur premier inventaire."
     }
   ],
   "domains": [
@@ -1036,8 +1043,13 @@
       "scenario": "Atteindre un séparateur au clavier et utiliser les quatre flèches.",
       "acceptance": "Vérifier le sens selon l’orientation, le pas de deux points de pourcentage et le minimum de 5 % pour chaque voisin.",
       "implementation_complete": true,
-      "parity_verified": false,
-      "source": "docs/parity/LAYOUT.md"
+      "parity_verified": true,
+      "source": "docs/parity/LAYOUT.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/LAYOUT.md",
+        "src/app.rs::tests::compatibility_divider_keyboard_matches_reference_and_saves",
+        "src/gpui_ui/tests.rs::split_divider_keyboard_resizes_only_its_axis_and_persists"
+      ]
     },
     {
       "id": "P06-04",
@@ -1092,6 +1104,123 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P10-01",
+      "domain": "P10",
+      "scenario": "Ouvrir deux projets et consulter leurs tableaux.",
+      "acceptance": "Vérifier l’ordre des quatre colonnes et l’isolation des cartes par espace de travail.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-02",
+      "domain": "P10",
+      "scenario": "Créer une tâche, puis essayer un titre vide.",
+      "acceptance": "La carte au titre nettoyé apparaît dans le projet actif, en première colonne et sans agent. Un titre vide ne crée aucune carte.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-03",
+      "domain": "P10",
+      "scenario": "Renommer une carte avant et après son démarrage.",
+      "acceptance": "En première colonne, enregistrer le titre modifié puis tenter un titre blanc. Vérifier le maintien du titre et la disparition de la commande après le démarrage.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-04",
+      "domain": "P10",
+      "scenario": "Déplacer une carte entre colonnes puis rouvrir une tâche terminée.",
+      "acceptance": "Vérifier le glisser-déposer, le premier démarrage, la date de fin et sa suppression à la réouverture.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-05",
+      "domain": "P10",
+      "scenario": "Affecter un agent, changer d’agent puis retirer l’affectation.",
+      "acceptance": "Comparer le sélecteur dans les deux premières colonnes, le nom affiché dans les deux dernières et le libellé de repli pour un volet sans titre.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-06",
+      "domain": "P10",
+      "scenario": "Utiliser le menu agent pendant un déplacement possible.",
+      "acceptance": "Le clic dans le menu permet la sélection sans déclencher le glissement de la carte.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-07",
+      "domain": "P10",
+      "scenario": "Supprimer une carte puis supprimer plusieurs tâches terminées.",
+      "acceptance": "Vérifier la suppression individuelle dans chaque colonne et la conservation des cartes non sélectionnées lors de la suppression groupée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-08",
+      "domain": "P10",
+      "scenario": "Modifier une seule tâche pendant que le tableau est ouvert.",
+      "acceptance": "Vérifier que les autres cartes conservent leur identité et leur état interactif pendant la mise à jour.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-09",
+      "domain": "P10",
+      "scenario": "Fermer puis rouvrir le tableau avec des données existantes.",
+      "acceptance": "Tester la restauration depuis un tableau et une enveloppe tasks, puis le démarrage avec un fichier vide ou absent.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-10",
+      "domain": "P10",
+      "scenario": "Trier les cartes après plusieurs arrivées dans une colonne.",
+      "acceptance": "Vérifier l’ordre d’arrivée, la date affichée pour une ancienne carte et la durée visible sur une carte terminée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-11",
+      "domain": "P10",
+      "scenario": "Observer le chargement, une lecture en échec puis le tableau vide.",
+      "acceptance": "Distinguer les trois états et vérifier que le tableau local reste utilisable après un échec de lecture.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-12",
+      "domain": "P10",
+      "scenario": "Consulter le tableau partagé en lecture seule puis arrêter le partage.",
+      "acceptance": "Seules les cartes de la source distante sont visibles. Vérifier les commandes disponibles et le message de fin de partage.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P10-13",
+      "domain": "P10",
+      "scenario": "Modifier une carte partagée selon les permissions de la source.",
+      "acceptance": "Vérifier que chaque mutation autorisée est envoyée à sa source et que le tableau local reste intact.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TASK_BOARD.md"
     }
   ],
   "visual_checkpoint": {

@@ -8171,6 +8171,18 @@ impl Tessel {
                     response.request_focus();
                 }
                 let focused = response.has_focus();
+                if focused {
+                    ui.memory_mut(|memory| {
+                        memory.set_focus_lock_filter(
+                            response.id,
+                            egui::EventFilter {
+                                horizontal_arrows: true,
+                                vertical_arrows: true,
+                                ..Default::default()
+                            },
+                        );
+                    });
+                }
                 ui.painter().rect_filled(
                     rect,
                     0.0,
@@ -18222,6 +18234,104 @@ if ($args.Count -eq 0 -or $args[0] -ne 'resume') {
         normalize_session_names(&mut sessions);
         assert_eq!(sessions[0].label(), "Bohr");
         assert_eq!(sessions[2].label(), "Ada");
+    }
+
+    #[cfg(all(windows, feature = "visual-test"))]
+    #[test]
+    fn compatibility_divider_keyboard_matches_reference_and_saves() {
+        use crate::pane_grid::{GridPreset, PaneNode, SplitDir};
+        for preset in [GridPreset::OneByTwo, GridPreset::TwoByOne] {
+            let temp = tempfile::tempdir().unwrap();
+            let state = temp.path().join("state");
+            let mut app = Tessel::new_for_gpui_in_dir(Some(state.clone()), false, || {});
+            app.apply_gpui_action(gpui_bridge::GpuiAction::AddProjectPath(
+                temp.path().to_owned(),
+            ));
+            for _ in 0..2 {
+                app.install_terminal_find_fixture();
+            }
+            app.apply_grid_preset(preset);
+            let project = crate::terminal_layout::project_key(app.state.active_project);
+            let divider = app.state.terminal_layouts[&project]
+                .view_geometry(None)
+                .dividers
+                .remove(0);
+            let ctx = egui::Context::default();
+            let mut frame = |key: Option<egui::Key>| {
+                let events = key
+                    .into_iter()
+                    .flat_map(|key| {
+                        [true, false].map(|pressed| egui::Event::Key {
+                            key,
+                            physical_key: None,
+                            pressed,
+                            repeat: false,
+                            modifiers: Default::default(),
+                        })
+                    })
+                    .collect();
+                let mut id = egui::Id::NULL;
+                let _ = ctx.run(
+                    egui::RawInput {
+                        events,
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1200., 800.),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            id = ui.id().with(("grid-divider", &divider.key));
+                            app.work(ui);
+                        });
+                    },
+                );
+                ctx.memory(|m| m.has_focus(id))
+            };
+            let saved = || {
+                let ws: workspace::Workspace =
+                    serde_json::from_slice(&std::fs::read(state.join("workspace.json")).unwrap())
+                        .unwrap();
+                let Some(PaneNode::Split { sizes, .. }) = &ws.terminal_layouts[&project].tree
+                else {
+                    panic!("missing stored split")
+                };
+                sizes.clone()
+            };
+            frame(None);
+            assert!(
+                (0..64).any(|_| frame(Some(egui::Key::Tab))),
+                "divider must be reachable by Tab"
+            );
+            let (forward, back, wrong) = match divider.dir {
+                SplitDir::Row => (
+                    egui::Key::ArrowRight,
+                    egui::Key::ArrowLeft,
+                    egui::Key::ArrowDown,
+                ),
+                SplitDir::Col => (
+                    egui::Key::ArrowDown,
+                    egui::Key::ArrowUp,
+                    egui::Key::ArrowRight,
+                ),
+            };
+            for (key, expected) in [
+                (wrong, [50., 50.]),
+                (forward, [52., 48.]),
+                (back, [50., 50.]),
+            ] {
+                assert!(frame(Some(key)));
+                assert_eq!(saved(), expected);
+            }
+            for _ in 0..24 {
+                assert!(frame(Some(back)));
+            }
+            assert_eq!(saved(), [6., 94.]);
+            assert!(frame(Some(forward)));
+            assert_eq!(saved(), [8., 92.]);
+            assert!(!frame(Some(egui::Key::Tab)));
+        }
     }
 
     #[test]

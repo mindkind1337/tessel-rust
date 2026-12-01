@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 181/224 (80.8 %) |
-| Domaines avec un premier inventaire de scénarios | 7/20 (35 %) |
+| Cartes clôturées dans le tableau de Hopper | 183/226 (81.0 %) |
+| Domaines avec un premier inventaire de scénarios | 8/20 (40 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les séparateurs de grille GPUI sont accessibles au clavier dans les deux orientations. Les proportions sont enregistrées après chaque déplacement.
+La grille Compatibility garde le focus sur le séparateur pendant le redimensionnement au clavier. Le parcours P06-03 est vérifié dans Vue, GPUI et Compatibility. Le suivi inclut 13 parcours du tableau de tâches.
 
-Le composant Vue de référence et la fenêtre de test GPUI donnent 52/48 après une flèche, 6/94 à la limite et 8/92 au retour. Le test Rust lit les proportions sur disque et vérifie que la flèche perpendiculaire ne change rien.
+Deux tests de fenêtres Rust vérifient les orientations, le focus et la sauvegarde. Le composant Vue au commit de référence donne les mêmes proportions dans les deux orientations.
 
 ## Travail ouvert
 
@@ -80,7 +80,7 @@ Le composant Vue de référence et la fenêtre de test GPUI donnent 52/48 après
 
 ## Scénarios et critères restants
 
-[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
@@ -91,11 +91,11 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
-| Layout | 9 | 1 | 0/9 (0%) | Persistent grid; project switching retains sessions |
+| Layout | 9 | 1 | 1/9 (11%) | Persistent grid; project switching retains sessions |
 | Agent terminals | 0 | — | À inventorier | Detect installed CLIs; project cwd; no invented provider flags |
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
-| Task board | 0 | — | À inventorier | Per-project cards; persistence; safe movement |
+| Task board | 13 | 0 | 0/13 (0%) | Per-project cards; persistence; safe movement |
 | Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 0 | — | À inventorier | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
@@ -181,12 +181,25 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P14-DM-03](docs/parity/BROWSER_DESIGN.md) | Copier et transmettre les annotations à un agent choisi. | À confirmer | À vérifier |
 | [P06-01](docs/parity/LAYOUT.md) | Ajouter des terminaux dans une fenêtre large puis étroite. | À confirmer | À vérifier |
 | [P06-02](docs/parity/LAYOUT.md) | Redimensionner au pointeur des séparateurs horizontaux et verticaux dans des grilles imbriquées. | À confirmer | À vérifier |
-| [P06-03](docs/parity/LAYOUT.md) | Atteindre un séparateur au clavier et utiliser les quatre flèches. | Oui | À vérifier |
+| [P06-03](docs/parity/LAYOUT.md) | Atteindre un séparateur au clavier et utiliser les quatre flèches. | Oui | Oui |
 | [P06-04](docs/parity/LAYOUT.md) | Scinder, fermer, déplacer et redisposer des panneaux en cours de session. | À confirmer | À vérifier |
 | [P06-05](docs/parity/LAYOUT.md) | Redisposer la grille du projet puis celle d’une copie de tâche. | À confirmer | À vérifier |
 | [P06-06](docs/parity/LAYOUT.md) | Restaurer une disposition manuelle puis revenir à une disposition automatique. | À confirmer | À vérifier |
 | [P06-07](docs/parity/LAYOUT.md) | Glisser les bordures de la barre latérale et du panneau droit, replier puis rouvrir. | À confirmer | À vérifier |
 | [P06-08](docs/parity/LAYOUT.md) | Maintenir un glissement de barre latérale, faire une pause, puis relâcher. | À confirmer | À vérifier |
 | [P06-09](docs/parity/LAYOUT.md) | Ouvrir la grille partagée d’un projet avec une copie de tâche et un panneau plein écran. | À confirmer | À vérifier |
+| [P10-01](docs/parity/TASK_BOARD.md) | Ouvrir deux projets et consulter leurs tableaux. | À confirmer | À vérifier |
+| [P10-02](docs/parity/TASK_BOARD.md) | Créer une tâche, puis essayer un titre vide. | À confirmer | À vérifier |
+| [P10-03](docs/parity/TASK_BOARD.md) | Renommer une carte avant et après son démarrage. | À confirmer | À vérifier |
+| [P10-04](docs/parity/TASK_BOARD.md) | Déplacer une carte entre colonnes puis rouvrir une tâche terminée. | À confirmer | À vérifier |
+| [P10-05](docs/parity/TASK_BOARD.md) | Affecter un agent, changer d’agent puis retirer l’affectation. | À confirmer | À vérifier |
+| [P10-06](docs/parity/TASK_BOARD.md) | Utiliser le menu agent pendant un déplacement possible. | À confirmer | À vérifier |
+| [P10-07](docs/parity/TASK_BOARD.md) | Supprimer une carte puis supprimer plusieurs tâches terminées. | À confirmer | À vérifier |
+| [P10-08](docs/parity/TASK_BOARD.md) | Modifier une seule tâche pendant que le tableau est ouvert. | À confirmer | À vérifier |
+| [P10-09](docs/parity/TASK_BOARD.md) | Fermer puis rouvrir le tableau avec des données existantes. | À confirmer | À vérifier |
+| [P10-10](docs/parity/TASK_BOARD.md) | Trier les cartes après plusieurs arrivées dans une colonne. | À confirmer | À vérifier |
+| [P10-11](docs/parity/TASK_BOARD.md) | Observer le chargement, une lecture en échec puis le tableau vide. | À confirmer | À vérifier |
+| [P10-12](docs/parity/TASK_BOARD.md) | Consulter le tableau partagé en lecture seule puis arrêter le partage. | À confirmer | À vérifier |
+| [P10-13](docs/parity/TASK_BOARD.md) | Modifier une carte partagée selon les permissions de la source. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.
