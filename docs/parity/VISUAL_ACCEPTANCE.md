@@ -5,7 +5,7 @@ Audit on 30 November 2026. The reference is Vue `36f02bab` and the inspected Rus
 | Screen | Native evidence or capture route | Remaining acceptance |
 | --- | --- | --- |
 | Shell | The Compatibility app supports settled screenshots. Its grid fixture constructs a synthetic pane layout. | Match the empty workspace and populated grid, sidebar widths, focus, status bar and tab geometry. |
-| Settings | The Compatibility fixture opens Settings. The GPUI test `ssh_settings_mouse_edit_and_cancel_restore_add_form` exercises edit and cancel. | Match the SSH list, Add and Edit, advanced fields, invalid input and keyboard focus. |
+| Settings | The Compatibility fixture opens Settings. The GPUI test `ssh_settings_mouse_edit_add_and_cancel_return_to_list` exercises edit and cancel. | Match the SSH list, Add and Edit, advanced fields, invalid input and keyboard focus. |
 | Files | The Compatibility explorer fixture seeds a synthetic tree. | Use the same root, entries, ordering, expansion and selection. Match both empty and populated listings. |
 | Terminal | The Compatibility terminal fixture seeds a pane. The existing model-picker script also captures a floating terminal. | Match pane bounds, transcript, prompt, font metrics and cursor phase. Compare a docked pane before comparing floating. |
 | Browser | Windows `--self-test-agent-browser` exercises WebView2 capture. GPUI has browser tab pointer tests. | Capture the complete window including the browser child surface and Tessel toolbar with the same local HTML. A browser-content PNG alone cannot cover the toolbar or HWND placement. |

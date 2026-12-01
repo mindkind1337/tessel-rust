@@ -35,11 +35,18 @@ lines += ["", "## Dernière livraison", "", plan["reports"][-1]["completed"], ""
 for row in board["open"]:
     lines.append(f"| {row['id']} | {row['title']} | {states[row['state']]} |")
 lines += ["", "## Scénarios et critères restants", "",
-          "[Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
+          "[Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
           "[Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)", "",
           "| Domaine | Critère à couvrir |", "|---|---|"]
 for d in plan["domains"]:
     lines.append(f"| {d['area']} | {d['acceptance']} |")
+lines += ["", "## Suivi par scénario", "",
+          "| Scénario | Parcours | Implémentation complète | Parité vérifiée |",
+          "|---|---|---|---|"]
+for scenario in plan["scenarios"]:
+    implemented = "Oui" if scenario["implementation_complete"] else "À confirmer"
+    verified = "Oui" if scenario["parity_verified"] else "À vérifier"
+    lines.append(f"| [{scenario['id']}]({scenario['source']}) | {scenario['scenario']} | {implemented} | {verified} |")
 lines += ["", "Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.", ""]
 out = root / "PROGRESSION.md"
 page = "\n".join(lines)

@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 164/204 (80.4 %) |
-| Domaines avec un premier inventaire de scénarios | 4/20 (20 %) |
+| Cartes clôturées dans le tableau de Hopper | 166/206 (80.6 %) |
+| Domaines avec un premier inventaire de scénarios | 5/20 (25 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 2/5 (40 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les nouvelles cellules de grille lancent le shell sélectionné et en affichent le nom. Les builds de développement suivent le dépôt source lorsque plusieurs worktrees partagent target. Huit parcours de terminal rejoignent l’inventaire. Les réglages SSH sont le deuxième écran comparé à taille égale.
+Le panneau SSH GPUI affiche la liste avant le formulaire. Ajouter et modifier ouvrent une boîte de dialogue avec navigation au clavier. Douze parcours de fichiers et d’édition rejoignent le suivi.
 
-Six terminaux CMD ont chacun exécuté une commande. Le test du terminal ouvert depuis un dossier, les 23 tests ciblés du terminal et le test du choix de worktree passent. Clippy strict couvre toutes les cibles et fonctionnalités. Douze tests des réglages SSH sont verts ; les captures de la liste montrent que Rust ouvre immédiatement le formulaire.
+Les 12 tests ciblés SSH passent, dont le clic extérieur avec ou sans modifications et le retour à la liste. Clippy strict passe sur toutes les cibles et fonctionnalités.
 
 ## Travail ouvert
 
@@ -77,7 +77,7 @@ Six terminaux CMD ont chacun exécuté une commande. Le test du terminal ouvert 
 
 ## Scénarios et critères restants
 
-[Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 | Domaine | Critère à couvrir |
 |---|---|
@@ -101,5 +101,62 @@ Six terminaux CMD ont chacun exécuté une commande. Le test du terminal ouvert 
 | Connectors/account/sync | Match existing service contracts; token isolation and consent |
 | Packaging/update | Native installer, integrity verification, safe restart, CI artifacts |
 | Localization/accessibility | EN/FR; keyboard navigation; screen reader acceptance |
+
+## Suivi par scénario
+
+| Scénario | Parcours | Implémentation complète | Parité vérifiée |
+|---|---|---|---|
+| [SSH-01](docs/parity/SSH.md) | Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure. | À confirmer | À vérifier |
+| [SSH-02](docs/parity/SSH.md) | Add a manual host. Inspect defaults before typing. | À confirmer | À vérifier |
+| [SSH-03](docs/parity/SSH.md) | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | À confirmer | À vérifier |
+| [SSH-04](docs/parity/SSH.md) | Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field. | À confirmer | À vérifier |
+| [SSH-05](docs/parity/SSH.md) | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | À confirmer | À vérifier |
+| [SSH-06](docs/parity/SSH.md) | Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store. | À confirmer | À vérifier |
+| [SSH-07](docs/parity/SSH.md) | Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen. | À confirmer | À vérifier |
+| [SSH-08](docs/parity/SSH.md) | Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server. | À confirmer | À vérifier |
+| [SSH-09](docs/parity/SSH.md) | Run Test with a trusted host, unknown key, missing SSH executable and a timeout. Double-click Test, then change the target while the test is running. | À confirmer | À vérifier |
+| [SSH-10](docs/parity/SSH.md) | Open a terminal from a saved host, disconnect, then reconnect. Compare one-click disconnect vs confirmed removal and the temporary reconnect suppression. | À confirmer | À vérifier |
+| [SSH-11](docs/parity/SSH.md) | Drop transport during a persistent terminal with output and an active remote process. Reconnect and inspect process identity, visible history and working directory. | À confirmer | À vérifier |
+| [SSH-12](docs/parity/SSH.md) | Open Files and terminal on two ports/users of one hostname. Save a file and check its local history, trust state and lease after reconnect. | À confirmer | À vérifier |
+| [SSH-13](docs/parity/SSH.md) | Compare activity indicators while disconnected, connecting, connected, sleeping or failed. Trigger file-only and terminal-only activity and open the status-bar host menu. | À confirmer | À vérifier |
+| [P04-01](docs/parity/PROJECTS.md) | Open Add Project. Navigate choices using arrows and Enter. Escape in the host list first dismisses that list. Check English and French. | À confirmer | À vérifier |
+| [P04-02](docs/parity/PROJECTS.md) | Pick a regular folder or standalone repository. Cancel leaves the list unchanged. Reopen the same folder through an alias. | À confirmer | À vérifier |
+| [P04-03](docs/parity/PROJECTS.md) | Pick a drive root, system directory, home-directory collection, home itself, or link to one. Roots/system directories must be rejected before scanning and home needs confirmation. | À confirmer | À vérifier |
+| [P04-04](docs/parity/PROJECTS.md) | Pick a directory containing several repositories. Review discovered children, deselect one, import grouped or separately, clear selection to open as a folder. Cancel during scan and show partial results. | À confirmer | À vérifier |
+| [P04-05](docs/parity/PROJECTS.md) | Clone a repository into a chosen parent. Show progress, Back cancels, and failure leaves a retryable dialog. Create another project by name, preview the destination and handle unavailable Git. | À confirmer | À vérifier |
+| [P04-06](docs/parity/PROJECTS.md) | Add a remote project. Select saved host or Add remote host. Connect, cancel sign-in, retry an error, browse home/parent/typed path, filter, choose only a directory. | À confirmer | À vérifier |
+| [P04-07](docs/parity/PROJECTS.md) | Rename a local/remote project in flat and grouped sidebars. Prepopulate the dialog, trim the name, reject empty, limit length to 80 and permit duplicate display names. Guest projects hide Rename. | À confirmer | À vérifier |
+| [P04-08](docs/parity/PROJECTS.md) | Change a project folder. Reject another local project’s directory and its canonical aliases, respect unsaved edits, preserve project identity on success. | À confirmer | À vérifier |
+| [P04-09](docs/parity/PROJECTS.md) | Start an asynchronous launch from project A then immediately switch to B. A receives the launch with its original cwd and host. Staying in A selects the new workspace. | À confirmer | À vérifier |
+| [P04-10](docs/parity/PROJECTS.md) | Switch repeatedly between projects with different editors, tabs, active panes and browser downloads. Follow the switched project’s selected editor or first editor. | À confirmer | À vérifier |
+| [P04-11](docs/parity/PROJECTS.md) | Restart with remembered local shell, sleeping agent and a live detached terminal. Check which panes start, reattach, or show sleeping/ended state; preserve identity, name, position and output. | À confirmer | À vérifier |
+| [P04-12](docs/parity/PROJECTS.md) | Restart with several panes on disconnected SSH host A. Preserve output while awaiting Connect. Failure keeps the pane available. Once A signs in via Files or another pane, start its waiting panes without affecting host B. | À confirmer | À vérifier |
+| [P04-13](docs/parity/PROJECTS.md) | With project visibility filters already set, add a new project. Verify it becomes visible/checked immediately and verify selection after reload. | À confirmer | À vérifier |
+| [P04-14](docs/parity/PROJECTS.md) | Premier lancement, grille de six terminaux sans dossier et restauration. | À confirmer | À vérifier |
+| [P14-DL-01](docs/parity/BROWSER_DOWNLOADS.md) | Téléchargement manuel dans un onglet propriétaire | À confirmer | À vérifier |
+| [P14-DL-02](docs/parity/BROWSER_DOWNLOADS.md) | Téléchargement depuis un onglet contrôlé par un agent | À confirmer | À vérifier |
+| [P14-DL-03](docs/parity/BROWSER_DOWNLOADS.md) | Deux téléchargements simultanés avec le même nom | À confirmer | À vérifier |
+| [P14-DL-04](docs/parity/BROWSER_DOWNLOADS.md) | Progression, annulation et interruption | À confirmer | À vérifier |
+| [P14-DL-05](docs/parity/BROWSER_DOWNLOADS.md) | Changement de projet pendant un transfert | À confirmer | À vérifier |
+| [P03-01](docs/parity/TERMINALS.md) | Open a fresh workspace, select a shell and apply a layout preset. Send input to each new pane. | À confirmer | À vérifier |
+| [P03-02](docs/parity/TERMINALS.md) | Drag a layout, pausing mid-drag, then release. Resize a divider and the window; repeat with a hidden project. | À confirmer | À vérifier |
+| [P03-03](docs/parity/TERMINALS.md) | Follow a file path after an emoji or wide glyph, ending on a wide glyph, or wrapping across rows. | À confirmer | À vérifier |
+| [P03-04](docs/parity/TERMINALS.md) | A process exits before its pane appears. Open the pane and restart it in place. | À confirmer | À vérifier |
+| [P03-05](docs/parity/TERMINALS.md) | Open and immediately close a terminal, close a long-running terminal and repeat across projects. | À confirmer | À vérifier |
+| [P03-06](docs/parity/TERMINALS.md) | Change typography, scrolling, contrast and GPU preferences while several terminals are visible, hidden and restored. | À confirmer | À vérifier |
+| [P03-07](docs/parity/TERMINALS.md) | Hide and reopen a floating terminal with output pending, then hide it after the prior focus target disappears. | À confirmer | À vérifier |
+| [P03-08](docs/parity/TERMINALS.md) | Broadcast input with some panes opted out. Have one terminal emit a device-status reply. | À confirmer | À vérifier |
+| [P05-01](docs/parity/FILES_EDITOR.md) | Edit, undo to the saved bytes, save a BOM file and induce a write failure. | À confirmer | À vérifier |
+| [P05-02](docs/parity/FILES_EDITOR.md) | Open two previews, pin one, dirty a preview and reopen the same Windows path with different case and separators. | À confirmer | À vérifier |
+| [P05-03](docs/parity/FILES_EDITOR.md) | Change projects while directory refreshes and Git badges are outstanding. Return the older answers last. | À confirmer | À vérifier |
+| [P05-04](docs/parity/FILES_EDITOR.md) | Expand a chain of single-child directories and toggle compact folders and file icons. | À confirmer | À vérifier |
+| [P05-05](docs/parity/FILES_EDITOR.md) | Move a row within the tree and drop a local file from Windows. Repeat with a read-only project. | À confirmer | À vérifier |
+| [P05-06](docs/parity/FILES_EDITOR.md) | Toggle display of Git-ignored entries and search names in the same project. | À confirmer | À vérifier |
+| [P05-07](docs/parity/FILES_EDITOR.md) | Reveal a nested folder using different path case and separators. Also supply an outside sibling sharing its prefix. | À confirmer | À vérifier |
+| [P05-08](docs/parity/FILES_EDITOR.md) | Open a sparse checkout with zero, one and several visible checkout folders. | À confirmer | À vérifier |
+| [P05-09](docs/parity/FILES_EDITOR.md) | Leave and revisit a populated Files panel, remount after a remote reconnect and delay Git status. | À confirmer | À vérifier |
+| [P05-10](docs/parity/FILES_EDITOR.md) | Sort, filter and collapse nested Outline symbols. Move the caret, then change the file. | À confirmer | À vérifier |
+| [P05-11](docs/parity/FILES_EDITOR.md) | Scroll a deep tree and inspect Open Editors with preview, dirty and browser tabs. | À confirmer | À vérifier |
+| [P05-12](docs/parity/FILES_EDITOR.md) | Navigate breadcrumbs in a local source file and a file on an SSH host. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

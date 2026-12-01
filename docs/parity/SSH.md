@@ -4,7 +4,7 @@ Audited on November 30, 2026 against Vue `36f02bab` and published Rust `3c21800`
 
 | ID | Reference scenario | Rust evidence at b565 and acceptance still required |
 | --- | --- | --- |
-| SSH-01 | Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure. | Compare all four visible states and enabled actions in both renderers. GPUI displays an inline add form while Vue opens a modal from Add. |
+| SSH-01 | Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure. | Compare all four visible states and enabled actions in both renderers. Compare Add/Edit dialog transitions and retry after a failed listing. |
 | SSH-02 | Add a manual host. Inspect defaults before typing. | Vue uses port 22, persistence enabled and daemon disabled. Rust daemon defaults enabled. Record the intentional product difference until resolved. |
 | SSH-03 | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | The Rust model has reference vectors. GPUI selects structured parsing only if a profile or option exists. Verify field values on blur, error feedback, actual destination and saved record when every optional field is blank. |
 | SSH-04 | Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field. | GPUI has a save/restore test. Compatibility at b565 exposes alias/folder and session switches. Capture actual keyboard/pointer input, both locales, collapsed and expanded views and small windows. |
@@ -32,6 +32,14 @@ The pinned Vue renderer used a temporary English demo profile at 1427 × 749 CSS
 | --- | --- |
 | ![Empty host list](captures/2026-12-01/vue-ssh-list.png) | ![Add SSH host](captures/2026-12-01/vue-ssh-add.png) |
 
-The native GPUI capture used an empty isolated profile, --renderer gpui and --ssh-settings-fixture. Both client images measure 2854 × 1498 pixels. GPUI immediately displays the form inline and puts Import below it. Vue initially displays the empty list and opens Add target in a separate dialog. Field order, labels, navigation icons and spacing also differ. Twelve focused native SSH settings tests passed; this visual comparison remains open.
+The native GPUI capture used an empty isolated profile, --renderer gpui and --ssh-settings-fixture. Both client images measure 2854 × 1498 pixels. In b573 GPUI immediately displayed the form inline and puts Import below it. Vue initially displays the empty list and opens Add target in a separate dialog. Field order, labels, navigation icons and spacing also differ. Twelve focused native SSH settings tests passed; this visual comparison remains open.
 
 ![Native GPUI SSH settings](captures/2026-12-01/gpui-ssh-list.png)
+
+### Native list and dialog in b574
+
+| Empty SSH list | Add target |
+| --- | --- |
+| ![Native empty host list](captures/2026-12-01/gpui-ssh-list-b574.png) | ![Native Add SSH host dialog](captures/2026-12-01/gpui-ssh-add-b574.png) |
+
+The empty state now offers Import and Add target. Add and Edit open a centered dialog. A click outside closes a pristine draft and keeps a modified draft open. Keyboard tests exercise forward and reverse focus traversal and Escape. The native dialog also includes the remote folder field. Populated lists, errors, icons and spacing still need comparison against Vue.

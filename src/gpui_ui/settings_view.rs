@@ -355,6 +355,9 @@ pub(super) fn render_settings_modal(
             .overflow_hidden()
             .child(nav_scroll)
             .child(right_col)
+            .when(s.active_page_id == "ssh" && s.ssh_form_open, |page| {
+                page.child(render_ssh_form(s, focus_input, french, tokens, cx))
+            })
             .into_any_element(),
     )
 }
@@ -389,7 +392,7 @@ fn render_settings_page_body(
         "devtools" => render_devtools_page(s, french, tokens, cx),
         "automations" => render_automations_page(s, focus_input, french, tokens, cx),
         "quick-commands" => render_quick_commands_page(s, focus_input, french, tokens, cx),
-        "ssh" => render_ssh_page(s, focus_input, french, tokens, cx),
+        "ssh" => render_ssh_page(s, french, tokens, cx),
         "tessel-account" => render_tessel_account_page(s, french, tokens, cx),
         "stats" => render_stats_page(s, french, tokens, cx),
         "updates" => render_updates_page(snapshot, tokens, cx),
@@ -3030,157 +3033,255 @@ fn render_quick_commands_page(
     col.into_any_element()
 }
 
-fn render_ssh_page(
+fn render_ssh_form(
     s: &GpuiSettingsSnapshot,
     focus_input: FocusInputTarget,
     french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> AnyElement {
-    let mut col = div().flex().flex_col().gap(px(8.0)).child(section_title(
-        if french {
-            "Hôtes SSH distants"
-        } else {
-            "Remote SSH Hosts"
-        },
-        tokens,
-    ));
+    use crate::ssh_hosts_panel as copy;
     use crate::ssh_profile::Field;
-    let mut profile_fields = div().flex().flex_col().gap(px(6.0));
-    for field in [
-        Field::Label,
-        Field::Username,
-        Field::Port,
-        Field::IdentityFile,
-        Field::ProxyCommand,
-        Field::JumpHost,
-    ] {
-        if matches!(field, Field::ProxyCommand | Field::JumpHost) && !s.ssh_advanced_open {
-            continue;
-        }
-        let target = FocusInputTarget::SshProfile(field);
-        let id = format!("gpui-ssh-profile-{field:?}");
-        profile_fields = profile_fields.child(
+    let editing = s.editing_ssh.is_some();
+    let title = copy::form_title(editing, french);
+    let original = s.editing_ssh.as_ref().map(|(_, host)| host);
+    let profile = original.and_then(|host| host.profile.as_deref());
+    let original_alias = profile
+        .map(|p| p.host.as_str())
+        .or_else(|| original.map(|h| h.alias.as_str()))
+        .unwrap_or("");
+    let clean = s.new_ssh_alias == original_alias
+        && s.new_ssh_folder == original.map_or("", |h| h.folder.as_str())
+        && s.ssh_profile_draft
+            == profile
+                .map(crate::ssh_profile::Draft::from_profile)
+                .unwrap_or_default();
+    let mut dialog = div()
+        .id("ssh-host-dialog")
+        .when(clean, |dialog| {
+            dialog.on_mouse_down_out(cx.listener(|root, _: &gpui::MouseDownEvent, window, cx| {
+                root.dispatch_action(GpuiAction::CancelSshEdit, cx);
+                root.set_focus_input(FocusInputTarget::None, window, cx);
+            }))
+        })
+        .role(gpui::Role::Dialog)
+        .aria_label(title)
+        .aria_modal(true)
+        .occlude()
+        .w_full()
+        .max_w(px(576.))
+        .max_h_full()
+        .overflow_y_scroll()
+        .p(px(24.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(tokens.border)
+        .bg(tokens.surface)
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
             div()
                 .flex()
-                .flex_col()
-                .gap(px(3.0))
-                .child(field.label(french))
-                .child(render_focus_input_box(
-                    id,
-                    target,
-                    focus_input == target,
+                .items_center()
+                .justify_between()
+                .child(section_title(title, tokens))
+                .child(setting_btn(
+                    "gpui-ssh-close",
+                    copy::close_label(french).into(),
+                    focus_input == FocusInputTarget::SshClose,
+                    tokens,
+                    GpuiAction::CancelSshEdit,
+                    cx,
+                )),
+        )
+        .child(copy::form_desc(editing, french));
+    let mut left_field = None;
+    for target in [
+        FocusInputTarget::SshProfile(Field::Label),
+        FocusInputTarget::SshAlias,
+        FocusInputTarget::SshProfile(Field::Username),
+        FocusInputTarget::SshProfile(Field::Port),
+        FocusInputTarget::SshProfile(Field::IdentityFile),
+        FocusInputTarget::SshFolder,
+        FocusInputTarget::SshProfile(Field::ProxyCommand),
+        FocusInputTarget::SshProfile(Field::JumpHost),
+    ] {
+        let (id, label, value, hint) = match target {
+            FocusInputTarget::SshAlias => (
+                "gpui-ssh-alias".to_owned(),
+                if french {
+                    "Hôte ou alias *"
+                } else {
+                    "Host or alias *"
+                },
+                s.new_ssh_alias.as_str(),
+                "server, deploy@server:2222, ssh://server",
+            ),
+            FocusInputTarget::SshFolder => (
+                "gpui-ssh-folder".to_owned(),
+                if french {
+                    "Dossier distant"
+                } else {
+                    "Remote folder"
+                },
+                s.new_ssh_folder.as_str(),
+                "~",
+            ),
+            FocusInputTarget::SshProfile(field) => {
+                if field == Field::ProxyCommand {
+                    dialog = dialog.child(setting_btn(
+                        "gpui-ssh-advanced",
+                        if french { "Avancé" } else { "Advanced" }.into(),
+                        s.ssh_advanced_open || focus_input == FocusInputTarget::SshAdvanced,
+                        tokens,
+                        GpuiAction::ToggleSshAdvanced,
+                        cx,
+                    ));
+                }
+                if matches!(field, Field::ProxyCommand | Field::JumpHost) && !s.ssh_advanced_open {
+                    continue;
+                }
+                (
+                    format!("gpui-ssh-profile-{field:?}"),
+                    field.label(french),
                     s.ssh_profile_draft.field(field),
                     match field {
                         Field::Port => "22",
+                        Field::Username => "deploy",
+                        Field::Label if french => "Mon serveur",
+                        Field::Label => "My Server",
                         Field::IdentityFile => "~/.ssh/id_ed25519",
                         _ => "",
                     },
-                    tokens,
-                    cx,
-                )),
-        );
-    }
-    profile_fields = profile_fields.child(setting_btn(
-        "gpui-ssh-advanced",
-        if french { "Avancé" } else { "Advanced" }.into(),
-        s.ssh_advanced_open,
-        tokens,
-        GpuiAction::ToggleSshAdvanced,
-        cx,
-    ));
-    let mut form = Some(
-        div()
+                )
+            }
+            _ => unreachable!(),
+        };
+        let field = div()
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(8.0))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(6.0))
-                    .child(div().flex_1().child(render_focus_input_box(
-                        "gpui-ssh-alias",
-                        FocusInputTarget::SshAlias,
-                        focus_input == FocusInputTarget::SshAlias,
-                        &s.new_ssh_alias,
-                        if french {
-                            "utilisateur@hôte ou alias SSH…"
-                        } else {
-                            "user@host or SSH config alias…"
-                        },
-                        tokens,
-                        cx,
-                    )))
-                    .child(div().flex_1().child(render_focus_input_box(
-                        "gpui-ssh-folder",
-                        FocusInputTarget::SshFolder,
-                        focus_input == FocusInputTarget::SshFolder,
-                        &s.new_ssh_folder,
-                        if french {
-                            "Dossier distant (~)…"
-                        } else {
-                            "Remote folder (~)…"
-                        },
-                        tokens,
-                        cx,
-                    )))
-                    .child(setting_btn(
-                        "gpui-ssh-add",
-                        match (s.editing_ssh.is_some(), french) {
-                            (true, true) => "Enregistrer",
-                            (true, false) => "Save",
-                            (false, true) => "Ajouter",
-                            (false, false) => "Add Host",
-                        }
-                        .to_owned(),
-                        true,
-                        tokens,
-                        GpuiAction::SaveSshHostFromDraft,
-                        cx,
-                    ))
-                    .when(s.editing_ssh.is_some(), |row| {
-                        row.child(setting_btn(
-                            "gpui-ssh-cancel",
-                            if french { "Annuler" } else { "Cancel" }.into(),
-                            false,
-                            tokens,
-                            GpuiAction::CancelSshEdit,
-                            cx,
-                        ))
-                    }),
-            )
-            .child(profile_fields),
-    );
-
-    let edited_row = s.editing_ssh.as_ref().and_then(|(index, expected)| {
-        (s.ssh_hosts.get(*index) == Some(expected)).then_some(*index)
-    });
-    if edited_row.is_none() {
-        col = col.children(form.take());
-    }
-
-    if s.importing_ssh {
-        col = col.child(div().child(if french {
-            "Importation en cours…"
-        } else {
-            "Importing…"
-        }));
-    } else if s.can_import_ssh {
-        col = col.child(
-            div().flex().child(setting_btn(
-                "gpui-ssh-import",
-                if french {
-                    "Importer la configuration SSH"
-                } else {
-                    "Import SSH config"
-                }
-                .into(),
-                false,
+            .gap(px(6.))
+            .child(label)
+            .child(render_focus_input_box(
+                id,
+                target,
+                focus_input == target,
+                value,
+                hint,
                 tokens,
-                GpuiAction::ImportSshConfig,
+                cx,
+            ));
+        match target {
+            FocusInputTarget::SshProfile(Field::Label | Field::Username) => {
+                left_field = Some(field)
+            }
+            FocusInputTarget::SshAlias | FocusInputTarget::SshProfile(Field::Port) => {
+                dialog = dialog.child(
+                    div()
+                        .flex()
+                        .gap(px(12.))
+                        .children(left_field.take())
+                        .child(field),
+                )
+            }
+            _ => dialog = dialog.child(field),
+        }
+    }
+    if let Some((error, true)) = &s.ssh_notice {
+        dialog = dialog.child(div().text_color(tokens.danger).child(error.clone()));
+    }
+    let save = copy::form_submit_label(editing, french);
+    dialog = dialog.child(
+        div()
+            .flex()
+            .justify_end()
+            .gap(px(6.))
+            .child(setting_btn(
+                "gpui-ssh-cancel",
+                if french { "Annuler" } else { "Cancel" }.into(),
+                focus_input == FocusInputTarget::SshCancel,
+                tokens,
+                GpuiAction::CancelSshEdit,
+                cx,
+            ))
+            .child(setting_btn(
+                "gpui-ssh-add",
+                save.into(),
+                true,
+                tokens,
+                GpuiAction::SaveSshHostFromDraft,
                 cx,
             )),
-        );
+    );
+    div()
+        .absolute()
+        .inset_0()
+        .occlude()
+        .bg(gpui::rgba(0x00000080))
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(px(16.))
+        .child(dialog)
+        .into_any_element()
+}
+
+fn render_ssh_page(
+    s: &GpuiSettingsSnapshot,
+    french: bool,
+    tokens: &GpuiThemeTokens,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> AnyElement {
+    use crate::ssh_hosts_panel as copy;
+    let mut col = div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(section_title(copy::page_title(french), tokens))
+        .child(copy::page_desc(french))
+        .child(section_title(copy::pane_title(french), tokens))
+        .child(copy::pane_desc(french));
+    let mut actions = div().flex().justify_end().gap(px(6.));
+    if s.importing_ssh {
+        actions = actions.child(if french {
+            "Importation…"
+        } else {
+            "Importing…"
+        });
+    } else if s.can_import_ssh {
+        actions = actions.child(setting_btn(
+            "gpui-ssh-import",
+            if french { "Importer" } else { "Import" }.into(),
+            false,
+            tokens,
+            GpuiAction::ImportSshConfig,
+            cx,
+        ));
+    }
+    col = col.child(
+        actions.child(setting_btn(
+            "gpui-ssh-open-add",
+            if french {
+                "Ajouter une cible"
+            } else {
+                "Add target"
+            }
+            .into(),
+            true,
+            tokens,
+            GpuiAction::BeginSshAdd,
+            cx,
+        )),
+    );
+    if s.ssh_hosts.is_empty() {
+        col = col.child(div().child(if french {
+            "Aucune cible SSH configurée."
+        } else {
+            "No SSH targets configured."
+        }));
     }
     if let Some((text, bad)) = &s.ssh_notice {
         col = col.child(
@@ -3320,9 +3421,6 @@ fn render_ssh_page(
                         })),
                 ),
         );
-        if edited_row == Some(idx) {
-            col = col.children(form.take());
-        }
     }
 
     col.into_any_element()
@@ -4063,8 +4161,21 @@ fn setting_btn(
             tokens.text_dim
         })
         .hover(|st| st.bg(tokens.surface_2).text_color(tokens.text_strong))
-        .on_click(cx.listener(move |this, _, _, cx| {
+        .on_click(cx.listener(move |this, _, window, cx| {
             this.dispatch_action(action.clone(), cx);
+            if matches!(
+                action,
+                GpuiAction::BeginSshAdd | GpuiAction::BeginSshEdit(..)
+            ) && this.app.ssh_form_visible()
+            {
+                this.set_focus_input(FocusInputTarget::SshAlias, window, cx);
+            } else if matches!(
+                action,
+                GpuiAction::SaveSshHostFromDraft | GpuiAction::CancelSshEdit
+            ) && !this.app.ssh_form_visible()
+            {
+                this.set_focus_input(FocusInputTarget::None, window, cx);
+            }
         }))
         .child(SharedString::from(label))
         .into_any_element()

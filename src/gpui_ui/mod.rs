@@ -1036,6 +1036,14 @@ impl TesselGpuiRoot {
         }
         if key == "escape" {
             if self.app.gpui_dismiss_inner_overlay() {
+                if matches!(
+                    self.focus_input,
+                    FocusInputTarget::SshAlias
+                        | FocusInputTarget::SshFolder
+                        | FocusInputTarget::SshProfile(_)
+                ) {
+                    self.focus_input = FocusInputTarget::None;
+                }
                 cx.notify();
                 return;
             }

@@ -1432,6 +1432,7 @@ fn ssh_settings_tab_expands_endpoint_before_save(cx: &mut gpui::TestAppContext) 
         let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx);
         root.app
             .apply_gpui_action(GpuiAction::OpenSettingsPage("ssh".into()));
+        root.app.apply_gpui_action(GpuiAction::BeginSshAdd);
         root.app.apply_gpui_action(GpuiAction::SetSshDraft {
             alias: "deploy@server:2222".into(),
             folder: String::new(),
@@ -1445,7 +1446,10 @@ fn ssh_settings_tab_expands_endpoint_before_save(cx: &mut gpui::TestAppContext) 
     .unwrap();
     cx.simulate_keystrokes(view.into(), "tab");
     view.update(cx, |root, _, _| {
-        assert_eq!(root.focus_input, super::FocusInputTarget::SshFolder);
+        assert_eq!(
+            root.focus_input,
+            super::FocusInputTarget::SshProfile(crate::ssh_profile::Field::Username)
+        );
         assert_eq!(root.app.gpui_extra.new_ssh_alias, "server");
         assert_eq!(root.app.gpui_extra.ssh_profile_draft.username, "deploy");
         assert_eq!(root.app.gpui_extra.ssh_profile_draft.port, "2222");
@@ -1455,7 +1459,7 @@ fn ssh_settings_tab_expands_endpoint_before_save(cx: &mut gpui::TestAppContext) 
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
-fn ssh_settings_mouse_edit_and_cancel_restore_add_form(cx: &mut gpui::TestAppContext) {
+fn ssh_settings_mouse_edit_add_and_cancel_return_to_list(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let view = cx.add_window(|_, cx| {
         let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx);
@@ -1470,15 +1474,65 @@ fn ssh_settings_mouse_edit_and_cancel_restore_add_form(cx: &mut gpui::TestAppCon
     });
     cx.simulate_window_resize(view.into(), gpui::size(gpui::px(1280.), gpui::px(800.)));
     cx.refresh().unwrap();
-    for selector in ["gpui-ssh-edit-0", "gpui-ssh-cancel"] {
+    for selector in [
+        "gpui-ssh-edit-0",
+        "gpui-ssh-cancel",
+        "gpui-ssh-open-add",
+        "gpui-ssh-cancel",
+    ] {
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
         let point = visual.debug_bounds(selector).unwrap().center();
         visual.simulate_click(point, Default::default());
         cx.refresh().unwrap();
     }
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
-    assert!(visual.debug_bounds("gpui-ssh-add").is_some());
+    assert!(visual.debug_bounds("gpui-ssh-open-add").is_some());
+    assert!(visual.debug_bounds("gpui-ssh-add").is_none());
     assert!(visual.debug_bounds("gpui-ssh-cancel").is_none());
+    let add = visual.debug_bounds("gpui-ssh-open-add").unwrap().center();
+    visual.simulate_click(add, Default::default());
+    for (key, expected) in [
+        (
+            "shift-tab",
+            super::FocusInputTarget::SshProfile(crate::ssh_profile::Field::Label),
+        ),
+        ("shift-tab", super::FocusInputTarget::SshClose),
+        ("shift-tab", super::FocusInputTarget::SshSave),
+        ("tab", super::FocusInputTarget::SshClose),
+        (
+            "tab",
+            super::FocusInputTarget::SshProfile(crate::ssh_profile::Field::Label),
+        ),
+        ("tab", super::FocusInputTarget::SshAlias),
+    ] {
+        cx.simulate_keystrokes(view.into(), key);
+        view.update(cx, |root, _, _| assert_eq!(root.focus_input, expected))
+            .unwrap();
+    }
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    visual.simulate_keystrokes("x");
+    let outside = gpui::point(gpui::px(25.), gpui::px(300.));
+    visual.simulate_click(outside, Default::default());
+    cx.refresh().unwrap();
+    view.update(cx, |root, _, _| {
+        assert!(root.app.ssh_form_visible());
+        assert_eq!(root.app.gpui_extra.new_ssh_alias, "x");
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "escape");
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(visual.debug_bounds("gpui-ssh-cancel").is_none());
+    visual.simulate_click(add, Default::default());
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    visual.simulate_click(outside, Default::default());
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("gpui-ssh-cancel")
+            .is_none()
+    );
 }
 
 #[cfg(all(windows, feature = "visual-test"))]

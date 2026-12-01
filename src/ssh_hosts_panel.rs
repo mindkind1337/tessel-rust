@@ -3212,11 +3212,11 @@ fn status_dot_color(status: SshHostStatus, dim: Color32) -> Color32 {
 
 // --- Exact EN / FR strings (`SettingsSsh.vue`, `RemoteHostsSettings.vue`, `remote.json`, `fr.json`) ---
 
-const fn page_title(french: bool) -> &'static str {
+pub(crate) const fn page_title(french: bool) -> &'static str {
     if french { "Hôtes SSH" } else { "SSH Hosts" }
 }
 
-const fn page_desc(french: bool) -> &'static str {
+pub(crate) const fn page_desc(french: bool) -> &'static str {
     if french {
         "Utilisez des machines existantes via SSH pour les fichiers, les terminaux, Git et les espaces de travail."
     } else {
@@ -3232,11 +3232,11 @@ const fn openssh_callout_text(french: bool) -> &'static str {
     }
 }
 
-const fn pane_title(french: bool) -> &'static str {
+pub(crate) const fn pane_title(french: bool) -> &'static str {
     if french { "Hôtes SSH" } else { "SSH hosts" }
 }
 
-const fn pane_desc(french: bool) -> &'static str {
+pub(crate) const fn pane_desc(french: bool) -> &'static str {
     if french {
         "Ajoutez une machine existante via SSH pour y exécuter des projets et des espaces de travail."
     } else {
@@ -3336,7 +3336,7 @@ const fn remove_target_label(french: bool) -> &'static str {
     }
 }
 
-const fn form_title(editing: bool, french: bool) -> &'static str {
+pub(crate) const fn form_title(editing: bool, french: bool) -> &'static str {
     match (editing, french) {
         (false, false) => "Add SSH host",
         (false, true) => "Ajouter un hôte SSH",
@@ -3345,7 +3345,7 @@ const fn form_title(editing: bool, french: bool) -> &'static str {
     }
 }
 
-const fn form_desc(editing: bool, french: bool) -> &'static str {
+pub(crate) const fn form_desc(editing: bool, french: bool) -> &'static str {
     match (editing, french) {
         (false, false) => "Add a persistent machine you can log into over SSH.",
         (false, true) => {
@@ -3416,11 +3416,11 @@ const fn cancel_label(french: bool) -> &'static str {
     if french { "Annuler" } else { "Cancel" }
 }
 
-const fn close_label(french: bool) -> &'static str {
+pub(crate) const fn close_label(french: bool) -> &'static str {
     if french { "Fermer" } else { "Close" }
 }
 
-const fn form_submit_label(editing: bool, french: bool) -> &'static str {
+pub(crate) const fn form_submit_label(editing: bool, french: bool) -> &'static str {
     match (editing, french) {
         (false, false) => "Add Target",
         (false, true) => "Ajouter une cible",

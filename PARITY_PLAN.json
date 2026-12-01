@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "a23e64f",
+  "last_verified_rust_commit": "db80ea0",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -45,7 +45,7 @@
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389",
-      "checkpoint": "Au 1er décembre, 40 scénarios sont inventoriés dans 4 domaines sur 20. La cible initiale est dépassée. Le dénominateur de la conversion complète reste à établir."
+      "checkpoint": "Au 1er décembre, 52 scénarios sont inventoriés dans 5 domaines sur 20. La cible initiale est dépassée. Le dénominateur de la conversion complète reste à établir."
     },
     {
       "id": "M4",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-13-672313",
-    "area": "Settings / shell",
-    "status": "Deux écrans comparés à taille égale. Prochain écart confirmé : la liste SSH et le formulaire modal Ajouter une cible."
+    "area": "Files / editor",
+    "status": "Douze parcours inventoriés. Prochaine vérification visuelle : comparer l’explorateur sur le même projet synthétique dans Vue et Rust."
   },
   "reports": [
     {
@@ -126,6 +126,13 @@
       "completed": "Les nouvelles cellules de grille lancent le shell sélectionné et en affichent le nom. Les builds de développement suivent le dépôt source lorsque plusieurs worktrees partagent target. Huit parcours de terminal rejoignent l’inventaire. Les réglages SSH sont le deuxième écran comparé à taille égale.",
       "validation": "Six terminaux CMD ont chacun exécuté une commande. Le test du terminal ouvert depuis un dossier, les 23 tests ciblés du terminal et le test du choix de worktree passent. Clippy strict couvre toutes les cibles et fonctionnalités. Douze tests des réglages SSH sont verts ; les captures de la liste montrent que Rust ouvre immédiatement le formulaire.",
       "remaining": "Comparer le projet sans dossier, la navigation et les écrans restants avec Vue. L’inventaire couvre 40 scénarios dans quatre domaines."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b574",
+      "completed": "Le panneau SSH GPUI affiche la liste avant le formulaire. Ajouter et modifier ouvrent une boîte de dialogue avec navigation au clavier. Douze parcours de fichiers et d’édition rejoignent le suivi.",
+      "validation": "Les 12 tests ciblés SSH passent, dont le clic extérieur avec ou sans modifications et le retour à la liste. Clippy strict passe sur toutes les cibles et fonctionnalités.",
+      "remaining": "Vérifier les états peuplés, les erreurs et les différences visuelles SSH. Inventaire de référence : 52 scénarios dans cinq domaines sur vingt. Trois des cinq écrans de référence restent à comparer."
     }
   ],
   "domains": [
@@ -355,7 +362,7 @@
       "id": "SSH-01",
       "domain": "P08",
       "scenario": "Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure.",
-      "acceptance": "Compare all four visible states and enabled actions in both renderers. GPUI displays an inline add form while Vue opens a modal from Add.",
+      "acceptance": "Compare empty, loading, failed and populated lists and enabled actions in each renderer, plus retry after failure and Add/Edit dialog transitions.",
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/SSH.md"
@@ -710,6 +717,114 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P05-01",
+      "domain": "P05",
+      "scenario": "Edit, undo to the saved bytes, save a BOM file and induce a write failure.",
+      "acceptance": "Compare dirty state, byte order mark, exact saved bytes and error feedback. A failed save must retain the draft.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-02",
+      "domain": "P05",
+      "scenario": "Open two previews, pin one, dirty a preview and reopen the same Windows path with different case and separators.",
+      "acceptance": "Check tab reuse, placement after the active tab and protection of dirty or pinned tabs.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-03",
+      "domain": "P05",
+      "scenario": "Change projects while directory refreshes and Git badges are outstanding. Return the older answers last.",
+      "acceptance": "The current project keeps its own rows and badges. A failed refresh retains cached rows with an error, while a deleted directory empties.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-04",
+      "domain": "P05",
+      "scenario": "Expand a chain of single-child directories and toggle compact folders and file icons.",
+      "acceptance": "Check the joined path, expansion, hit boxes, row height, indentation and guide alignment at normal and compact sizes.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-05",
+      "domain": "P05",
+      "scenario": "Move a row within the tree and drop a local file from Windows. Repeat with a read-only project.",
+      "acceptance": "Check the destination chosen for folder and file rows, move versus copy, refusal of invalid descendants and unchanged read-only files.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-06",
+      "domain": "P05",
+      "scenario": "Toggle display of Git-ignored entries and search names in the same project.",
+      "acceptance": "Compare visibility and dimming in both the tree and results; include a tracked file and an untracked directory.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-07",
+      "domain": "P05",
+      "scenario": "Reveal a nested folder using different path case and separators. Also supply an outside sibling sharing its prefix.",
+      "acceptance": "Files becomes visible, ancestors expand, the right entry is selected and the outside sibling is refused.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-08",
+      "domain": "P05",
+      "scenario": "Open a sparse checkout with zero, one and several visible checkout folders.",
+      "acceptance": "Compare initial scope and folder selector, then search within a chosen sparse folder and return to the entire project.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-09",
+      "domain": "P05",
+      "scenario": "Leave and revisit a populated Files panel, remount after a remote reconnect and delay Git status.",
+      "acceptance": "Check retained selection and expansion, isolation between windows, and that directory reads can complete before badge updates.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-10",
+      "domain": "P05",
+      "scenario": "Sort, filter and collapse nested Outline symbols. Move the caret, then change the file.",
+      "acceptance": "Check stable identity for duplicates, deepest containing symbol, hidden descendants, range navigation and restored sort order.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-11",
+      "domain": "P05",
+      "scenario": "Scroll a deep tree and inspect Open Editors with preview, dirty and browser tabs.",
+      "acceptance": "Check sticky ancestor rows up to seven, push-off at the end of a subtree and correct selection and folder for each open tab.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
+    },
+    {
+      "id": "P05-12",
+      "domain": "P05",
+      "scenario": "Navigate breadcrumbs in a local source file and a file on an SSH host.",
+      "acceptance": "Check project-relative folders and enclosing symbols; clicking a symbol selects its correct location without changing the remote root.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/FILES_EDITOR.md"
     }
   ],
   "visual_checkpoint": {

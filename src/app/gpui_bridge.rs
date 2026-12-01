@@ -99,6 +99,7 @@ pub(crate) struct GpuiExtraUiState {
     pub new_ssh_folder: String,
     pub ssh_profile_draft: crate::ssh_profile::Draft,
     pub ssh_advanced_open: bool,
+    ssh_form_open: bool,
     editing_ssh: Option<(usize, crate::workspace::Host)>,
     pub new_custom_agent_name: String,
     pub new_custom_agent_cmd: String,
@@ -151,6 +152,7 @@ impl Default for GpuiExtraUiState {
             new_ssh_folder: String::new(),
             ssh_profile_draft: Default::default(),
             ssh_advanced_open: false,
+            ssh_form_open: false,
             editing_ssh: None,
             new_custom_agent_name: String::new(),
             new_custom_agent_cmd: String::new(),
@@ -227,6 +229,10 @@ pub(crate) enum GpuiFocusTarget {
     SshAlias,
     SshFolder,
     SshProfile(crate::ssh_profile::Field),
+    SshClose,
+    SshAdvanced,
+    SshCancel,
+    SshSave,
     AutomationName,
     AutomationPrompt,
     BuiltinAgentCommand,
@@ -658,6 +664,7 @@ pub(crate) struct GpuiSettingsSnapshot {
     pub new_ssh_folder: String,
     pub ssh_profile_draft: crate::ssh_profile::Draft,
     pub ssh_advanced_open: bool,
+    pub ssh_form_open: bool,
     pub editing_ssh: Option<(usize, crate::workspace::Host)>,
     pub builtin_agents: Vec<BuiltinAgentSettingRow>,
     pub builtin_agent_details: Vec<GpuiBuiltinAgentDetail>,
@@ -1312,6 +1319,7 @@ pub(crate) enum GpuiAction {
     ToggleSshAdvanced,
     ImportSshConfig,
     SshRow(usize, crate::workspace::Host, SshRowCommand),
+    BeginSshAdd,
     BeginSshEdit(usize, crate::workspace::Host),
     CancelSshEdit,
     SaveSshHostFromDraft,
@@ -1504,6 +1512,9 @@ impl Tessel {
             let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);
             app.overlay = Some(Overlay::Settings);
             app.settings_section = SettingsSection::Hosts;
+            if std::env::args().any(|arg| arg == "--ssh-add-fixture") {
+                app.apply_gpui_action(GpuiAction::BeginSshAdd);
+            }
             return app;
         }
         #[cfg(feature = "visual-test")]
@@ -2233,7 +2244,7 @@ impl Tessel {
                 GpuiFocusTarget::HelpQuery,
                 self.gpui_extra.help_query.as_str(),
             ),
-            Some(Overlay::Settings) => (
+            Some(Overlay::Settings) if !self.ssh_form_visible() => (
                 GpuiFocusTarget::SettingsSearch,
                 self.gpui_extra.settings_search.as_str(),
             ),
@@ -2246,6 +2257,12 @@ impl Tessel {
         Some(((self.gpui_extra.modal_input_generation, target), text))
     }
 
+    pub(crate) fn ssh_form_visible(&self) -> bool {
+        self.overlay == Some(Overlay::Settings)
+            && self.current_settings_page_id() == "ssh"
+            && self.gpui_extra.ssh_form_open
+    }
+
     pub(crate) fn next_ssh_field(
         &self,
         current: GpuiFocusTarget,
@@ -2253,37 +2270,44 @@ impl Tessel {
     ) -> Option<GpuiFocusTarget> {
         use crate::ssh_profile::Field::*;
         use GpuiFocusTarget::{SshAlias, SshFolder, SshProfile};
-        if self.overlay != Some(Overlay::Settings) || self.current_settings_page_id() != "ssh" {
+        if !self.ssh_form_visible() {
             return None;
         }
         let fields = [
-            SshAlias,
-            SshFolder,
+            GpuiFocusTarget::SshClose,
             SshProfile(Label),
+            SshAlias,
             SshProfile(Username),
             SshProfile(Port),
             SshProfile(IdentityFile),
+            SshFolder,
+            GpuiFocusTarget::SshAdvanced,
             SshProfile(ProxyCommand),
             SshProfile(JumpHost),
+            GpuiFocusTarget::SshCancel,
+            GpuiFocusTarget::SshSave,
         ];
-        let visible = if self.gpui_extra.ssh_advanced_open {
-            &fields[..]
-        } else {
-            &fields[..6]
+        let visible = |target: &GpuiFocusTarget| {
+            self.gpui_extra.ssh_advanced_open
+                || !matches!(target, SshProfile(ProxyCommand | JumpHost))
         };
-        let index = visible.iter().position(|target| *target == current)?;
-        let next = if reverse {
-            index.checked_sub(1)?
-        } else {
-            index + 1
-        };
-        visible.get(next).copied()
+        let index = fields.iter().position(|target| *target == current)?;
+        (1..=fields.len())
+            .map(|offset| {
+                let step = if reverse {
+                    fields.len() - offset
+                } else {
+                    offset
+                };
+                fields[(index + step) % fields.len()]
+            })
+            .find(visible)
     }
 
     pub(crate) fn gpui_dismiss_inner_overlay(&mut self) -> bool {
         if self.overlay == Some(Overlay::Settings)
             && self.current_settings_page_id() == "ssh"
-            && self.gpui_extra.editing_ssh.is_some()
+            && self.gpui_extra.ssh_form_open
         {
             self.apply_gpui_action(GpuiAction::CancelSshEdit);
             return true;
@@ -3173,6 +3197,13 @@ impl Tessel {
         shift: bool,
         pasted: Option<String>,
     ) -> bool {
+        if matches!(
+            target,
+            GpuiFocusTarget::SshAlias | GpuiFocusTarget::SshFolder | GpuiFocusTarget::SshProfile(_)
+        ) && !self.ssh_form_visible()
+        {
+            return false;
+        }
         self.ensure_native_chat_instances();
         let lower = key.to_ascii_lowercase();
         match target {
@@ -3424,6 +3455,20 @@ impl Tessel {
                 } else {
                     false
                 }
+            }
+            GpuiFocusTarget::SshClose
+            | GpuiFocusTarget::SshAdvanced
+            | GpuiFocusTarget::SshCancel
+            | GpuiFocusTarget::SshSave => {
+                if !self.ssh_form_visible() || !matches!(lower.as_str(), "enter" | "space" | " ") {
+                    return false;
+                }
+                self.apply_gpui_action(match target {
+                    GpuiFocusTarget::SshAdvanced => GpuiAction::ToggleSshAdvanced,
+                    GpuiFocusTarget::SshSave => GpuiAction::SaveSshHostFromDraft,
+                    _ => GpuiAction::CancelSshEdit,
+                });
+                true
             }
             GpuiFocusTarget::SshAlias => {
                 if lower == "enter" {
@@ -5335,6 +5380,7 @@ impl Tessel {
             new_ssh_folder: self.gpui_extra.new_ssh_folder.clone(),
             ssh_profile_draft: self.gpui_extra.ssh_profile_draft.clone(),
             ssh_advanced_open: self.gpui_extra.ssh_advanced_open,
+            ssh_form_open: self.gpui_extra.ssh_form_open,
             editing_ssh: self.gpui_extra.editing_ssh.clone(),
             builtin_agents,
             builtin_agent_details,
@@ -7963,6 +8009,10 @@ impl Tessel {
                 self.gpui_extra.ssh_advanced_open = !self.gpui_extra.ssh_advanced_open;
             }
             GpuiAction::ImportSshConfig => self.import_ssh_config(),
+            GpuiAction::BeginSshAdd => {
+                self.apply_gpui_action(GpuiAction::CancelSshEdit);
+                self.gpui_extra.ssh_form_open = true;
+            }
             GpuiAction::BeginSshEdit(index, expected) => {
                 if self.state.hosts.get(index) == Some(&expected) {
                     self.gpui_extra.new_ssh_alias.clone_from(&expected.alias);
@@ -7978,6 +8028,7 @@ impl Tessel {
                     self.gpui_extra.ssh_advanced_open =
                         !self.gpui_extra.ssh_profile_draft.proxy_command.is_empty()
                             || !self.gpui_extra.ssh_profile_draft.jump_host.is_empty();
+                    self.gpui_extra.ssh_form_open = true;
                     self.gpui_extra.editing_ssh = Some((index, expected));
                     self.host_notice = None;
                 } else {
@@ -7988,6 +8039,7 @@ impl Tessel {
                 }
             }
             GpuiAction::CancelSshEdit => {
+                self.gpui_extra.ssh_form_open = false;
                 self.gpui_extra.editing_ssh = None;
                 self.gpui_extra.new_ssh_alias.clear();
                 self.gpui_extra.new_ssh_folder.clear();
@@ -8492,6 +8544,9 @@ impl Tessel {
                 }
             }
             GpuiAction::OpenSettingsPage(page_id) => {
+                if self.ssh_form_visible() {
+                    self.apply_gpui_action(GpuiAction::CancelSshEdit);
+                }
                 self.gpui_extra.settings_search.clear();
                 self.open_settings_by_page_id(&page_id);
             }
