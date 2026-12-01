@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 257/307 (83.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 258/308 (83.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
+| Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Consulter les 80 derniers commits SSH dans Changements, déplier les fichiers et ouvrir la différence historique.
+Aligner la section Commits des deux interfaces sur le seuil Vue, son compteur 50+ et son ouverture à la demande.
 
-Deux cas Vue sur les références et le journal. Test OpenSSH sur dépôt vide, renommage et fusion avec vérification du patch du premier parent.
+Comparaison sur dépôts de 49, 50, 51 et 52 commits via Vue, Git local et OpenSSH. Neuf tests du panneau Vue et un test de clic GPUI sur la section repliée, son actualisation et sa fermeture.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Deux cas Vue sur les références et le journal. Test OpenSSH sur dépôt vide, 
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-272-160586 | Paginer l’historique SSH dans Changements et vérifier l’accès aux commits plus anciens dans les deux interfaces | À faire |
+| task-273-443515 | Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -104,7 +104,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | SSH | 13 | 6 | 6/13 (46%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 13 | 0 | 0/13 (0%) | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
-| Git | 13 | 2 | 2/13 (15%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
+| Git | 14 | 2 | 2/14 (14%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
@@ -262,6 +262,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P11-11](docs/parity/GIT.md) | Annoter une sélection dans un diff. | À confirmer | À vérifier |
 | [P11-12](docs/parity/GIT.md) | Parcourir le graphe des commits puis ouvrir un fichier. | À confirmer | À vérifier |
 | [P11-13](docs/parity/GIT.md) | Afficher les copies de travail sur un hôte distant. | À confirmer | À vérifier |
+| [P11-14](docs/parity/GIT.md) | Suivre un lien de commit depuis une conversation ou un terminal. | À confirmer | À vérifier |
 | [P19-01](docs/parity/PACKAGING_UPDATE.md) | Installer Tessel sur Windows x64 dans le dossier de son choix. | À confirmer | À vérifier |
 | [P19-02](docs/parity/PACKAGING_UPDATE.md) | Désinstaller puis réinstaller sur le même compte. | À confirmer | À vérifier |
 | [P19-03](docs/parity/PACKAGING_UPDATE.md) | Démarrer une copie distribuée sur un poste de test. | À confirmer | À vérifier |

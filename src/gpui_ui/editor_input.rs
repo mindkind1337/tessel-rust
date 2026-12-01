@@ -338,6 +338,44 @@ mod tests {
     }
 
     #[gpui::test]
+    fn remote_history_toolbar_refresh_opens_the_collapsed_dock_once(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("repository");
+        std::fs::create_dir(&repo).unwrap();
+        crate::git::run(&repo, &["init", "-q"], None).unwrap();
+        let view = cx.add_window(|_, cx| {
+            let mut root = TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+            root.dispatch(GpuiAction::AddProjectPath(repo), cx);
+            root.dispatch(
+                GpuiAction::SelectSideTab(crate::workspace::SideTab::Changes),
+                cx,
+            );
+            root
+        });
+        for (selector, open) in [
+            ("scm-history-refresh", true),
+            ("scm-history-refresh", true),
+            ("scm-history-toggle", false),
+        ] {
+            cx.refresh().unwrap();
+            let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+            let point = visual
+                .debug_bounds(selector)
+                .expect("history control")
+                .center();
+            visual.simulate_click(point, Default::default());
+            cx.run_until_parked();
+            view.update(cx, |root, _, _| {
+                let state = root.app.gpui_snapshot(960., 640., 1.).side_panels;
+                assert_eq!(state.commits_open, open);
+                assert!(state.commits.loaded);
+                assert_eq!(state.commits.count_label(), "0");
+            })
+            .unwrap();
+        }
+    }
+
+    #[gpui::test]
     fn viewer_copies_the_open_file_path(cx: &mut TestAppContext) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("file with spaces.txt");

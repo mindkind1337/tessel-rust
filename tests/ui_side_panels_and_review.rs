@@ -87,6 +87,38 @@ fn unique_temp_dir(prefix: &str) -> PathBuf {
 }
 
 #[test]
+fn local_commit_history_shows_overflow_only_after_fifty_commits() {
+    use side_panels_model::{COMMIT_PROBE_LIMIT, CommitHistoryPage};
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path();
+    git::run(repo, &["init", "-b", "main"], None).unwrap();
+    let mut stream = String::new();
+    for i in 1..=52 {
+        let subject = format!("commit {i}");
+        stream.push_str(&format!("commit refs/heads/main\ncommitter Test <test@example.invalid> 1000000000 +0000\ndata {}\n{subject}\n\n", subject.len()));
+    }
+    git::run(repo, &["fast-import", "--quiet"], Some(stream.as_bytes())).unwrap();
+    for (rev, first, count, label) in [
+        ("main~3", 49, 49, "49"),
+        ("main~2", 50, 50, "50"),
+        ("main~1", 51, 50, "50+"),
+        ("main", 52, 50, "50+"),
+    ] {
+        git::run(repo, &["checkout", "--detach", rev], None).unwrap();
+        let probe = load_git_commit_history(repo, COMMIT_PROBE_LIMIT).unwrap();
+        assert!(probe.len() <= COMMIT_PROBE_LIMIT);
+        let page = CommitHistoryPage::from_probe(probe);
+        assert_eq!(page.count_label(), label);
+        assert_eq!(page.rows.len(), count);
+        assert_eq!(page.rows[0].node.subject, format!("commit {first}"));
+        assert_eq!(
+            page.rows.last().unwrap().node.subject,
+            format!("commit {}", first - count + 1)
+        );
+    }
+}
+
+#[test]
 fn dashboard_groups_filters_and_identifies_sleepable_idle_panes() {
     let items = vec![
         DashboardItem {
@@ -429,7 +461,7 @@ fn side_panels_and_modals_render_headless_in_en_and_fr() {
                 let _ = show_task_history_panel(ui, &mut ui_state, &[], Some(1), french);
                 let _ = show_session_history_panel(ui, &mut ui_state, &[], None, &[], french);
                 let _ = show_conversations_panel(ui, &mut ui_state, &act_store.messages, french);
-                let _ = show_scm_history_section(ui, &mut ui_state, &[], french);
+                let _ = show_scm_history_section(ui, &mut ui_state, &Default::default(), french);
             });
             let _ = show_notes_modal(ctx, &mut ui_state, "Demo", french);
             let _ = show_sessions_modal(ctx, &mut ui_state, &[], None, &[], french);

@@ -4,7 +4,7 @@ use super::{
     project_status::{capture, setup},
 };
 use crate::side_panels_model::{
-    CommitChangedFile, CommitHistoryRow, CommitNode, DEFAULT_COMMIT_LIMIT, build_git_history_lanes,
+    COMMIT_PROBE_LIMIT, CommitChangedFile, CommitHistoryRow, CommitNode, build_git_history_lanes,
 };
 use std::{
     collections::VecDeque,
@@ -17,7 +17,7 @@ fn repo(root: &str) -> Result<String, String> {
 fn log_script(root: &str) -> Result<String, String> {
     Ok(repo(root)?
         + &format!(
-            "git rev-parse --verify --quiet HEAD >/dev/null || exit 0\nexec git --no-pager log --no-show-signature --no-color --decorate=short --topo-order -n{DEFAULT_COMMIT_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' HEAD --\n"
+            "git rev-parse --verify --quiet HEAD >/dev/null || exit 0\nexec git --no-pager log --no-show-signature --no-color --decorate=short --topo-order -n{COMMIT_PROBE_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' HEAD --\n"
         ))
 }
 fn rows(raw: &str) -> Result<Vec<CommitHistoryRow>, String> {
@@ -331,5 +331,24 @@ git merge -q --no-ff feature -m merge
         assert!(!patch.contains("main-only"));
         let patch = run(&tree_script(&root, &head.node.hash, Some(renamed)).unwrap());
         assert!(patch.contains("rename from old name"));
+        let add_empty = |count| {
+            run(&(repo(&root).unwrap()
+                + &format!(
+                    "set -eu\ni=0; while [ $i -lt {count} ]; do git commit --allow-empty -qm extra-$i; i=$((i+1)); done\n"
+                )));
+        };
+        for (extra, label, visible) in [
+            (45, "49", 49),
+            (1, "50", 50),
+            (1, "50+", 50),
+            (1, "50+", 50),
+        ] {
+            add_empty(extra);
+            let probe = log();
+            assert!(probe.len() <= COMMIT_PROBE_LIMIT);
+            let page = crate::side_panels_model::CommitHistoryPage::from_probe(probe);
+            assert_eq!(page.count_label(), label);
+            assert_eq!(page.rows.len(), visible);
+        }
     }
 }

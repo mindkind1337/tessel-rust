@@ -607,7 +607,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_error: Option<String>,
     pub commits_open: bool,
     pub history_loading: bool,
-    pub commits: Vec<crate::side_panels_model::CommitHistoryRow>,
+    pub commits: crate::side_panels_model::CommitHistoryPage,
     pub expanded_commits: BTreeSet<String>,
     pub commit_files: BTreeMap<String, Vec<crate::side_panels_model::CommitChangedFile>>,
     pub tasks: Vec<crate::workspace::Task>,
@@ -2096,7 +2096,7 @@ impl Tessel {
             notified_waiting_panes: Default::default(),
             activity_store,
             past_sessions_cache: Vec::new(),
-            scm_commits_cache: Vec::new(),
+            scm_commits_cache: Default::default(),
             scm_commits_project: None,
             remote_history: Default::default(),
             gpui_extra: Default::default(),
@@ -5553,7 +5553,7 @@ impl Tessel {
             commits: if visible == Some(SideTab::Changes) {
                 self.scm_commits_cache.clone()
             } else {
-                Vec::new()
+                Default::default()
             },
             expanded_commits: self.side_panels_ui.expanded_commits.clone(),
             commit_files: if visible == Some(SideTab::Changes) {

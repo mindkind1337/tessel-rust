@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "3bf19a9",
+  "last_verified_rust_commit": "7d5c78e",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-264-257532",
     "area": "Projets SSH et dossier de travail distant",
-    "status": "L’historique récent du dépôt SSH et les différences par commit sont raccordés aux deux interfaces. Restent l’indicateur de dépassement des 50 commits de Vue, l’abandon, le chat SSH et la comparaison visuelle."
+    "status": "La liste récente des commits locaux et SSH suit le seuil Vue de 50. Restent les liens vers les commits hors liste, l’abandon, le chat SSH et la comparaison visuelle."
   },
   "reports": [
     {
@@ -581,6 +581,13 @@
       "completed": "Consulter les 80 derniers commits SSH dans Changements, déplier les fichiers et ouvrir la différence historique.",
       "validation": "Deux cas Vue sur les références et le journal. Test OpenSSH sur dépôt vide, renommage et fusion avec vérification du patch du premier parent.",
       "remaining": "Limite Vue de 50 commits avec indicateur +, accès aux commits hors liste, abandon distant, chat SSH et vérification visuelle."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b643",
+      "completed": "Aligner la section Commits des deux interfaces sur le seuil Vue, son compteur 50+ et son ouverture à la demande.",
+      "validation": "Comparaison sur dépôts de 49, 50, 51 et 52 commits via Vue, Git local et OpenSSH. Neuf tests du panneau Vue et un test de clic GPUI sur la section repliée, son actualisation et sa fermeture.",
+      "remaining": "Ouverture d’un commit hors liste depuis un lien, abandon distant, chat SSH et comparaison visuelle."
     }
   ],
   "domains": [
@@ -2248,6 +2255,16 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-14",
+      "domain": "P11",
+      "scenario": "Suivre un lien de commit depuis une conversation ou un terminal.",
+      "acceptance": "Résoudre le hash dans le dépôt du volet, basculer vers le projet ou sa copie de travail, déplier le commit et ses fichiers même hors des 50 récents. Un hash inconnu reste du texte.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md",
+      "reference_path": "src/renderer/src/__tests__/changesPanel.spec.js"
     },
     {
       "id": "P19-01",

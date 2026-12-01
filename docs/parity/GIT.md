@@ -17,6 +17,7 @@ Premier inventaire au commit Vue `36f02bab`. Les références sont relatives à 
 | P11-11 · Annoter une sélection dans un diff. | Vérifier les limites de ligne au clavier, l’édition et la suppression des notes, ainsi que leur isolation par dépôt. | `renderer/src/__tests__/sourceControlModel.spec.js` |
 | P11-12 · Parcourir le graphe des commits puis ouvrir un fichier. | Comparer les branches aux fusions, les repères HEAD et les onglets distincts pour deux révisions du même fichier. | `renderer/src/__tests__/sourceControlModel.spec.js` |
 | P11-13 · Afficher les copies de travail sur un hôte distant. | Comparer l’ordre, les états verrouillé et détaché, et le comportement hors connexion. | `main/__tests__/remoteGitWorktrees.spec.js` |
+| P11-14 · Suivre un lien de commit depuis une conversation ou un terminal. | Résoudre le hash dans le dépôt du volet, basculer vers le projet ou sa copie de travail, déplier le commit et ses fichiers même hors des 50 récents. Un hash inconnu reste du texte. | `renderer/src/__tests__/changesPanel.spec.js` · `renderer/src/links/__tests__/commitRefs.spec.js` |
 
 ## Indexation et commit (P11-02 et P11-04)
 
@@ -41,4 +42,4 @@ Dans les deux interfaces, les commandes d’indexation et de désindexation cibl
 
 Le formulaire de commit SSH utilise le nom et l’adresse configurés dans Git sur le serveur. Le test `remote_commit_over_ssh_records_only_the_index_and_preserves_git_hooks` vérifie le refus par un hook, le texte multiligne, le contenu commité, les changements restés sur disque et le refus lorsque l’index est vide. Les deux interfaces conservent le brouillon par projet, hôte et dossier.
 
-Les deux interfaces chargent les 80 derniers commits du dépôt SSH à l’ouverture de la section. Le test `remote_history_over_ssh_renders_first_parent_files_refs_and_commit_patch` vérifie un dépôt vide, un sous-dossier, les références, un renommage et le diff du premier parent après une fusion. Vue affiche 50 commits avec un signe + si la liste est tronquée et peut sélectionner un commit hors liste. Ces comportements et la comparaison visuelle restent ouverts.
+Les deux interfaces chargent les 50 derniers commits du dépôt SSH à l’ouverture de la section. Le test `remote_history_over_ssh_renders_first_parent_files_refs_and_commit_patch` vérifie un dépôt vide, un sous-dossier, les références, un renommage et le diff du premier parent après une fusion. Les essais à 49, 50, 51 et 52 commits vérifient le même seuil sur Vue, Rust local et OpenSSH. Le compteur ajoute + uniquement si un commit supplémentaire existe. La section démarre repliée et son bouton d’actualisation peut l’ouvrir. La sélection par lien d’un ancien commit hors liste et la comparaison visuelle restent ouvertes.

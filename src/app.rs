@@ -909,7 +909,7 @@ pub struct Tessel {
     notified_waiting_panes: std::collections::HashSet<u64>,
     activity_store: crate::side_panels_model::ActivityStore,
     past_sessions_cache: Vec<crate::side_panels_model::SessionHistoryEntry>,
-    scm_commits_cache: Vec<crate::side_panels_model::CommitHistoryRow>,
+    scm_commits_cache: crate::side_panels_model::CommitHistoryPage,
     scm_commits_project: Option<u64>,
     remote_history: crate::remote::project_history::Worker,
     pub(crate) gpui_extra: crate::app::gpui_bridge::GpuiExtraUiState,
@@ -1192,7 +1192,7 @@ impl Tessel {
             notified_waiting_panes: Default::default(),
             activity_store,
             past_sessions_cache: Vec::new(),
-            scm_commits_cache: Vec::new(),
+            scm_commits_cache: Default::default(),
             scm_commits_project: None,
             remote_history: Default::default(),
             gpui_extra: Default::default(),
@@ -2940,7 +2940,8 @@ impl Tessel {
         ) {
             match reply {
                 Ok(crate::remote::project_history::Reply::Log(rows)) => {
-                    self.scm_commits_cache = rows
+                    self.scm_commits_cache =
+                        crate::side_panels_model::CommitHistoryPage::from_probe(rows)
                 }
                 Ok(crate::remote::project_history::Reply::Files(hash, files)) => {
                     self.side_panels_ui.commit_files_cache.insert(hash, files);
@@ -13997,7 +13998,7 @@ impl Tessel {
         if self.scm_state.select(owner.clone()) || changed_remote {
             self.remote_history.reset();
             self.scm_commits_project = None;
-            self.scm_commits_cache.clear();
+            self.scm_commits_cache = Default::default();
             self.side_panels_ui.expanded_commits.clear();
             self.side_panels_ui.commit_files_cache.clear();
             self.scm_panel.reset();
@@ -14247,6 +14248,9 @@ impl Tessel {
     }
 
     fn refresh_scm_commits(&mut self) {
+        if !self.side_panels_ui.commits_open {
+            return;
+        }
         self.sync_git_project();
         self.scm_commits_project = self.state.active_project;
         self.remote_history.reset();
@@ -14258,13 +14262,14 @@ impl Tessel {
         self.side_panels_ui.expanded_commits.clear();
         self.side_panels_ui.commit_files_cache.clear();
         if let Some(proj) = self.state.active() {
-            self.scm_commits_cache = crate::side_panels_model::load_git_commit_history(
+            let rows = crate::side_panels_model::load_git_commit_history(
                 &proj.path,
-                crate::side_panels_model::DEFAULT_COMMIT_LIMIT,
+                crate::side_panels_model::COMMIT_PROBE_LIMIT,
             )
             .unwrap_or_default();
-        } else {
-            self.scm_commits_cache.clear();
+            self.scm_commits_cache = crate::side_panels_model::CommitHistoryPage::from_probe(rows);
+        } else if self.scm_state.remote_source().is_none() {
+            self.scm_commits_cache = Default::default();
         }
     }
 
@@ -14817,12 +14822,17 @@ impl Tessel {
                 ctx.copy_text(text);
             }
             SidePanelsAction::RefreshCommits => {
+                self.side_panels_ui.commits_open = true;
                 self.refresh_scm_commits();
             }
             SidePanelsAction::ToggleExpandCommit(hash) => {
                 self.sync_git_project();
                 if self.scm_commits_project != self.state.active_project
-                    || !self.scm_commits_cache.iter().any(|r| r.node.hash == hash)
+                    || !self
+                        .scm_commits_cache
+                        .rows
+                        .iter()
+                        .any(|r| r.node.hash == hash)
                 {
                     return;
                 }
@@ -17802,15 +17812,25 @@ mod tests {
         app.state.panels.right_open = true;
         app.state.panels.right_tab = RightTab::Changes;
         let first = app.gpui_snapshot(1000., 700., 1.);
-        assert!(first.side_panels.history_loading);
+        assert!(!first.side_panels.commits_open);
+        assert!(!first.side_panels.history_loading);
+        assert!(!first.side_panels.commits.loaded);
+        app.apply_gpui_action(gpui_bridge::GpuiAction::SidePanels(
+            crate::side_panels_ui::SidePanelsAction::RefreshCommits,
+        ));
+        let opened = app.gpui_snapshot(1000., 700., 1.5);
+        assert!(opened.side_panels.commits_open);
+        assert!(opened.side_panels.history_loading);
         app.remote_history.reset(); // supply a completed synthetic result
         let hash = "a".repeat(40);
         let nodes = crate::side_panels_model::parse_git_log_output(&format!(
             "{hash}\x1faaaaaaa\x1f\x1fUser\x1f2026-12-01\x1fmain\x1fsaved"
         ));
-        app.scm_commits_cache = crate::side_panels_model::build_git_history_lanes(&nodes);
+        app.scm_commits_cache = crate::side_panels_model::CommitHistoryPage::from_probe(
+            crate::side_panels_model::build_git_history_lanes(&nodes),
+        );
         let next = app.gpui_snapshot(1000., 700., 2.);
-        assert_eq!(next.side_panels.commits[0].node.subject, "saved");
+        assert_eq!(next.side_panels.commits.rows[0].node.subject, "saved");
         assert!(!next.side_panels.history_loading);
         let ctx = egui::Context::default();
         app.handle_side_panels_action(
@@ -17823,7 +17843,7 @@ mod tests {
         assert!(app.side_panels_ui.expanded_commits.contains(&hash));
         app.state.add_remote_project(&key, "/second").unwrap();
         app.sync_git_project();
-        assert!(app.scm_commits_cache.is_empty());
+        assert!(app.scm_commits_cache.rows.is_empty());
         assert!(app.side_panels_ui.expanded_commits.is_empty());
         app.handle_side_panels_action(
             &ctx,

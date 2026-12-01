@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 25,
     "Review": 17,
-    "Done": 257
+    "Done": 258
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-272-160586",
-      "title": "Paginer l’historique SSH dans Changements et vérifier l’accès aux commits plus anciens dans les deux interfaces"
+      "id": "task-273-443515",
+      "title": "Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche"
     },
     {
       "state": "Doing",

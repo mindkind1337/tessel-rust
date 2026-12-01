@@ -1851,8 +1851,10 @@ fn render_scm_commits_dock(
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> AnyElement {
+    let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
     let header = div()
         .id("gpui-scm-commits-toggle")
+        .debug_selector(|| "scm-history-toggle".into())
         .w_full()
         .px(px(6.0))
         .py(px(4.0))
@@ -1899,9 +1901,44 @@ fn render_scm_commits_dock(
                     } else {
                         "Loading…".to_owned()
                     }
+                } else if sp.commits.loaded {
+                    sp.commits.count_label()
                 } else {
-                    sp.commits.len().to_string()
+                    String::new()
                 })),
+        )
+        .child(
+            div()
+                .id("gpui-scm-history-refresh")
+                .debug_selector(|| "scm-history-refresh".into())
+                .w(px(22.))
+                .h(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .hover(|s| s.bg(tokens.surface_2))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| super::chrome::ToolbarTooltip {
+                        text: if french {
+                            "Actualiser les commits"
+                        } else {
+                            "Refresh commits"
+                        }
+                        .into(),
+                        bg,
+                        fg,
+                        border,
+                    })
+                    .into()
+                })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.dispatch_action(
+                        GpuiAction::SidePanels(SidePanelsAction::RefreshCommits),
+                        cx,
+                    );
+                }))
+                .child(GpuiIcon::RefreshCw.render(11.5, tokens.text_dim)),
         );
 
     if !sp.commits_open {
@@ -1916,7 +1953,7 @@ fn render_scm_commits_dock(
         .flex_col()
         .gap(px(2.0));
 
-    for (c_idx, row) in sp.commits.iter().take(120).enumerate() {
+    for (c_idx, row) in sp.commits.rows.iter().enumerate() {
         let hash = row.node.hash.clone();
         let expanded = sp.expanded_commits.contains(&hash);
         let lane = row.lane.min(5);

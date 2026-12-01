@@ -25,7 +25,36 @@ pub const MAX_TASK_HISTORY: usize = 2_000;
 pub const MAX_ACTIVITY_ENTRIES: usize = 1_000;
 pub const MAX_NOTES_BYTES: usize = 512 * 1024;
 pub const MAX_TRANSCRIPT_SCAN_BYTES: usize = 256 * 1024;
-pub const DEFAULT_COMMIT_LIMIT: usize = 80;
+pub const DEFAULT_COMMIT_LIMIT: usize = 50;
+// One extra row distinguishes a full page from a truncated history.
+pub const COMMIT_PROBE_LIMIT: usize = DEFAULT_COMMIT_LIMIT + 1;
+
+#[derive(Clone, Debug, Default)]
+pub struct CommitHistoryPage {
+    pub loaded: bool,
+    pub rows: Vec<CommitHistoryRow>,
+    pub has_more: bool,
+}
+
+impl CommitHistoryPage {
+    pub fn from_probe(mut rows: Vec<CommitHistoryRow>) -> Self {
+        let has_more = rows.len() > DEFAULT_COMMIT_LIMIT;
+        rows.truncate(DEFAULT_COMMIT_LIMIT);
+        Self {
+            loaded: true,
+            rows,
+            has_more,
+        }
+    }
+
+    pub fn count_label(&self) -> String {
+        format!(
+            "{}{}",
+            self.rows.len(),
+            if self.has_more { "+" } else { "" }
+        )
+    }
+}
 pub const SESSION_LIMITS: [usize; 3] = [50, 100, 200];
 
 #[must_use]

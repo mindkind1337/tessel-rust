@@ -14,7 +14,7 @@ use eframe::egui::{self, Color32, FontId, Key, Modifiers, Pos2, RichText, Sense,
 
 use crate::icons::{self, Icon};
 use crate::side_panels_model::{
-    ActivityMessage, CommitChangedFile, CommitHistoryRow, ConversationMediaKind,
+    ActivityMessage, CommitChangedFile, CommitHistoryPage, ConversationMediaKind,
     ConversationWindow, DashboardGroupBy, DashboardItem, DashboardState, InlineReviewComment,
     NoteBlock, NotesModel, ReviewSnapshot, SESSION_LIMITS, SWIMLANE_PALETTE, SessionHistoryEntry,
     SessionHistoryGroupBy, SessionHistoryScope, TaskHistoryFilter, TaskHistoryRecord,
@@ -134,7 +134,6 @@ impl SidePanelsUiState {
     pub fn new() -> Self {
         Self {
             sessions_limit: SESSION_LIMITS[0],
-            commits_open: true,
             review_inline_line: 1,
             ..Self::default()
         }
@@ -972,7 +971,7 @@ pub fn show_conversations_panel(
 pub fn show_scm_history_section(
     ui: &mut egui::Ui,
     state: &mut SidePanelsUiState,
-    commits: &[CommitHistoryRow],
+    commits: &CommitHistoryPage,
     french: bool,
 ) -> Option<SidePanelsAction> {
     let mut out = None;
@@ -987,12 +986,19 @@ pub fn show_scm_history_section(
         };
         let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(14.0_f32), Sense::hover());
         icons::paint(ui.painter(), icon_rect, chevron, pal.text_dim);
-        let heading = format!("Commits ({})", commits.len());
+        let heading = if commits.loaded {
+            format!("Commits ({})", commits.count_label())
+        } else {
+            "Commits".to_owned()
+        };
         if ui
             .add(egui::Button::new(RichText::new(heading).strong().size(12.0_f32)).frame(false))
             .clicked()
         {
             state.commits_open = !state.commits_open;
+            if state.commits_open {
+                out = Some(SidePanelsAction::RefreshCommits);
+            }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
@@ -1013,7 +1019,7 @@ pub fn show_scm_history_section(
         .max_height(240.0_f32)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            if commits.is_empty() {
+            if commits.rows.is_empty() {
                 ui.label(
                     RichText::new(if state.history_loading {
                         if french {
@@ -1031,7 +1037,7 @@ pub fn show_scm_history_section(
                 );
                 return;
             }
-            for row in commits {
+            for row in &commits.rows {
                 let expanded = state.expanded_commits.contains(&row.node.hash);
                 ui.horizontal(|ui| {
                     // 5-color swimlane graph gutter
