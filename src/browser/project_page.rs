@@ -1,16 +1,12 @@
 //! Restricted project websites for the owner's embedded Windows browser.
+use crate::files::opened_path as final_name;
 use std::{
     borrow::Cow,
     collections::VecDeque,
     fs::File,
     io::{Read, Seek, SeekFrom},
-    os::windows::{ffi::OsStringExt, io::AsRawHandle},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, mpsc},
-};
-use windows::Win32::{
-    Foundation::HANDLE,
-    Storage::FileSystem::{FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW},
 };
 use wry::http::{Request, Response};
 
@@ -93,18 +89,6 @@ fn segment_ok(s: &str) -> bool {
 fn visible_relative(root: &Path, file: &Path) -> bool {
     file.strip_prefix(root)
         .is_ok_and(|rel| rel.iter().all(|part| part.to_str().is_some_and(segment_ok)))
-}
-fn final_name(file: &File) -> Option<PathBuf> {
-    let mut name = vec![0u16; 32768];
-    // The handle stays owned by file throughout the call and the slice is writable.
-    let len = unsafe {
-        GetFinalPathNameByHandleW(
-            HANDLE(file.as_raw_handle()),
-            &mut name,
-            FILE_NAME_NORMALIZED,
-        )
-    } as usize;
-    (len > 0 && len < name.len()).then(|| std::ffi::OsString::from_wide(&name[..len]).into())
 }
 fn mime(path: &Path) -> &'static str {
     match path

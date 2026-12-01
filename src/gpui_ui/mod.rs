@@ -2191,10 +2191,19 @@ impl Render for TesselGpuiRoot {
         });
         let guest_image =
             guest_preview.and_then(|files| files.image.as_ref().map(|(_, image)| image.clone()));
-        for retired in self
-            .presented_images
-            .replace(media.into_iter().chain(pages).chain(guest_image))
-        {
+        let inline = snapshot
+            .active_document
+            .iter()
+            .filter(|_| snapshot.center_mode == GpuiCenterMode::DocumentEditor)
+            .filter_map(|doc| doc.markdown.as_ref())
+            .flat_map(|md| md.presented());
+        for retired in self.presented_images.replace(
+            media
+                .into_iter()
+                .chain(pages)
+                .chain(guest_image)
+                .chain(inline),
+        ) {
             cx.drop_image(retired, Some(window));
         }
         if snapshot.toolbar.layout_menu_right.is_some()

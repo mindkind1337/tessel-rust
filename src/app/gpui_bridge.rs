@@ -467,6 +467,7 @@ pub(crate) struct GpuiActiveDocumentSummary {
     pub scroll_to_line: Option<usize>,
     pub line_count: usize,
     pub text: std::sync::Arc<String>,
+    pub markdown: Option<std::sync::Arc<crate::markdown_preview::Markdown>>,
     pub force_large_markdown_render: bool,
     pub sheet: Option<std::sync::Arc<crate::rich_previews::SheetTable>>,
     pub json_preview: Option<crate::rich_previews::JsonDocumentPreview>,
@@ -2183,7 +2184,11 @@ impl Tessel {
     pub(crate) fn poll_for_gpui(&mut self) -> bool {
         // These workers use channels rather than the terminal repaint callback.
         // Keep their visible view updating through the frame that consumes completion.
-        let refresh = self.share.guest_requests_busy()
+        let refresh = (self.view == View::Files
+            && self.documents.get(self.active_document).is_some_and(|d| {
+                d.preview_mode && d.tools.markdown.as_ref().is_some_and(|m| m.take_changed())
+            }))
+            || self.share.guest_requests_busy()
             || (self.right_tool_visible(SideTab::Files) && self.explorer_tree.gpui_needs_frame())
             || ((self.side_panels_ui.sessions_modal_open
                 || self.right_tool_visible(SideTab::History))
@@ -4844,6 +4849,13 @@ impl Tessel {
             None
         };
 
+        let markdown = (doc.preview_mode
+            && matches!(extension.as_str(), "md" | "markdown")
+            && crate::rich_previews::classify_markdown_size(doc.text.len())
+                .notice(doc.force_large_markdown_render)
+                .is_none())
+        .then(|| doc.markdown());
+
         let readable_blocks = if doc.tools.html_plain_text.is_none()
             && doc.preview_mode
             && matches!(extension.as_str(), "html" | "htm")
@@ -4926,6 +4938,7 @@ impl Tessel {
             scroll_to_line,
             line_count,
             text: display.text,
+            markdown,
             force_large_markdown_render: doc.force_large_markdown_render,
             sheet,
             json_preview,

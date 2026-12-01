@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 6,
-    "Doing": 24,
+    "To do": 7,
+    "Doing": 23,
     "Review": 17,
-    "Done": 242
+    "Done": 243
   },
   "open": [
     {
@@ -37,6 +37,11 @@
       "state": "To do",
       "id": "task-145-123205",
       "title": "Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue"
+    },
+    {
+      "state": "To do",
+      "id": "task-255-765278",
+      "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
     },
     {
       "state": "Doing",
@@ -152,11 +157,6 @@
       "state": "Doing",
       "id": "task-240-595984",
       "title": "Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09)"
-    },
-    {
-      "state": "Doing",
-      "id": "task-253-142215",
-      "title": "Comparer le Markdown Vue et Rust, liens, images, Mermaid et documents volumineux (P15-11)"
     },
     {
       "state": "Review",

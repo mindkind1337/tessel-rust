@@ -85,3 +85,7 @@ La comparaison ouvre un organigramme de gauche à droite avec deux libellés acc
 ## P15-11 — Commandes des documents Markdown volumineux
 
 Le test Chromium ouvre un document accentué dépassant 600 Kio, choisit la source puis autorise le rendu. Une fois le brouillon passé au-dessus de 1 Mio, seule la source reste disponible. Le test GPUI clique sur la commande de source, vérifie le choix de rendu du premier onglet, puis ouvre un deuxième fichier au-dessus du seuil maximal et rejoue une action de l’ancien onglet. Les images Markdown et les liens restent à comparer avant de valider le parcours complet.
+
+## P15-11 — Images, liens et diagramme dans le même document
+
+La référence Chromium charge une image locale, ouvre le fichier voisin à partir de son lien, dessine le diagramme Mermaid et retire un contrôle de formulaire du document. Les fichiers synthétiques Rust vérifient les pixels et la taille de l’image, sa position entre deux fragments de texte, le lien porté par l’image, ainsi que le diagramme suivant. La vue GPUI vérifie la destination après un clic sur l’image. La vue Compatibilité vérifie la texture soumise au rendu. Modifier le brouillon remplace son aperçu. Les chemins d’images du disque ne sont activés que pour un Markdown ouvert localement. Le chargement des images relatives via SSH et Live Share reste à intégrer.

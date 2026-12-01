@@ -10,9 +10,8 @@ use super::{
 use crate::{
     app::gpui_bridge::{GpuiAction, GpuiActiveDocumentSummary, GpuiWorkspaceSnapshot},
     rich_previews::{
-        FlowDirection, FlowEdge, FlowNode, MarkdownSegment, MarkdownSizeDecision, MermaidDiagram,
-        SequenceMessage, SequenceParticipant, classify_markdown_size, extract_markdown_segments,
-        parse_mermaid_diagram,
+        FlowDirection, FlowEdge, FlowNode, MarkdownSizeDecision, MermaidDiagram, SequenceMessage,
+        SequenceParticipant, classify_markdown_size, parse_mermaid_diagram,
     },
     syntax::{SyntaxPalette, tokenize_spans},
     theme_palettes::ThemeId,
@@ -1327,19 +1326,35 @@ fn render_markdown_stage(
 
     let document_id = doc.instance_id;
     let mut md_link_idx = 0usize;
-    for segment in extract_markdown_segments(&doc.text) {
+    let Some(markdown) = &doc.markdown else {
+        return page.into_any_element();
+    };
+    for segment in &markdown.parts {
         match segment {
-            MarkdownSegment::Prose(prose) => {
-                let parsed = crate::preview::Preview::parse(&prose, true);
-                for (heading, spans) in parsed.blocks() {
+            crate::markdown_preview::Part::Text(parsed) => {
+                for (b, (heading, spans)) in parsed.blocks().into_iter().enumerate() {
                     let mut para = div().flex().flex_wrap().gap(px(4.0));
-                    for (txt, href) in spans {
+                    for (i, (txt, href)) in spans.into_iter().enumerate() {
+                        let pixels = parsed
+                            .image_source(b, i)
+                            .and_then(|src| markdown.gpui_image(src));
+                        let content = if let Some((image, [w, h])) = pixels {
+                            img(image)
+                                .debug_selector(|| "markdown-inline-image".into())
+                                .w(px(w as f32))
+                                .aspect_ratio(w as f32 / h as f32)
+                                .max_w_full()
+                                .into_any_element()
+                        } else {
+                            div().child(SharedString::from(txt)).into_any_element()
+                        };
                         if let Some(link) = href {
                             let link_id = md_link_idx;
                             md_link_idx += 1;
                             para = para.child(
                                 div()
                                     .id(("md-link", link_id))
+                                    .debug_selector(move || format!("markdown-link-{link_id}"))
                                     .text_size(px(if heading { 16.0 } else { 13.0 }))
                                     .font_weight(if heading {
                                         FontWeight::SEMIBOLD
@@ -1358,7 +1373,7 @@ fn render_markdown_stage(
                                             cx,
                                         );
                                     }))
-                                    .child(SharedString::from(txt)),
+                                    .child(content),
                             );
                         } else {
                             para = para.child(
@@ -1374,15 +1389,15 @@ fn render_markdown_stage(
                                     } else {
                                         tokens.text
                                     })
-                                    .child(SharedString::from(txt)),
+                                    .child(content),
                             );
                         }
                     }
                     page = page.child(para);
                 }
             }
-            MarkdownSegment::Mermaid(src) => {
-                page = page.child(render_mermaid_diagram_card(&src, dark, tokens));
+            crate::markdown_preview::Part::Diagram(src) => {
+                page = page.child(render_mermaid_diagram_card(src, dark, tokens));
             }
         }
     }

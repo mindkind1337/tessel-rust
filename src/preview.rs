@@ -3,14 +3,15 @@ use eframe::egui;
 use std::path::{Path, PathBuf};
 pub type ReadableBlock = (bool, Vec<(String, Option<String>)>);
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct Block {
     heading: bool,
     spans: Vec<(String, Option<String>)>,
 }
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct Preview {
     blocks: Vec<Block>,
+    images: std::collections::BTreeMap<(usize, usize), String>,
 }
 impl Preview {
     pub fn parse(source: &str, markdown: bool) -> Self {
@@ -21,6 +22,7 @@ impl Preview {
         };
         if source.len() > limit {
             return Self {
+                images: Default::default(),
                 blocks: vec![Block {
                     heading: false,
                     spans: vec![(
@@ -47,13 +49,19 @@ impl Preview {
         let doc = scraper::Html::parse_document(if markdown { &html } else { source });
         let mut blocks = Vec::<Block>::new();
         let mut previous = None;
+        let mut images = std::collections::BTreeMap::new();
         for node in doc.tree.root().descendants() {
-            let Some(text) = node.value().as_text() else {
+            let image = node
+                .value()
+                .as_element()
+                .filter(|el| markdown && el.name() == "img");
+            let text = if let Some(image) = image {
+                image.attr("alt").unwrap_or("")
+            } else if let Some(text) = node.value().as_text().filter(|s| !s.trim().is_empty()) {
+                text
+            } else {
                 continue;
             };
-            if text.trim().is_empty() {
-                continue;
-            }
             let parents: Vec<_> = node
                 .ancestors()
                 .take(130)
@@ -61,6 +69,7 @@ impl Preview {
                 .collect();
             if parents.len() > 128 || blocks.len() > 2000 {
                 return Self {
+                    images: Default::default(),
                     blocks: vec![Block {
                         heading: false,
                         spans: vec![(
@@ -116,10 +125,22 @@ impl Preview {
                 .find(|e| e.value().name() == "a")
                 .and_then(|e| e.value().attr("href"))
                 .map(str::to_string);
+            if let Some(src) = image.and_then(|el| el.attr("src")) {
+                images.insert(
+                    (blocks.len() - 1, blocks.last().unwrap().spans.len()),
+                    src.to_owned(),
+                );
+            }
             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
             blocks.last_mut().unwrap().spans.push((text, link));
         }
-        Self { blocks }
+        Self { blocks, images }
+    }
+    pub fn image_source(&self, block: usize, span: usize) -> Option<&str> {
+        self.images.get(&(block, span)).map(String::as_str)
+    }
+    pub fn image_sources(&self) -> impl Iterator<Item = &String> {
+        self.images.values()
     }
     pub fn blocks(&self) -> Vec<ReadableBlock> {
         self.blocks
@@ -141,10 +162,27 @@ impl Preview {
             .join("\n\n")
     }
     pub fn show(&self, ui: &mut egui::Ui) -> Option<String> {
+        self.show_with_images(ui, |_, _, _| None)
+    }
+    pub fn show_with_images(
+        &self,
+        ui: &mut egui::Ui,
+        mut image: impl FnMut(&mut egui::Ui, &str, &str) -> Option<egui::Response>,
+    ) -> Option<String> {
         let mut clicked = None;
-        for block in &self.blocks {
+        for (b, block) in self.blocks.iter().enumerate() {
             ui.horizontal_wrapped(|ui| {
-                for (text, href) in &block.spans {
+                for (i, (text, href)) in block.spans.iter().enumerate() {
+                    if let Some(src) = self.image_source(b, i)
+                        && let Some(response) = image(ui, src, text)
+                    {
+                        if response.clicked()
+                            && let Some(href) = href
+                        {
+                            clicked = Some(href.clone());
+                        }
+                        continue;
+                    }
                     let mut rich = egui::RichText::new(text);
                     if block.heading {
                         rich = rich.heading().strong();

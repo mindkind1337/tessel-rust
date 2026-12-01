@@ -12,6 +12,25 @@ const DISK_CHANGED: &str =
 pub const MAX_TEXT: usize = 2 * 1024 * 1024;
 pub const MAX_LOCAL_EDIT_BYTES: usize = 50 * 1024 * 1024;
 
+#[cfg(windows)]
+pub(crate) fn opened_path(file: &std::fs::File) -> Option<PathBuf> {
+    use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW},
+    };
+    let mut name = vec![0u16; 32768];
+    // The handle stays owned by file throughout the call and the slice is writable.
+    let len = unsafe {
+        GetFinalPathNameByHandleW(
+            HANDLE(file.as_raw_handle()),
+            &mut name,
+            FILE_NAME_NORMALIZED,
+        )
+    } as usize;
+    (len > 0 && len < name.len()).then(|| std::ffi::OsString::from_wide(&name[..len]).into())
+}
+
 pub fn confined(root: &Path, path: &Path) -> Result<PathBuf> {
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     let path = path.canonicalize().map_err(|e| e.to_string())?;
@@ -153,6 +172,8 @@ pub(crate) struct DisplayText {
 
 #[derive(Clone, Debug, Default)]
 pub struct EditorTools {
+    local_markdown: bool,
+    pub(crate) markdown: Option<std::sync::Arc<crate::markdown_preview::Markdown>>,
     latest_open_request: u64,
     display_text: Option<DisplayText>,
     pub(crate) disk_revision: u64,
@@ -725,6 +746,24 @@ impl Document {
         }
     }
 
+    pub(crate) fn markdown(&mut self) -> std::sync::Arc<crate::markdown_preview::Markdown> {
+        if let Some(view) = &self.tools.markdown
+            && view.source.as_str() == self.text
+        {
+            return view.clone();
+        }
+        let local = self
+            .tools
+            .local_markdown
+            .then_some((self.root.as_path(), self.path.as_path()));
+        let view = std::sync::Arc::new(crate::markdown_preview::Markdown::new(
+            std::sync::Arc::new(self.text.clone()),
+            local,
+        ));
+        self.tools.markdown = Some(view.clone());
+        view
+    }
+
     pub(crate) fn display_text(&mut self) -> DisplayText {
         if let Some(cached) = &self.tools.display_text
             && cached.text.as_str() == self.text
@@ -1066,6 +1105,7 @@ impl Document {
                 } else {
                     None
                 },
+                local_markdown: is_md,
                 ..Default::default()
             },
             syntax_cache: crate::syntax::SyntaxCache::default(),

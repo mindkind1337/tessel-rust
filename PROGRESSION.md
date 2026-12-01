@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 242/289 (83.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 243/290 (83.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 24/203 (11.8%) |
+| Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le panneau des documents Markdown volumineux propose la source dans les deux interfaces, avec des messages en français et en anglais.
+Les aperçus Markdown locaux affichent les images du projet et les images incorporées. Une image cliquable ouvre le document lié tout en conservant le document source.
 
-Comparaison Chromium et test GPUI des deux seuils UTF-8 et des choix de rendu et de source.
+Comparaison Chromium, neuf tests Rust filtrés sur Markdown, vérification des pixels et de la navigation, texte alternatif, modification du brouillon et seuils de taille.
 
 ## Travail ouvert
 
@@ -41,6 +41,7 @@ Comparaison Chromium et test GPUI des deux seuils UTF-8 et des choix de rendu et
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -64,7 +65,6 @@ Comparaison Chromium et test GPUI des deux seuils UTF-8 et des choix de rendu et
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
 | task-240-595984 | Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09) | En cours |
-| task-253-142215 | Comparer le Markdown Vue et Rust, liens, images, Mermaid et documents volumineux (P15-11) | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -105,7 +105,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
-| Documents | 13 | 10 | 10/13 (77%) | HTML trust, PDF, images, Markdown, office documents |
+| Documents | 13 | 11 | 11/13 (85%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
@@ -178,7 +178,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P15-08](docs/parity/DOCUMENTS.md) | Lire un fichier audio et une vidéo en local puis sur SSH. | À confirmer | À vérifier |
 | [P15-09](docs/parity/DOCUMENTS.md) | Ouvrir une image dans la visionneuse et revenir au document. | À confirmer | À vérifier |
 | [P15-10](docs/parity/DOCUMENTS.md) | Afficher un fichier HTML en texte et en aperçu, puis suivre un lien. | Oui | Oui |
-| [P15-11](docs/parity/DOCUMENTS.md) | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | À confirmer | À vérifier |
+| [P15-11](docs/parity/DOCUMENTS.md) | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | Oui | Oui |
 | [P15-12](docs/parity/DOCUMENTS.md) | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | Oui | Oui |
 | [P15-13](docs/parity/DOCUMENTS.md) | Prévisualiser un CSV et un TSV de grande taille. | Oui | Oui |
 | [P14-DM-01](docs/parity/BROWSER_DESIGN.md) | Capturer la page visible avec la caméra du navigateur. | À confirmer | À vérifier |

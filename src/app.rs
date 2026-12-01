@@ -8663,43 +8663,33 @@ impl Tessel {
                         ui.small(tr(
                             "Native readable view · scripts, CSS and external resources are not loaded",
                         ));
-                        let segments = crate::rich_previews::extract_markdown_segments(&d.text);
-                        let has_mermaid = segments.iter().any(|s| {
-                            matches!(s, crate::rich_previews::MarkdownSegment::Mermaid(_))
-                        });
-                        if !has_mermaid {
-                            let preview = d.preview.get_or_insert_with(|| {
-                                crate::preview::Preview::parse(&d.text, true)
-                            });
-                            if ui.button(tr("Copy plain text")).clicked() {
-                                ui.ctx().copy_text(preview.plain());
-                            }
-                            egui::ScrollArea::vertical()
-                                .id_salt((&d.path, "preview"))
-                                .show(ui, |ui| {
-                                    link = preview.show(ui);
-                                });
-                        } else {
-                            egui::ScrollArea::vertical()
-                                .id_salt((&d.path, "preview-mermaid"))
-                                .show(ui, |ui| {
-                                    for seg in &segments {
-                                        match seg {
-                                            crate::rich_previews::MarkdownSegment::Prose(p) => {
-                                                let parsed =
-                                                    crate::preview::Preview::parse(p, true);
-                                                if let Some(clicked) = parsed.show(ui) {
-                                                    link = Some(clicked);
-                                                }
-                                            }
-                                            crate::rich_previews::MarkdownSegment::Mermaid(m) => {
-                                                crate::rich_previews::show_mermaid_block(ui, m);
-                                                ui.add_space(8.0_f32);
+                        let markdown = d.markdown();
+                        if let [crate::markdown_preview::Part::Text(p)] = markdown.parts.as_slice()
+                            && ui.button(tr("Copy plain text")).clicked()
+                        {
+                            ui.ctx().copy_text(p.plain());
+                        }
+                        egui::ScrollArea::vertical()
+                            .id_salt((&d.path, "preview"))
+                            .show(ui, |ui| {
+                                for part in &markdown.parts {
+                                    match part {
+                                        crate::markdown_preview::Part::Text(p) => {
+                                            if let Some(clicked) = p
+                                                .show_with_images(ui, |ui, src, alt| {
+                                                    markdown.show_image(ui, src, alt)
+                                                })
+                                            {
+                                                link = Some(clicked);
                                             }
                                         }
+                                        crate::markdown_preview::Part::Diagram(m) => {
+                                            crate::rich_previews::show_mermaid_block(ui, m);
+                                            ui.add_space(8.0);
+                                        }
                                     }
-                                });
-                        }
+                                }
+                            });
                     }
                 }
             } else {

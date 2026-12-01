@@ -2923,6 +2923,66 @@ fn delimited_preview_keeps_header_and_5000_data_rows_with_full_source() {
 
 #[cfg(feature = "visual-test")]
 #[gpui::test]
+fn markdown_inline_image_keeps_its_link_and_neighboring_diagram(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let guide = dir.path().join("guide.md");
+    std::fs::write(
+        &guide,
+        "[![Map](map.png)](notes.md)\n\n~~~mermaid\nflowchart LR\n A --> B\n~~~",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("notes.md"), "# Notes").unwrap();
+    image::RgbaImage::from_pixel(24, 12, image::Rgba([51u8, 103, 222, 255]))
+        .save(dir.path().join("map.png"))
+        .unwrap();
+    let window = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(dir.path().into()));
+        root.app
+            .apply_gpui_action(GpuiAction::OpenDocumentPath(guide));
+        root
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let bounds = loop {
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+        if let Some(bounds) = visual.debug_bounds("markdown-inline-image") {
+            break bounds;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    assert_eq!(bounds.size.width, gpui::px(24.));
+    assert_eq!(bounds.size.height, gpui::px(12.));
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    assert!(visual.debug_bounds("mermaid-node-A").is_some());
+    visual.simulate_click(bounds.center(), Default::default());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let title = window
+            .update(cx, |root, _, _| {
+                root.app.poll_for_gpui();
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .active_document
+                    .unwrap()
+                    .title
+            })
+            .unwrap();
+        if title == "notes.md" {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "linked tab did not open: {title}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[cfg(feature = "visual-test")]
+#[gpui::test]
 fn markdown_large_document_offers_source_and_guards_render_choice(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let medium = dir.path().join("medium.md");
