@@ -1585,11 +1585,13 @@ fn render_split_divider(
 
 fn render_side_browser(
     id: u64,
+    width: f32,
     address: &super::browser_input::Input,
     snapshot: &GpuiWorkspaceSnapshot,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> gpui::AnyElement {
+    let narrow = width <= 520.0;
     let french = snapshot.french;
     let history = snapshot
         .side_browser
@@ -1606,107 +1608,145 @@ fn render_side_browser(
         .flex_col()
         .child(
             div()
+                .w_full()
+                .flex_shrink_0()
                 .flex()
-                .items_center()
-                .children(
-                    [
-                        (
-                            "side-browser-back",
-                            "←",
-                            if french { "Précédent" } else { "Back" },
-                            history.0,
-                            GpuiAction::SideBrowserBack(id),
-                        ),
-                        (
-                            "side-browser-forward",
-                            "→",
-                            if french { "Suivant" } else { "Forward" },
-                            history.1,
-                            GpuiAction::SideBrowserForward(id),
-                        ),
-                        (
-                            "side-browser-reload",
-                            if loading.is_some() { "■" } else { "⟳" },
-                            crate::i18n::tr(if loading.is_some() {
-                                "Stop"
-                            } else if snapshot
-                                .side_browser
-                                .as_ref()
-                                .is_some_and(|p| p.retry_available)
-                            {
-                                "Retry"
-                            } else {
-                                "Reload"
-                            }),
-                            true,
-                            loading.map_or(GpuiAction::SideBrowserReload(id), |navigation| {
-                                GpuiAction::BrowserStop {
-                                    tab: id,
-                                    navigation,
-                                }
-                            }),
-                        ),
-                    ]
-                    .into_iter()
-                    .map(|(key, label, description, enabled, action)| {
-                        div()
-                            .id(key)
-                            .aria_label(description)
-                            .aria_disabled(!enabled)
-                            .when(key == "side-browser-reload", |el| {
-                                el.on_mouse_down(
-                                    gpui::MouseButton::Right,
-                                    cx.listener(move |root, _, _, cx| {
-                                        cx.stop_propagation();
-                                        root.dispatch(GpuiAction::BrowserReloadMenu(id), cx);
-                                    }),
-                                )
-                            })
-                            .debug_selector(move || key.into())
-                            .px(px(5.))
-                            .flex_shrink_0()
-                            .when(!enabled, |el| el.opacity(0.4))
-                            .when(enabled, |el| {
-                                el.cursor_pointer()
-                                    .on_click(cx.listener(move |root, _, _, cx| {
-                                        root.dispatch(action.clone(), cx);
-                                    }))
-                            })
-                            .child(label)
-                    }),
-                )
-                .child(address.render(french, tokens, cx))
-                .when_some(snapshot.side_browser.as_ref(), |row, page| {
-                    row.child(editor_view::external_browser_button(
-                        page,
-                        "side-browser-open-external",
-                        tokens,
-                    ))
-                })
-                .when_some(
-                    snapshot
-                        .side_browser
-                        .as_ref()
-                        .filter(|page| !page.downloads.is_empty()),
-                    |el, page| el.child(editor_view::download_toggle(page, tokens, cx)),
-                )
+                .flex_col()
+                .px(px(8.))
+                .bg(tokens.surface)
+                .border_b_1()
+                .border_color(tokens.border)
+                .when(narrow, |bar| bar.py(px(5.)).gap(px(5.)))
+                .when(!narrow, |bar| bar.h(px(38.)).justify_center())
                 .child(
                     div()
-                        .id("side-browser-return")
-                        .debug_selector(|| "side-browser-return".into())
-                        .cursor_pointer()
-                        .p(px(6.))
-                        .text_color(tokens.text)
-                        .text_size(px(11.))
-                        .on_click(cx.listener(move |root, _, _, cx| {
-                            root.dispatch(GpuiAction::UndockBrowser(id), cx)
-                        }))
-                        .child(if french {
-                            "Ramener au centre"
-                        } else {
-                            "Move to center"
-                        }),
-                ),
+                        .w_full()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .when(narrow, |row| row.flex_wrap())
+                        .children(
+                            [
+                                (
+                                    "side-browser-back",
+                                    GpuiIcon::ArrowLeft,
+                                    if french { "Précédent" } else { "Back" },
+                                    history.0,
+                                    GpuiAction::SideBrowserBack(id),
+                                ),
+                                (
+                                    "side-browser-forward",
+                                    GpuiIcon::ArrowRight,
+                                    if french { "Suivant" } else { "Forward" },
+                                    history.1,
+                                    GpuiAction::SideBrowserForward(id),
+                                ),
+                                (
+                                    "side-browser-reload",
+                                    if loading.is_some() {
+                                        GpuiIcon::Loader
+                                    } else {
+                                        GpuiIcon::RefreshCw
+                                    },
+                                    crate::i18n::tr(if loading.is_some() {
+                                        "Stop"
+                                    } else if snapshot
+                                        .side_browser
+                                        .as_ref()
+                                        .is_some_and(|p| p.retry_available)
+                                    {
+                                        "Retry"
+                                    } else {
+                                        "Reload"
+                                    }),
+                                    true,
+                                    loading.map_or(
+                                        GpuiAction::SideBrowserReload(id),
+                                        |navigation| GpuiAction::BrowserStop {
+                                            tab: id,
+                                            navigation,
+                                        },
+                                    ),
+                                ),
+                            ]
+                            .into_iter()
+                            .map(
+                                |(key, icon, description, enabled, action)| {
+                                    div()
+                                        .id(key)
+                                        .aria_label(description)
+                                        .aria_disabled(!enabled)
+                                        .when(key == "side-browser-reload", |el| {
+                                            el.on_mouse_down(
+                                                gpui::MouseButton::Right,
+                                                cx.listener(move |root, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    root.dispatch(
+                                                        GpuiAction::BrowserReloadMenu(id),
+                                                        cx,
+                                                    );
+                                                }),
+                                            )
+                                        })
+                                        .debug_selector(move || key.into())
+                                        .size(px(28.))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .flex_shrink_0()
+                                        .when(!enabled, |el| el.opacity(0.4))
+                                        .when(enabled, |el| {
+                                            el.cursor_pointer().on_click(cx.listener(
+                                                move |root, _, _, cx| {
+                                                    root.dispatch(action.clone(), cx);
+                                                },
+                                            ))
+                                        })
+                                        .child(icon.render(16., tokens.text))
+                                },
+                            ),
+                        )
+                        .when(!narrow, |row| row.child(address.render(french, tokens, cx)))
+                        .when_some(snapshot.side_browser.as_ref(), |row, page| {
+                            row.child(editor_view::external_browser_button(
+                                page,
+                                "side-browser-open-external",
+                                tokens,
+                            ))
+                        })
+                        .when_some(
+                            snapshot
+                                .side_browser
+                                .as_ref()
+                                .filter(|page| !page.downloads.is_empty()),
+                            |el, page| el.child(editor_view::download_toggle(page, tokens, cx)),
+                        )
+                        .child(
+                            div()
+                                .id("side-browser-return")
+                                .debug_selector(|| "side-browser-return".into())
+                                .cursor_pointer()
+                                .p(px(6.))
+                                .text_color(tokens.text)
+                                .text_size(px(11.))
+                                .on_click(cx.listener(move |root, _, _, cx| {
+                                    root.dispatch(GpuiAction::UndockBrowser(id), cx)
+                                }))
+                                .child(if french {
+                                    "Ramener au centre"
+                                } else {
+                                    "Move to center"
+                                }),
+                        ),
+                )
+                .when(narrow, |bar| {
+                    bar.child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .child(address.render(french, tokens, cx)),
+                    )
+                }),
         )
         .when_some(
             snapshot
@@ -2084,7 +2124,14 @@ fn render_right_panel(
                 .flex()
                 .flex_col()
                 .child(if let Some(id) = snapshot.selected_side_browser {
-                    render_side_browser(id, side_browser_input, snapshot, tokens, cx)
+                    render_side_browser(
+                        id,
+                        right_width_px,
+                        side_browser_input,
+                        snapshot,
+                        tokens,
+                        cx,
+                    )
                 } else {
                     side_panels_view::render_side_panel_tab_body(
                         snapshot,

@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 5,
-    "Doing": 19,
+    "To do": 6,
+    "Doing": 20,
     "Review": 17,
-    "Done": 173
+    "Done": 178
   },
   "open": [
     {
@@ -34,9 +34,19 @@
       "title": "Isoler les fixtures Live Share parallèles des quotas globaux de mutations"
     },
     {
+      "state": "To do",
+      "id": "task-145-123205",
+      "title": "Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue"
+    },
+    {
       "state": "Doing",
       "id": "task-2-534720",
       "title": "Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests"
+    },
+    {
+      "state": "Doing",
+      "id": "task-3-586889",
+      "title": "Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests"
     },
     {
       "state": "Doing",

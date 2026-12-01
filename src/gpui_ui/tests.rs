@@ -1027,6 +1027,36 @@ fn view_tab_layout_keeps_long_unicode_titles_and_controls_separate(
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn side_browser_address_reflows_at_the_reference_breakpoint(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().to_owned()), false, cx);
+        root.dispatch(GpuiAction::NewSideBrowser, cx);
+        root
+    });
+    cx.simulate_window_resize(view.into(), gpui::size(gpui::px(1800.), gpui::px(900.)));
+    for (width, narrow) in [(520., true), (521., false), (360., true)] {
+        view.update(cx, |root, _, cx| {
+            root.right_width = width;
+            cx.notify();
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        let mut ui = gpui::VisualTestContext::from_window(view.into(), cx);
+        let back = ui.debug_bounds("side-browser-back").unwrap();
+        let address = ui.debug_bounds("side-browser-address").unwrap();
+        if narrow {
+            assert!(address.top() >= back.bottom());
+            assert!(address.size.width >= gpui::px(width - 22.));
+        } else {
+            assert!(address.left() > back.right());
+            assert!(address.top() < back.bottom());
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn close_side_browser_tabs_using_mouse(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut ids = Vec::new();

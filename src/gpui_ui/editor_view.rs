@@ -2622,11 +2622,11 @@ pub(crate) fn render_browser_stage(
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(gpui::rgb(0xFF_FF_FF))
                     .cursor_pointer()
-                    .on_click(cx.listener(|root, _, window, cx| {
+                    .on_click(cx.listener(|root, _, _window, cx| {
                         #[cfg(windows)]
-                        root.app.browser.start_for_parent(window);
+                        root.app.browser.request_start();
                         #[cfg(not(windows))]
-                        let _ = (root, window);
+                        let _ = root;
                         cx.notify();
                     }))
                     .child(if french {

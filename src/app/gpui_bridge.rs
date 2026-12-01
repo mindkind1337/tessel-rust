@@ -1507,6 +1507,38 @@ impl Tessel {
             .windows(2)
             .find(|pair| pair[0] == "--data-dir")
             .map(|pair| PathBuf::from(&pair[1]));
+        #[cfg(all(windows, feature = "visual-test"))]
+        if let Some(dir) = override_dir.as_ref()
+            && std::env::args().any(|arg| arg == "--browser-fixture")
+        {
+            let isolated = dir.is_absolute()
+                && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER")
+                    .map(PathBuf::from)
+                    .as_deref()
+                    == Some(dir.join("webview2").as_path());
+            let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);
+            let port = std::env::var("TESSEL_BROWSER_FIXTURE_PORT")
+                .ok()
+                .and_then(|value| value.parse::<std::num::NonZeroU16>().ok());
+            if !isolated {
+                app.error =
+                    "The browser fixture requires a WebView2 profile inside its test directory."
+                        .into();
+            } else if let Some(port) = port {
+                app.new_side_browser();
+                if let Some(page) = app
+                    .selected_side_browser
+                    .and_then(|id| app.side_browsers.get_mut(&id))
+                {
+                    page.focus_new_address = false;
+                    page.set_address_str(format!("http://127.0.0.1:{port}/fixture.html"));
+                    page.submit_address();
+                }
+            } else {
+                app.error = "Missing loopback browser fixture port.".into();
+            }
+            return app;
+        }
         #[cfg(feature = "visual-test")]
         if override_dir.is_some() && std::env::args().any(|arg| arg == "--terminal-fixture") {
             let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);

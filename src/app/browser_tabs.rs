@@ -12,6 +12,18 @@ fn same_view(a: Option<&std::path::Path>, b: Option<&std::path::Path>) -> bool {
 }
 
 impl Tessel {
+    /// A pending native controller can finish after a tab or project switch.
+    pub(crate) fn browser_page_by_id_mut(&mut self, id: u64) -> Option<&mut Browser> {
+        if self.browser.tab_id == id {
+            return Some(&mut self.browser);
+        }
+        self.side_browsers.get_mut(&id).or_else(|| {
+            self.other_browser_pages
+                .values_mut()
+                .find(|page| page.tab_id == id)
+        })
+    }
+
     pub(super) fn browser_in_checkout(&self, checkout: Option<&std::path::Path>) -> Option<u64> {
         if self.browser_tab_open && same_view(self.browser.view_worktree.as_deref(), checkout) {
             return Some(self.browser.tab_id);

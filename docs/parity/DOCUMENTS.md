@@ -1,0 +1,19 @@
+# Aperçus de documents
+
+Inventaire initial de P15, relevé le 1er décembre 2026 sur la [référence Vue](https://github.com/mindkind1337/tessel/tree/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src). Les composants se trouvent dans `components/` et les tests dans `__tests__/`. Chaque scénario attend une comparaison avec la même fixture synthétique ouverte dans Vue et Rust.
+
+| Scénario | Parcours | Critère de validation | Source Vue |
+|---|---|---|---|
+| P15-01 | Ouvrir un PDF multipage dont les pages ont des largeurs différentes. | Vérifier le nombre de pages, l’ajustement à la plus large et le recalcul après redimensionnement. | PdfView.vue |
+| P15-02 | Faire défiler un PDF long, zoomer et changer de document pendant le rendu. | Vérifier les paliers de 25 %, les bornes de 25 à 400 %, la netteté et l’absence de pages du fichier précédent. | PdfView.vue |
+| P15-03 | Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA. | Vérifier le message de lecture impossible et la désactivation des scripts et des formulaires XFA. | PdfView.vue, officeDocs.spec.js |
+| P15-04 | Ouvrir un DOCX avec titres, listes imbriquées, tableau et liens. | Comparer les niveaux, styles gras et italiques, sauts de ligne et cellules. Tester un lien Web et un lien fichier rendu en texte. | DocView.vue, officeDocs.spec.js |
+| P15-05 | Ouvrir un ODT avec espaces, titres, listes et tableau, puis un document vide. | Comparer le texte, les liens, la structure et le message du document sans texte. | DocView.vue, officeDocs.spec.js |
+| P15-06 | Parcourir des présentations PPTX et ODP avec plusieurs diapositives, puis une présentation vide. | Vérifier l’ordre du document, le contenu de chaque diapositive et le message sans diapositive. | DocView.vue, officeDocs.spec.js |
+| P15-07 | Ouvrir des classeurs XLSX et ODS avec plusieurs feuilles et des lignes répétées. | Changer de feuille. Comparer cellules affichées, état vide, limite de lignes, nombre de lignes supplémentaires et mention lecture seule. | SheetView.vue, officeDocs.spec.js |
+| P15-08 | Lire un fichier audio et une vidéo en local puis sur SSH. | Comparer lecture, pause et déplacement. Changer de fichier pendant le chargement et essayer un format illisible. | MediaView.vue |
+| P15-09 | Ouvrir une image dans la visionneuse et revenir au document. | Comparer dimensions, affichage ajusté et taille réelle, fermeture par Échap et présence de la commande de visionneuse externe. | ImageViewer.vue, imageViewer.spec.js |
+| P15-10 | Afficher un fichier HTML en texte et en aperçu, puis suivre un lien. | Comparer le texte lisible, la navigation, les commandes du navigateur et la décision de confiance du dossier sur un exemple synthétique. | HtmlView.vue, htmlPreviewTrust.spec.js |
+| P15-11 | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | Comparer l’aperçu assaini, les liens et le choix entre rendu volontaire et source pour un fichier volumineux. | RichView.vue |
+| P15-12 | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | Vérifier le rendu en thème clair et sombre et la présence d’un message pour une syntaxe invalide. | RichView.vue |
+| P15-13 | Prévisualiser un CSV et un TSV de grande taille. | Comparer en-têtes et cellules, vérifier le nombre de lignes omises et retrouver toutes les lignes en vue source. | RichView.vue |

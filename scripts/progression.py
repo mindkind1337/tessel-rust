@@ -35,11 +35,18 @@ lines += ["", "## Dernière livraison", "", plan["reports"][-1]["completed"], ""
 for row in board["open"]:
     lines.append(f"| {row['id']} | {row['title']} | {states[row['state']]} |")
 lines += ["", "## Scénarios et critères restants", "",
-          "[Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
+          "[Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
           "[Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)", "",
-          "| Domaine | Critère à couvrir |", "|---|---|"]
+          "Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.", "",
+          "| Domaine | Scénarios inventoriés | Implémentations confirmées | Comparaisons validées | Critère à couvrir |",
+          "|---|---:|---:|---:|---|"]
 for d in plan["domains"]:
-    lines.append(f"| {d['area']} | {d['acceptance']} |")
+    scenarios = [s for s in plan["scenarios"] if s["domain"] == d["id"]]
+    total = len(scenarios)
+    implemented = sum(s["implementation_complete"] for s in scenarios)
+    verified = sum(s["parity_verified"] for s in scenarios)
+    rate = f"{verified}/{total} ({verified / total:.0%})" if total else "À inventorier"
+    lines.append(f"| {d['area']} | {total} | {implemented if total else '—'} | {rate} | {d['acceptance']} |")
 lines += ["", "## Suivi par scénario", "",
           "| Scénario | Parcours | Implémentation complète | Parité vérifiée |",
           "|---|---|---|---|"]

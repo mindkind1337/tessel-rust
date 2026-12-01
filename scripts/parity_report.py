@@ -81,7 +81,7 @@ table{{width:100%;border-collapse:collapse;margin:20px 0}}th,td{{padding:12px;te
 .scroll{{overflow:auto}}summary{{cursor:pointer}}article{{margin:12px 0}}code{{overflow-wrap:anywhere}}progress{{width:100%;accent-color:#70b4ff}}
 </style><main>
 <h1>Tessel Rust — plan de conversion</h1>
-<p class="muted">Début : {esc(plan['started'])} · Rapport : {esc(plan['updated'])} · Dernier lot vérifié : <code>{esc(plan['last_verified_rust_commit'])}</code></p>
+<p class="muted">Début : {esc(plan['started'])} · Rapport : {esc(plan['updated'])} · Base Git vérifiée du lot : <code>{esc(plan['last_verified_rust_commit'])}</code></p>
 <p>{esc(plan['objective'])}</p>
 <div class="cards">
 <div class="card"><div class="metric">{percent}</div>Scénarios vérifiés identiques<p class="muted">{implementation}</p></div>

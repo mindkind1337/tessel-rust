@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 173/214 (80.8 %) |
-| Domaines avec un premier inventaire de scénarios | 5/20 (25 %) |
+| Cartes clôturées dans le tableau de Hopper | 178/221 (80.5 %) |
+| Domaines avec un premier inventaire de scénarios | 6/20 (30 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,13 +24,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-La taille par défaut des nouveaux terminaux passe à 13 px. Le PTY et le rendu GPUI partagent les dimensions des cellules. Le bureau calcule la grille du terminal une seule fois par rendu. La capture Vue du navigateur et son document HTML local sont publiés.
+Le navigateur GPUI crée maintenant WebView2 en dehors du rendu. Le panneau latéral donne une rangée entière à l’adresse jusqu’à 520 pixels et utilise des icônes vectorielles de navigation. L’inventaire compte désormais 65 scénarios dans 6 domaines, dont 13 parcours d’aperçu de documents.
 
-37 tests ciblés réussis, dont trois rafraîchissements successifs sans redimensionner le PTY. Cinq tests du panneau Apparence réussis. Clippy strict passe sur toutes les cibles. Les captures montrent un interligne de 30 pixels physiques comme dans Vue, puis 54 avec les réglages personnalisés.
+Le test de démarrage sur un bureau Windows isolé vérifie que la page locale exécute son code et que sa fenêtre WebView2 est visible. Les tests couvrent les largeurs 360, 520 et 521 px, le brouillon non soumis, les démarrages répétés, la restauration après redémarrage, le changement d’onglet et le déplacement d’un téléchargement en cours. Dix tests Rust ciblés et Clippy strict sur toutes les cibles avec toutes les fonctionnalités passent.
 
 ## Travail ouvert
 
-41 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+43 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -39,7 +39,9 @@ La taille par défaut des nouveaux terminaux passe à 13 px. Le PTY et le rendu 
 | task-4-565820 | Fermer les courses Live Share Git sur attributs/index : instantané d’attributs et transaction index avant stage/discard/commit | À faire |
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
+| task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
+| task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
 | task-14-420629 | Livrer réellement la consigne initiale des workers aux agents natifs et CLI avant finalisation NewTask | En cours |
 | task-2-368688 | Raccorder les outils équipe aux agents CLI et au chat Claude sans hériter d'autorité ni secrets hôte | En cours |
@@ -78,30 +80,32 @@ La taille par défaut des nouveaux terminaux passe à 13 px. Le PTY et le rendu 
 
 ## Scénarios et critères restants
 
-[Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
-| Domaine | Critère à couvrir |
-|---|---|
-| Native application | Rust GUI and backend; no Electron/Vue runtime |
-| Exact UI parity | Same chrome, project sidebar, pane grids/tabs, side panels, menus, themes, shortcuts and behavior as Tessel |
-| Terminals | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
-| Projects | Persistent roots, selection, no process starts on restore |
-| Files/editor | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
-| Layout | Persistent grid; project switching retains sessions |
-| Agent terminals | Detect installed CLIs; project cwd; no invented provider flags |
-| SSH | Host verification, keepalive, explicit reconnect, remote cwd |
-| Remote filesystem | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
-| Task board | Per-project cards; persistence; safe movement |
-| Git | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
-| Native agent chat | Provider transports, streaming, approvals, resume and history |
-| Agent tools | Authenticated scoped tools, approval UI, messages and task board |
-| Browser | Engine integration; isolated profiles; navigation/download tests |
-| Documents | HTML trust, PDF, images, Markdown, office documents |
-| Credentials | OS-protected storage; explicit agent opt-in; never available to guests |
-| Live Share | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
-| Connectors/account/sync | Match existing service contracts; token isolation and consent |
-| Packaging/update | Native installer, integrity verification, safe restart, CI artifacts |
-| Localization/accessibility | EN/FR; keyboard navigation; screen reader acceptance |
+Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
+
+| Domaine | Scénarios inventoriés | Implémentations confirmées | Comparaisons validées | Critère à couvrir |
+|---|---:|---:|---:|---|
+| Native application | 0 | — | À inventorier | Rust GUI and backend; no Electron/Vue runtime |
+| Exact UI parity | 0 | — | À inventorier | Same chrome, project sidebar, pane grids/tabs, side panels, menus, themes, shortcuts and behavior as Tessel |
+| Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
+| Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
+| Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
+| Layout | 0 | — | À inventorier | Persistent grid; project switching retains sessions |
+| Agent terminals | 0 | — | À inventorier | Detect installed CLIs; project cwd; no invented provider flags |
+| SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
+| Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
+| Task board | 0 | — | À inventorier | Per-project cards; persistence; safe movement |
+| Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
+| Native agent chat | 0 | — | À inventorier | Provider transports, streaming, approvals, resume and history |
+| Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
+| Browser | 5 | 0 | 0/5 (0%) | Engine integration; isolated profiles; navigation/download tests |
+| Documents | 13 | 0 | 0/13 (0%) | HTML trust, PDF, images, Markdown, office documents |
+| Credentials | 0 | — | À inventorier | OS-protected storage; explicit agent opt-in; never available to guests |
+| Live Share | 0 | — | À inventorier | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
+| Connectors/account/sync | 0 | — | À inventorier | Match existing service contracts; token isolation and consent |
+| Packaging/update | 0 | — | À inventorier | Native installer, integrity verification, safe restart, CI artifacts |
+| Localization/accessibility | 0 | — | À inventorier | EN/FR; keyboard navigation; screen reader acceptance |
 
 ## Suivi par scénario
 
@@ -159,5 +163,18 @@ La taille par défaut des nouveaux terminaux passe à 13 px. Le PTY et le rendu 
 | [P05-10](docs/parity/FILES_EDITOR.md) | Sort, filter and collapse nested Outline symbols. Move the caret, then change the file. | À confirmer | À vérifier |
 | [P05-11](docs/parity/FILES_EDITOR.md) | Scroll a deep tree and inspect Open Editors with preview, dirty and browser tabs. | À confirmer | À vérifier |
 | [P05-12](docs/parity/FILES_EDITOR.md) | Navigate breadcrumbs in a local source file and a file on an SSH host. | À confirmer | À vérifier |
+| [P15-01](docs/parity/DOCUMENTS.md) | Ouvrir un PDF multipage dont les pages ont des largeurs différentes. | À confirmer | À vérifier |
+| [P15-02](docs/parity/DOCUMENTS.md) | Faire défiler un PDF long, zoomer et changer de document pendant le rendu. | À confirmer | À vérifier |
+| [P15-03](docs/parity/DOCUMENTS.md) | Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA. | À confirmer | À vérifier |
+| [P15-04](docs/parity/DOCUMENTS.md) | Ouvrir un DOCX avec titres, listes imbriquées, tableau et liens. | À confirmer | À vérifier |
+| [P15-05](docs/parity/DOCUMENTS.md) | Ouvrir un ODT avec espaces, titres, listes et tableau, puis un document vide. | À confirmer | À vérifier |
+| [P15-06](docs/parity/DOCUMENTS.md) | Parcourir des présentations PPTX et ODP avec plusieurs diapositives, puis une présentation vide. | À confirmer | À vérifier |
+| [P15-07](docs/parity/DOCUMENTS.md) | Ouvrir des classeurs XLSX et ODS avec plusieurs feuilles et des lignes répétées. | À confirmer | À vérifier |
+| [P15-08](docs/parity/DOCUMENTS.md) | Lire un fichier audio et une vidéo en local puis sur SSH. | À confirmer | À vérifier |
+| [P15-09](docs/parity/DOCUMENTS.md) | Ouvrir une image dans la visionneuse et revenir au document. | À confirmer | À vérifier |
+| [P15-10](docs/parity/DOCUMENTS.md) | Afficher un fichier HTML en texte et en aperçu, puis suivre un lien. | À confirmer | À vérifier |
+| [P15-11](docs/parity/DOCUMENTS.md) | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | À confirmer | À vérifier |
+| [P15-12](docs/parity/DOCUMENTS.md) | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | À confirmer | À vérifier |
+| [P15-13](docs/parity/DOCUMENTS.md) | Prévisualiser un CSV et un TSV de grande taille. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

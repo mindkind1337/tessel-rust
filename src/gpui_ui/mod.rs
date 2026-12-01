@@ -1488,6 +1488,47 @@ impl Focusable for TesselGpuiRoot {
     }
 }
 
+#[cfg(windows)]
+fn schedule_browser_start(
+    page: &mut crate::browser::Browser,
+    window: &Window,
+    cx: &mut Context<TesselGpuiRoot>,
+) {
+    use wry::raw_window_handle::HasWindowHandle;
+    if !page.take_start_request() {
+        return;
+    }
+    let id = page.tab_id;
+    let owner = window.window_handle();
+    let build = page.prepare_child();
+    page.begin_start();
+    cx.spawn(async move |root, cx| {
+        // WebView2 pumps Win32 messages during construction. Release every GPUI
+        // borrow first so timers, redraws and tab closures can run on this STA.
+        let result = owner
+            .update(cx, |_, win, _| {
+                HasWindowHandle::window_handle(win).map(|handle| handle.as_raw())
+            })
+            .map_err(|e| e.to_string())
+            .and_then(|raw| {
+                let raw = raw.map_err(|e| e.to_string())?;
+                // The GPUI window was just resolved on this UI thread. No messages
+                // are dispatched between retrieving its HWND and entering wry.
+                build(
+                    unsafe { wry::raw_window_handle::WindowHandle::borrow_raw(raw) },
+                    crate::browser::Browser::owner_profile()?,
+                )
+            });
+        let _ = root.update(cx, |root, cx| {
+            if let Some(page) = root.app.browser_page_by_id_mut(id) {
+                page.finish_start(result);
+                cx.notify();
+            }
+        });
+    })
+    .detach();
+}
+
 impl Render for TesselGpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(windows)]
@@ -1539,7 +1580,7 @@ impl Render for TesselGpuiRoot {
                 .filter(|id| self.app.side_browser_visible(*id) && !cx.has_active_drag());
             for (id, page) in &mut self.app.side_browsers {
                 if Some(*id) == selected {
-                    page.auto_start_if_pending(window);
+                    schedule_browser_start(page, window, cx);
                 } else {
                     page.visible(false);
                 }
@@ -1551,7 +1592,7 @@ impl Render for TesselGpuiRoot {
             && !self.app.right_fullscreen
             && !cx.has_active_drag()
         {
-            self.app.browser.auto_start_if_pending(window);
+            schedule_browser_start(&mut self.app.browser, window, cx);
         } else {
             self.app.browser.visible(false);
         }

@@ -83,3 +83,16 @@ The Vue sidebar names Workspace 1 and the selected shell. GPUI groups the panes 
 The isolated Electron reference window used the pinned Vue renderer with a temporary profile and a sandboxed webview. The captured frame was 2854 × 1498 physical pixels. The crop includes the tool buttons, address bar and the webview rendering the [local HTML fixture](fixtures/browser.html). The harness loaded the document directly into the guest after the address submission did not produce a confirmed page load in the simulated backend. This is visual evidence only. The full-window GPUI/WebView2 comparison remains open.
 
 ![Vue browser reference](captures/2026-12-01/vue-browser.png)
+
+
+### Native browser startup on 1 December
+
+On a separate Windows desktop the first GPUI navigation previously terminated the application in a nested message loop during WebView2 creation. With controller construction outside GPUI updates, the local HTTP server received the fixture request and the native Chromium rendering window remained visible at 658 × 1236 physical pixels inside the 2854 × 1498 client. The placement was checked three times before the toolbar layout change. Windows PrintWindow captured the parent toolbar but omitted the native child pixels. Whole-window visual acceptance remains open.
+
+The updated toolbar is shown below. At 520 logical pixels or less the address gets its own row. At 521 pixels it shares the navigation row. The GPUI layout test measures both states and a second narrow layout after resizing.
+
+Visible differences remain. In the Vue reference the tool buttons occupy two rows before the address field. The Rust fixture has one row and a text action for returning to the center. The reference also shows capture and saved-password buttons in this toolbar, which are absent from the Rust crop. Their behavior and permission states still require separate comparison.
+
+![Native GPUI browser toolbar at narrow width](captures/2026-12-01/gpui-browser-toolbar-b578.png)
+
+On Windows with pywin32 installed, run `python -B scripts/verify_gpui_browser_start.py <path-to-tessel-rust.exe>` against a visual-test build. The script serves the synthetic fixture over loopback, starts the binary on a separate desktop with a temporary profile, waits for the page to acknowledge its heading and CSS during animation frames and checks the native child window has a visible, nonzero viewport. It closes its test process and profile afterwards.

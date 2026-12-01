@@ -89,6 +89,12 @@ struct FinishingView {
     _context: Option<WebContext>,
 }
 
+pub(crate) struct BuiltChild {
+    view: WebView,
+    context: WebContext,
+    gestures: std::rc::Rc<std::cell::RefCell<crate::browser_popup::PopupGestureTracker>>,
+}
+
 pub struct Browser {
     pub(crate) tab_id: u64,
     pub(crate) tab_order: u64,
@@ -132,6 +138,7 @@ pub struct Browser {
     clip: crate::browser_clip::NativeClip,
     viewport: Option<(egui::Rect, f32)>,
     webview_had_focus: bool,
+    starting: bool,
     auto_start_pending: bool,
 }
 
@@ -183,6 +190,7 @@ impl Default for Browser {
             clip: Default::default(),
             viewport: None,
             webview_had_focus: false,
+            starting: false,
             auto_start_pending: false,
         }
     }
@@ -245,6 +253,7 @@ impl Browser {
         };
         self.title = self.title.trim().chars().take(200).collect();
         self.error.clear();
+        self.starting = false;
         self.tab_id = next_address_generation();
         self.tab_order = self.tab_id;
         self.invalidate_address_input();
@@ -722,24 +731,25 @@ impl Browser {
         }
     }
 
-    pub fn start_for_parent<W: wry::raw_window_handle::HasWindowHandle>(&mut self, parent: &W) {
-        if self.view.is_none() {
-            self.auto_start_pending = false;
-            if let Err(e) = self.create(parent) {
-                self.error = e;
-            }
-        }
+    pub(crate) fn request_start(&mut self) {
+        self.auto_start_pending = true;
     }
 
-    pub fn auto_start_if_pending<W: wry::raw_window_handle::HasWindowHandle>(
-        &mut self,
-        parent: &W,
-    ) {
-        if self.view.is_none() && self.auto_start_pending {
-            self.auto_start_pending = false;
-            if let Err(e) = self.create(parent) {
-                self.error = e;
-            }
+    pub(crate) fn take_start_request(&mut self) -> bool {
+        self.view.is_none() && !self.starting && std::mem::take(&mut self.auto_start_pending)
+    }
+
+    pub(crate) fn begin_start(&mut self) {
+        self.starting = true;
+    }
+
+    pub(crate) fn finish_start(&mut self, result: Result<BuiltChild, String>) {
+        self.starting = false;
+        self.auto_start_pending = false;
+        match result.and_then(|child| self.attach_child(child)) {
+            Ok(()) if self.address_editing => self.load_committed_address(),
+            Ok(()) => self.navigate(),
+            Err(error) => self.error = error,
         }
     }
 
@@ -1029,9 +1039,7 @@ impl Browser {
         &mut self,
         parent: &W,
     ) -> Result<(), String> {
-        let dirs = directories::ProjectDirs::from("com", "Tessel", "TesselRust")
-            .ok_or("No app data directory")?;
-        self.create_with_profile(parent, dirs.data_local_dir().join("browser-owner"))?;
+        self.create_with_profile(parent, Self::owner_profile()?)?;
         self.navigate();
         Ok(())
     }
@@ -1040,77 +1048,105 @@ impl Browser {
         parent: &W,
         profile: PathBuf,
     ) -> Result<(), String> {
+        let build = self.prepare_child();
+        let child = build(parent.window_handle().map_err(|e| e.to_string())?, profile)?;
+        self.attach_child(child)
+    }
+
+    pub(crate) fn prepare_child(
+        &mut self,
+    ) -> impl FnOnce(wry::raw_window_handle::WindowHandle<'_>, PathBuf) -> Result<BuiltChild, String>
+    + use<> {
         self.popups.close_all();
-        let parent_hwnd_raw = match parent.window_handle().map(|h| h.as_raw()) {
-            Ok(wry::raw_window_handle::RawWindowHandle::Win32(raw)) => raw.hwnd.get(),
-            _ => return Err("A native Windows window is required to display this page.".into()),
-        };
-        self.context = Some(WebContext::new(Some(profile)));
-        let start = self.sender.clone();
         let popup = self.sender.clone();
         let titles = self.sender.clone();
-        let destination = self.destination.clone();
-        let agent_root = self.agent_root.clone();
-        let agent = agent_root.is_some();
+        let agent = self.agent_root.is_some();
         let agent_controlled = self.agent_controlled.clone();
         let popups_mgr = self.popups.clone();
-        let gesture_tracker = std::rc::Rc::new(std::cell::RefCell::new(
-            crate::browser_popup::PopupGestureTracker::new(),
-        ));
-        let gesture_for_handler = gesture_tracker.clone();
-        let planned = self.planned_download.clone();
-        let view = WebViewBuilder::new_with_web_context(
-            self.context.as_mut().ok_or("Missing browser environment")?,
-        );
-        let view = if agent {
-            view
-        } else {
-            self.project_pages.attach(view)?
-        };
-        let view = view
-            .with_url("about:blank")
-            .with_visible(false)
-            .with_document_title_changed_handler(move |title| {
-                let _ = titles.send(Event::Title(title));
-            })
-            .with_devtools(false)
-            .with_general_autofill_enabled(false)
-            .with_navigation_handler(|address| allowed(&address))
-            .with_new_window_req_handler(move |address, features| {
-                let now_ms = crate::side_panels_model::now_unix_ms();
-                let has_size = features.size.is_some();
-                let is_controlled = agent_controlled.load(std::sync::atomic::Ordering::Acquire);
-                let gesture_ok = gesture_for_handler.borrow_mut().consume_if_fresh(now_ms);
-                if crate::browser_popup::should_open_oauth_popup(
-                    &address,
-                    gesture_ok,
-                    has_size,
-                    is_controlled,
-                    agent,
-                ) {
-                    let owner_hwnd =
-                        windows::Win32::Foundation::HWND(parent_hwnd_raw as *mut core::ffi::c_void);
-                    let explicit_size = features.size.map(|s| (s.width, s.height));
-                    return match popups_mgr.open_oauth_popup(
-                        owner_hwnd,
+        let pages = self.project_pages.clone();
+        move |parent, profile| {
+            let parent_hwnd_raw = match parent.as_raw() {
+                wry::raw_window_handle::RawWindowHandle::Win32(raw) => raw.hwnd.get(),
+                _ => return Err("A native Windows window is required to display this page.".into()),
+            };
+            let mut context = WebContext::new(Some(profile));
+            let gesture_tracker = std::rc::Rc::new(std::cell::RefCell::new(
+                crate::browser_popup::PopupGestureTracker::new(),
+            ));
+            let gesture_for_handler = gesture_tracker.clone();
+            let view = WebViewBuilder::new_with_web_context(&mut context);
+            let view = if agent { view } else { pages.attach(view)? };
+            let view = view
+                .with_url("about:blank")
+                .with_visible(false)
+                .with_document_title_changed_handler(move |title| {
+                    let _ = titles.send(Event::Title(title));
+                })
+                .with_devtools(false)
+                .with_general_autofill_enabled(false)
+                .with_navigation_handler(|address| allowed(&address))
+                .with_new_window_req_handler(move |address, features| {
+                    let now_ms = crate::side_panels_model::now_unix_ms();
+                    let has_size = features.size.is_some();
+                    let is_controlled = agent_controlled.load(std::sync::atomic::Ordering::Acquire);
+                    let gesture_ok = gesture_for_handler.borrow_mut().consume_if_fresh(now_ms);
+                    if crate::browser_popup::should_open_oauth_popup(
                         &address,
-                        explicit_size,
-                        features.opener,
+                        gesture_ok,
+                        has_size,
+                        is_controlled,
+                        agent,
                     ) {
-                        Ok(webview) => wry::NewWindowResponse::Create { webview },
-                        Err(e) => {
-                            let _ = popup.send(Event::Error(e));
-                            wry::NewWindowResponse::Deny
-                        }
-                    };
-                }
-                if allowed(&address) {
-                    let _ = popup.send(Event::Popup(address));
-                }
-                wry::NewWindowResponse::Deny
+                        let owner_hwnd = windows::Win32::Foundation::HWND(
+                            parent_hwnd_raw as *mut core::ffi::c_void,
+                        );
+                        let explicit_size = features.size.map(|s| (s.width, s.height));
+                        return match popups_mgr.open_oauth_popup(
+                            owner_hwnd,
+                            &address,
+                            explicit_size,
+                            features.opener,
+                        ) {
+                            Ok(webview) => wry::NewWindowResponse::Create { webview },
+                            Err(e) => {
+                                let _ = popup.send(Event::Error(e));
+                                wry::NewWindowResponse::Deny
+                            }
+                        };
+                    }
+                    if allowed(&address) {
+                        let _ = popup.send(Event::Popup(address));
+                    }
+                    wry::NewWindowResponse::Deny
+                })
+                .build_as_child(&parent)
+                .map_err(|e| e.to_string())?;
+            Ok(BuiltChild {
+                view,
+                context,
+                gestures: gesture_tracker,
             })
-            .build_as_child(parent)
-            .map_err(|e| e.to_string())?;
+        }
+    }
+
+    pub(crate) fn owner_profile() -> Result<PathBuf, String> {
+        directories::ProjectDirs::from("com", "Tessel", "TesselRust")
+            .map(|dirs| dirs.data_local_dir().join("browser-owner"))
+            .ok_or_else(|| "No app data directory".into())
+    }
+
+    fn attach_child(&mut self, child: BuiltChild) -> Result<(), String> {
+        let BuiltChild {
+            view,
+            context,
+            gestures: gesture_tracker,
+        } = child;
+        self.context = Some(context);
+        let start = self.sender.clone();
+        let destination = self.destination.clone();
+        let planned = self.planned_download.clone();
+        let agent_root = self.agent_root.clone();
+        let agent = agent_root.is_some();
         // Observe WebView2's native `IsUserInitiated` flag synchronously before `wry`'s deferred
         // `dispatch_handler` invokes `with_new_window_req_handler` on the next message-loop tick.
         unsafe {
@@ -1342,12 +1378,16 @@ impl Browser {
         };
         self.address_generation = next_address_generation();
         self.address = address.clone();
-        self.committed_address = address.clone();
+        self.committed_address = address;
         self.address_editing = false;
         self.error.clear();
+        self.load_committed_address();
+    }
+
+    fn load_committed_address(&mut self) {
         if let Some(view) = &self.view {
             self.error = view
-                .load_url(&address)
+                .load_url(&self.committed_address)
                 .err()
                 .map(|e| e.to_string())
                 .unwrap_or_default();
@@ -2951,6 +2991,50 @@ mod tests {
             app.browser.view.as_ref().unwrap(),
             "document.querySelector('#draft').value === 'second!'",
         );
+    }
+
+    #[test]
+    #[ignore = "requires installed Windows WebView2 runtime"]
+    fn native_start_keeps_an_unsubmitted_address_private() {
+        use crate::webview_test_support::{hidden_parent, wait_for};
+        use wry::raw_window_handle::HasWindowHandle as _;
+        let dir = tempfile::tempdir().unwrap();
+        let parent = hidden_parent();
+        let mut page = Browser::new_address_page();
+        page.open_url("about:blank");
+        let build = page.prepare_child();
+        page.begin_start();
+        let child = build(parent.window_handle().unwrap(), dir.path().join("profile"));
+        page.set_native_address_draft("unsubmitted search".into());
+        page.finish_start(child);
+        wait_for(
+            page.view.as_ref().unwrap(),
+            "location.href === 'about:blank'",
+        );
+        page.poll();
+        assert_eq!(page.address_str(), "unsubmitted search");
+        assert!(page.address_editing);
+        assert_eq!(page.committed_address, "about:blank");
+    }
+
+    #[test]
+    fn native_start_coalesces_repeated_renders_and_retries_after_failure() {
+        let mut page = Browser::new_address_page();
+        page.request_start();
+        assert!(page.take_start_request());
+        page.begin_start();
+        page.request_start();
+        assert!(!page.take_start_request());
+        page.finish_start(Err("Controller unavailable".into()));
+        assert_eq!(page.error, "Controller unavailable");
+        assert!(!page.take_start_request());
+        page.request_start();
+        assert!(page.take_start_request());
+        page.begin_start();
+        let previous = page.tab_id;
+        page.change_presentation(false);
+        assert_ne!(page.tab_id, previous);
+        assert!(page.take_start_request());
     }
 
     #[test]
