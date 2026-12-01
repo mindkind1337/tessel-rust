@@ -1269,69 +1269,49 @@ fn render_markdown_stage(
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
     let gate = classify_markdown_size(doc.text.len());
-    match gate {
-        MarkdownSizeDecision::SourceOnly { byte_len } => {
-            return div()
-                .p(px(18.0))
-                .child(
-                    div()
-                        .p(px(14.0))
-                        .rounded(px(tokens.radius_px))
-                        .bg(tokens.surface)
-                        .border_1()
-                        .border_color(tokens.warn)
-                        .text_size(px(12.0))
-                        .text_color(tokens.text)
-                        .child(SharedString::from(format!(
-                            "Markdown file is {} KiB (> 1 MiB limit); use Source mode for instant editing.",
-                            byte_len / 1024
-                        ))),
-                )
-                .into_any_element();
+    if let Some(notice) = gate.notice(doc.force_large_markdown_render) {
+        let language = if french {
+            crate::i18n::Language::French
+        } else {
+            crate::i18n::Language::English
+        };
+        let id = doc.instance_id;
+        let mut actions = div().flex().gap(px(8.0));
+        for (label, preview) in [("Render anyway", true), ("Show source", false)] {
+            if preview && matches!(gate, MarkdownSizeDecision::SourceOnly { .. }) {
+                continue;
+            }
+            let selector = if preview {
+                "markdown-render-anyway"
+            } else {
+                "markdown-show-source"
+            };
+            actions = actions.child(
+                div()
+                    .id(selector)
+                    .debug_selector(move || selector.into())
+                    .px(px(10.0))
+                    .py(px(4.5))
+                    .rounded(px(tokens.radius_px))
+                    .border_1()
+                    .border_color(tokens.border)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |root, _, _, cx| {
+                        root.dispatch(GpuiAction::ChooseMarkdownPreview(id, preview), cx)
+                    }))
+                    .child(crate::i18n::translate(language, label)),
+            );
         }
-        MarkdownSizeDecision::PromptUser { byte_len } if !doc.force_large_markdown_render => {
-            return div()
-                .p(px(18.0))
-                .child(
-                    div()
-                        .p(px(14.0))
-                        .rounded(px(tokens.radius_px))
-                        .bg(tokens.surface)
-                        .border_1()
-                        .border_color(tokens.accent)
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .child(div().text_size(px(12.0)).text_color(tokens.text).child(
-                            SharedString::from(format!(
-                                "Large Markdown document ({} KiB).",
-                                byte_len / 1024
-                            )),
-                        ))
-                        .child(
-                            div()
-                                .id("btn-force-md-render")
-                                .px(px(10.0))
-                                .py(px(4.5))
-                                .rounded(px(tokens.radius_px))
-                                .bg(tokens.accent)
-                                .text_size(px(11.5))
-                                .text_color(gpui::rgb(0xFF_FF_FF))
-                                .cursor_pointer()
-                                .on_click(cx.listener(|root, _, _, cx| {
-                                    root.dispatch(GpuiAction::ForceRenderLargeMarkdown, cx);
-                                }))
-                                .child(if french {
-                                    "Afficher quand même"
-                                } else {
-                                    "Render anyway"
-                                }),
-                        ),
-                )
-                .into_any_element();
-        }
-        _ => {}
+        return div()
+            .p(px(18.0))
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(10.0))
+            .text_color(tokens.text)
+            .child(crate::i18n::translate(language, notice))
+            .child(actions)
+            .into_any_element();
     }
 
     let mut page = div()

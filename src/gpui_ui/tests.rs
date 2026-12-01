@@ -2923,6 +2923,85 @@ fn delimited_preview_keeps_header_and_5000_data_rows_with_full_source() {
 
 #[cfg(feature = "visual-test")]
 #[gpui::test]
+fn markdown_large_document_offers_source_and_guards_render_choice(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let medium = dir.path().join("medium.md");
+    let huge = dir.path().join("huge.md");
+    std::fs::write(&medium, "é".repeat(307201)).unwrap();
+    std::fs::write(&huge, "é".repeat(524289)).unwrap();
+    let window = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(dir.path().into()));
+        root.app
+            .apply_gpui_action(GpuiAction::OpenDocumentPath(medium));
+        root
+    });
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    assert!(visual.debug_bounds("markdown-render-anyway").is_some());
+    let source = visual.debug_bounds("markdown-show-source").unwrap();
+    visual.simulate_click(source.center(), Default::default());
+    window
+        .update(cx, |root, _, cx| {
+            let doc = root
+                .app
+                .gpui_snapshot(960., 640., 4.)
+                .active_document
+                .unwrap();
+            assert!(!doc.preview_mode);
+            let old = doc.instance_id;
+            root.app
+                .apply_gpui_action(GpuiAction::ToggleActiveDocumentPreview);
+            root.app
+                .apply_gpui_action(GpuiAction::ChooseMarkdownPreview(old, true));
+            assert!(
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .active_document
+                    .unwrap()
+                    .force_large_markdown_render
+            );
+            root.app
+                .apply_gpui_action(GpuiAction::OpenDocumentPath(huge));
+            if !root
+                .app
+                .gpui_snapshot(960., 640., 4.)
+                .active_document
+                .unwrap()
+                .preview_mode
+            {
+                root.app
+                    .apply_gpui_action(GpuiAction::ToggleActiveDocumentPreview);
+            }
+            root.app
+                .apply_gpui_action(GpuiAction::ChooseMarkdownPreview(old, false));
+            let current = root
+                .app
+                .gpui_snapshot(960., 640., 4.)
+                .active_document
+                .unwrap()
+                .instance_id;
+            root.app
+                .apply_gpui_action(GpuiAction::ChooseMarkdownPreview(current, true));
+            assert!(
+                !root
+                    .app
+                    .gpui_snapshot(960., 640., 4.)
+                    .active_document
+                    .unwrap()
+                    .force_large_markdown_render
+            );
+            cx.notify();
+        })
+        .unwrap();
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    assert!(visual.debug_bounds("markdown-render-anyway").is_none());
+    assert!(visual.debug_bounds("markdown-show-source").is_some());
+}
+
+#[gpui::test]
 fn standalone_mermaid_tabs_render_nodes_or_syntax_errors(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let good = dir.path().join("flow.MMD");

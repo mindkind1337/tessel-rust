@@ -28,6 +28,20 @@ pub enum MarkdownSizeDecision {
     SourceOnly { byte_len: usize },
 }
 
+impl MarkdownSizeDecision {
+    pub fn notice(self, render_anyway: bool) -> Option<&'static str> {
+        match self {
+            Self::PromptUser { .. } if !render_anyway => Some(
+                "This Markdown file is over 600 KB. Rendering it can freeze Tessel for a moment.",
+            ),
+            Self::SourceOnly { .. } => {
+                Some("This Markdown file is over 1 MB. Open Source to read it as text.")
+            }
+            _ => None,
+        }
+    }
+}
+
 #[must_use]
 pub fn classify_markdown_size(byte_len: usize) -> MarkdownSizeDecision {
     if byte_len <= MARKDOWN_AUTO_RENDER_MAX {

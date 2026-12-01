@@ -1,4 +1,8 @@
 {
+  "This Markdown file is over 600 KB. Rendering it can freeze Tessel for a moment.": "Ce fichier Markdown dépasse 600 Ko. Son rendu peut figer Tessel un moment.",
+  "This Markdown file is over 1 MB. Open Source to read it as text.": "Ce fichier Markdown dépasse 1 Mo. Ouvrez la source pour le lire en texte.",
+  "Render anyway": "Afficher quand même",
+  "Show source": "Voir la source",
   "The certificate doesn't match {host}.": "Le certificat ne correspond pas à {host}.",
   "The certificate for {host} isn't valid at the current date and time.": "Le certificat de {host} n’est pas valide à la date et à l’heure actuelles.",
   "The certificate for {host} has been revoked.": "Le certificat de {host} a été révoqué.",

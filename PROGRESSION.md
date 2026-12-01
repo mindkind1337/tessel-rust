@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les onglets .mmd et .mermaid affichent un diagramme dans les deux interfaces Rust. Une flèche incomplète affiche une erreur et les identifiants accentués sont acceptés.
+Le panneau des documents Markdown volumineux propose la source dans les deux interfaces, avec des messages en français et en anglais.
 
-Diagramme à deux nœuds comparé en clair et sombre dans Chromium. Cinq tests Rust couvrent les deux interfaces, les libellés et les erreurs.
+Comparaison Chromium et test GPUI des deux seuils UTF-8 et des choix de rendu et de source.
 
 ## Travail ouvert
 

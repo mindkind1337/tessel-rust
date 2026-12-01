@@ -81,3 +81,7 @@ Dans les deux interfaces Rust, le même brouillon s’affiche en quatre lignes. 
 ## P15-12 — Diagramme Mermaid
 
 La comparaison ouvre un organigramme de gauche à droite avec deux libellés accentués. Le test Chromium relève la couleur des nœuds en clair et sombre, puis retire le diagramme après une flèche incomplète. Les tests Rust ouvrent les extensions .mmd et .mermaid dans les interfaces GPUI et Compatibilité et vérifient le remplacement de l’aperçu par une erreur. Le scénario couvre cet organigramme. La prise en charge de toutes les familles de diagrammes reste ouverte.
+
+## P15-11 — Commandes des documents Markdown volumineux
+
+Le test Chromium ouvre un document accentué dépassant 600 Kio, choisit la source puis autorise le rendu. Une fois le brouillon passé au-dessus de 1 Mio, seule la source reste disponible. Le test GPUI clique sur la commande de source, vérifie le choix de rendu du premier onglet, puis ouvre un deuxième fichier au-dessus du seuil maximal et rejoue une action de l’ancien onglet. Les images Markdown et les liens restent à comparer avant de valider le parcours complet.

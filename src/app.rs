@@ -8642,39 +8642,24 @@ impl Tessel {
                         crate::rich_previews::show_mermaid_block(ui, &d.text);
                     });
             } else if matches!(extension.as_str(), "md" | "markdown") {
-                match crate::rich_previews::classify_markdown_size(d.text.len()) {
-                    crate::rich_previews::MarkdownSizeDecision::SourceOnly { byte_len } => {
-                        ui.colored_label(
-                            ui.visuals().warn_fg_color,
-                            format!(
-                                "Markdown file exceeds 1 MiB ({} KiB) — opening in Source view.",
-                                byte_len / 1024
-                            ),
-                        );
-                        if ui.button(tr("Source")).clicked() {
-                            d.preview_mode = false;
-                        }
-                    }
-                    crate::rich_previews::MarkdownSizeDecision::PromptUser { byte_len }
-                        if !d.force_large_markdown_render =>
-                    {
-                        ui.colored_label(
-                            ui.visuals().warn_fg_color,
-                            format!(
-                                "Large Markdown document ({} KiB). Rendering may take a moment.",
-                                byte_len / 1024
-                            ),
-                        );
+                let gate = crate::rich_previews::classify_markdown_size(d.text.len());
+                match gate.notice(d.force_large_markdown_render) {
+                    Some(notice) => {
+                        ui.colored_label(ui.visuals().warn_fg_color, tr(notice));
                         ui.horizontal(|ui| {
-                            if ui.button("Render anyway").clicked() {
+                            if matches!(
+                                gate,
+                                crate::rich_previews::MarkdownSizeDecision::PromptUser { .. }
+                            ) && ui.button(tr("Render anyway")).clicked()
+                            {
                                 d.force_large_markdown_render = true;
                             }
-                            if ui.button("Show source").clicked() {
+                            if ui.button(tr("Show source")).clicked() {
                                 d.preview_mode = false;
                             }
                         });
                     }
-                    _ => {
+                    None => {
                         ui.small(tr(
                             "Native readable view · scripts, CSS and external resources are not loaded",
                         ));

@@ -1086,7 +1086,7 @@ pub(crate) enum GpuiAction {
     ReloadHtmlPreview(u64),
     SetHtmlView(u64, HtmlViewMode),
     ToggleActiveDocumentPreview,
-    ForceRenderLargeMarkdown,
+    ChooseMarkdownPreview(u64, bool),
     ToggleEditorWordWrap,
     ToggleEditorFind,
     ToggleEditorReplace,
@@ -6990,10 +6990,23 @@ impl Tessel {
                     doc.preview_mode = !doc.preview_mode;
                 }
             }
-            GpuiAction::ForceRenderLargeMarkdown => {
-                if let Some(doc) = self.documents.get_mut(self.active_document) {
-                    doc.force_large_markdown_render = true;
-                    doc.preview_mode = true;
+            GpuiAction::ChooseMarkdownPreview(id, preview) => {
+                if self.view == View::Files
+                    && let Some(doc) = self.documents.get_mut(self.active_document)
+                    && doc.instance_id() == id
+                    && doc.preview_mode
+                {
+                    let gate = crate::rich_previews::classify_markdown_size(doc.text.len());
+                    if gate.notice(doc.force_large_markdown_render).is_some() {
+                        if !preview {
+                            doc.preview_mode = false;
+                        } else if matches!(
+                            gate,
+                            crate::rich_previews::MarkdownSizeDecision::PromptUser { .. }
+                        ) {
+                            doc.force_large_markdown_render = true;
+                        }
+                    }
                 }
             }
             GpuiAction::ToggleEditorWordWrap => {
