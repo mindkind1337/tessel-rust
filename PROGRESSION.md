@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 213/259 (82.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 213/260 (81.9 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les réglages GPUI et Compatibility permettent de revenir à la langue du système. Le mode automatique est conservé à la réouverture et lors de la restauration des réglages. Les anciens profils gardent leur choix enregistré.
+Le workflow Windows utilise le jeton en lecture du job pour récupérer les clés publiques SSH de GitHub. Une limite sur les requêtes anonymes avait interrompu b600 avant la compilation.
 
-Les tests simulent les clics sur les trois boutons GPUI et sur la case Compatibility, puis vérifient la préférence enregistrée. La réouverture actualise une langue automatique mise en cache et conserve un choix manuel identique à la langue système. Le ZIP b597 téléchargé depuis GitHub a passé le contrôle de son empreinte et le test du bureau Windows.
+Le journal GitHub de b600 identifie la limite de l’API. La requête authentifiée a renvoyé trois clés publiques. Le contrôle du workflow confirme les permissions en lecture et la vérification stricte de l’identité de l’hôte SSH.
 
 ## Travail ouvert
 
-46 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+47 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -64,6 +64,7 @@ Les tests simulent les clics sur les trois boutons GPUI et sur la case Compatibi
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-200-381267 | Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions | En cours |
+| task-201-347810 | Corriger la limite de requêtes GitHub qui a interrompu le contrôle Windows b600 | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

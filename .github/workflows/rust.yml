@@ -22,6 +22,7 @@ jobs:
       - name: Authenticate the private host protocol dependency
         env:
           TESSEL_HOST_DEPLOY_KEY: ${{ secrets.TESSEL_HOST_DEPLOY_KEY }}
+          GITHUB_API_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TESSEL_HOST_DEPLOY_KEY)) {
@@ -35,7 +36,11 @@ jobs:
           # Only the runner owns the file; include DELETE so always() cleanup succeeds.
           icacls $keyPath /inheritance:r /grant:r ('*' + $owner + ':F') | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'Cannot restrict the CI dependency key.' }
-          $meta = Invoke-RestMethod https://api.github.com/meta -Headers @{'User-Agent'='Tessel-Rust-CI'}
+          $meta = Invoke-RestMethod https://api.github.com/meta -Headers @{
+            'User-Agent' = 'Tessel-Rust-CI'
+            'Authorization' = "Bearer $env:GITHUB_API_TOKEN"
+          }
+          if (-not $meta.ssh_keys) { throw 'GitHub metadata did not include SSH host keys.' }
           [IO.File]::WriteAllLines($knownHosts, @($meta.ssh_keys | ForEach-Object { 'github.com ' + $_ }), [Text.UTF8Encoding]::new($false))
           $ssh = (Join-Path $env:WINDIR 'System32/OpenSSH/ssh.exe').Replace('\', '/')
           $sshCommand = '"' + $ssh + '" -i "' + $keyPath.Replace('\', '/') + '" -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="' + $knownHosts.Replace('\', '/') + '"'

@@ -3,7 +3,7 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
     "To do": 7,
-    "Doing": 22,
+    "Doing": 23,
     "Review": 17,
     "Done": 213
   },
@@ -152,6 +152,11 @@
       "state": "Doing",
       "id": "task-200-381267",
       "title": "Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions"
+    },
+    {
+      "state": "Doing",
+      "id": "task-201-347810",
+      "title": "Corriger la limite de requêtes GitHub qui a interrompu le contrôle Windows b600"
     },
     {
       "state": "Review",
