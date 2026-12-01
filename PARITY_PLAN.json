@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "8aeac2d",
+  "last_verified_rust_commit": "7207527",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -266,6 +266,13 @@
       "completed": "La barre de titre GPUI reprend la forme et les couleurs du logo Vue. Deux tests qui attendaient 58 icônes utilisent maintenant le catalogue actuel. Le ZIP local b596 a passé les contrôles PDF et Office et le test de première fenêtre depuis l’archive extraite.",
       "validation": "Les six tuiles ont été mesurées dans GPUI et comparées au SVG de référence pour les deux palettes. Les tests du catalogue et de Compatibility ont réussi. Dans le paquet Windows, le profil vierge s’ouvre, la fenêtre se réduit et se restaure, puis Alt+F4 la ferme. Les empreintes des exécutables extraits correspondent au manifeste.",
       "remaining": "Comparer visuellement toute la première fenêtre distribuée à celle de Vue et confirmer la publication du ZIP par GitHub Actions."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b598",
+      "completed": "GPUI et Compatibility démarrent maximisés comme Vue. Un profil vierge laisse le panneau droit fermé pour afficher les six terminaux. Le test du paquet vérifie ces conditions avant de réduire la fenêtre.",
+      "validation": "Comparaison de Vue et du ZIP b596 sur le même écran, puis mesure des fenêtres corrigées des deux moteurs Rust. Le parcours GPUI a réussi avec un nouveau profil, y compris la restauration et la fermeture. Les captures du panneau gauche sont disponibles dans le rapport du cycle de vie.",
+      "remaining": "Regrouper les six terminaux sous le premier espace de travail, aligner la langue initiale et comparer les commandes et les décorations de fenêtre."
     }
   ],
   "domains": [
@@ -2060,6 +2067,8 @@
       "current_acceptance_artifacts": [
         "docs/parity/APP_LIFECYCLE.md",
         "scripts/test-windows-desktop.py",
+        "docs/parity/captures/2026-12-01/vue-fresh-sidebar.png",
+        "docs/parity/captures/2026-12-01/gpui-fresh-sidebar.png",
         "scripts/package-windows.ps1"
       ],
       "reference_path": "src/main/index.js"

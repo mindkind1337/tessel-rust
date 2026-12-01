@@ -1,6 +1,7 @@
 """Exercise the Windows desktop executable on a private, never-activated desktop."""
 import ctypes
 from ctypes import wintypes as wt
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -45,6 +46,7 @@ window_title = bind(user, "GetWindowTextW", ctypes.c_int, wt.HWND, wt.LPWSTR, ct
 window_class = bind(user, "GetClassNameW", ctypes.c_int, wt.HWND, wt.LPWSTR, ctypes.c_int)
 is_visible = bind(user, "IsWindowVisible", wt.BOOL, wt.HWND)
 is_minimized = bind(user, "IsIconic", wt.BOOL, wt.HWND)
+is_maximized = bind(user, "IsZoomed", wt.BOOL, wt.HWND)
 post_message = bind(user, "PostMessageW", wt.BOOL, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 start = bind(kernel, "CreateProcessW", wt.BOOL, wt.LPCWSTR, wt.LPWSTR, wt.LPVOID,
              wt.LPVOID, wt.BOOL, wt.DWORD, wt.LPVOID, wt.LPCWSTR,
@@ -109,6 +111,15 @@ def exercise(exe, profile):
         window_class(hwnd, cls, len(cls))
         if cls.value != "Zed::Window":
             raise RuntimeError(f"Expected the primary GPUI window, found {cls.value!r}")
+        def workspace_ready():
+            try:
+                state = json.loads((profile / "workspace.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return False
+            return len(state["sessions"]) == 6 and not state["panels"]["right_open"]
+
+        await_state(workspace_ready, process.process, "initializing the six-pane workspace")
+        await_state(lambda: is_maximized(hwnd), process.process, "opening maximized")
         check(post_message(hwnd, 0x0112, 0xF020, 0))  # WM_SYSCOMMAND, SC_MINIMIZE
         await_state(lambda: is_minimized(hwnd), process.process, "minimizing")
         check(post_message(hwnd, 0x0112, 0xF120, 0))  # SC_RESTORE

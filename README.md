@@ -6,6 +6,8 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 
 ## Features
 
+- The desktop opens maximized. A fresh workspace starts with six shell panes, the project list on the left and the right sidebar closed. Restore the window to use the 1280 × 800 starting size, then resize it down to 640 × 400 logical pixels.
+
 - Both native renderers show the six-tile Tessel mark in the title bar. Release builds use blue tiles and development builds use gold.
 
 - In GPUI or Compatibility, focus a pane divider and use Left/Right for side-by-side panes or Up/Down for stacked panes. Each press transfers two percentage points between neighbors and saves the layout. Tab and Shift+Tab move focus away from the divider.

@@ -6966,6 +6966,7 @@ impl Tessel {
     fn open_first_workspace(&mut self) {
         if self.store.as_ref().is_some_and(|store| store.fresh_profile) && self.sessions.is_empty()
         {
+            self.state.panels.right_open = false;
             self.apply_grid_preset(crate::pane_grid::GridPreset::ThreeByTwo);
         }
     }

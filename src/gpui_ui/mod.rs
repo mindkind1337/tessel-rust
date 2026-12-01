@@ -2367,7 +2367,7 @@ impl Render for TesselGpuiRoot {
 ///
 /// Returns `Err(reason)` cleanly if platform/GPU initialization or window creation fails so
 /// `main.rs` can automatically fall back to the `eframe`/`egui` Compatibility renderer.
-pub fn run_gpui_app() -> Result<(), String> {
+pub fn run_gpui_app(maximized: bool) -> Result<(), String> {
     let open_error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let open_error_slot = Arc::clone(&open_error);
 
@@ -2384,13 +2384,17 @@ pub fn run_gpui_app() -> Result<(), String> {
             let options = WindowOptions {
                 show: capture_path.is_none(),
                 focus: capture_path.is_none(),
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_bounds: Some(if maximized {
+                    WindowBounds::Maximized(bounds)
+                } else {
+                    WindowBounds::Windowed(bounds)
+                }),
                 titlebar: Some(TitlebarOptions {
                     title: Some(SharedString::new_static("Tessel Rust")),
                     appears_transparent: true,
                     traffic_light_position: None,
                 }),
-                window_min_size: Some(size(px(640.0), px(420.0))),
+                window_min_size: Some(size(px(640.0), px(400.0))),
                 window_decorations: Some(WindowDecorations::Client),
                 app_id: Some("com.tessel.rust".to_owned()),
                 ..Default::default()

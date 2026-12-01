@@ -312,6 +312,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let visual_test_fixture = std::env::var_os("TESSEL_SETTLED_SCREENSHOT").is_some()
         || args.iter().any(|a| a.ends_with("-fixture"));
     let saved_renderer = peek_saved_renderer(&args);
+    let maximized = !(cfg!(feature = "visual-test")
+        && (visual_test_fixture || std::env::var_os("TESSEL_GPUI_SCREENSHOT").is_some()));
     let chosen_renderer = workspace::resolve_startup_renderer(
         &args,
         env_renderer.as_deref(),
@@ -320,7 +322,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     if chosen_renderer == workspace::RendererPreference::AutoGpui {
-        match gpui_ui::run_gpui_app() {
+        match gpui_ui::run_gpui_app(maximized) {
             Ok(()) => return Ok(()),
             Err(err) => {
                 #[cfg(feature = "visual-test")]
@@ -334,7 +336,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    run_compat_egui_app(&args)
+    run_compat_egui_app(&args, maximized)
 }
 
 fn peek_saved_renderer(args: &[String]) -> workspace::RendererPreference {
@@ -360,7 +362,7 @@ fn peek_saved_renderer(args: &[String]) -> workspace::RendererPreference {
         .unwrap_or_default()
 }
 
-fn run_compat_egui_app(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn run_compat_egui_app(args: &[String], maximized: bool) -> Result<(), Box<dyn std::error::Error>> {
     eframe::run_native(
         "Tessel Rust",
         eframe::NativeOptions {
@@ -374,10 +376,18 @@ fn run_compat_egui_app(args: &[String]) -> Result<(), Box<dyn std::error::Error>
                         [1280.0, 800.0]
                     },
                 )
-                .with_min_inner_size([640.0, 420.0]),
+                .with_min_inner_size([640.0, 400.0]),
             ..Default::default()
         },
-        Box::new(|cc| Ok(Box::new(app::Tessel::new(cc)))),
+        Box::new(move |cc| {
+            if maximized {
+                // winit applies the initial client size after creating the HWND. Zoom
+                // afterwards so Windows keeps that size for Restore.
+                cc.egui_ctx
+                    .send_viewport_cmd(eframe::egui::ViewportCommand::Maximized(true));
+            }
+            Ok(Box::new(app::Tessel::new(cc)))
+        }),
     )?;
     Ok(())
 }

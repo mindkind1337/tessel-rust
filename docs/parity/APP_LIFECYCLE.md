@@ -40,3 +40,15 @@ Le test GPUI `window_visibility_starts_hidden_and_restores_resource_and_port_req
 Le contrôle `scripts/test-windows-desktop.py` lance le binaire extrait avec un profil temporaire et l’option normale `--renderer gpui`. Il attend la fenêtre GPUI du processus, la réduit et la restaure par messages Win32, puis lui envoie Alt+F4 et vérifie que le processus se termine avec succès. Le bureau privé reste séparé de celui de l’utilisateur. Le premier essai a utilisé [l’artefact GitHub b576](https://github.com/mindkind1337/tessel-rust/actions/runs/46586475809), après vérification du SHA-256 du ZIP. Le contrôle de packaging teste également les lecteurs PDF et Office depuis le répertoire extrait. La comparaison visuelle de la première fenêtre distribuée avec la référence Vue reste ouverte pour P01-01.
 
 Le **ZIP local b596** (`8aeac2d`, Windows x64) a passé les tests PDF et Office, puis le test de première fenêtre GPUI avec un profil vierge. La fenêtre a été réduite, restaurée et fermée par Alt+F4. Les empreintes des deux exécutables extraits correspondent au manifeste. SHA-256 de l’archive testée : `3d800b4d54e8eec6d0bdbfc4b08398c682f5e420d741e104350c81ef66208f72`. Le [workflow GitHub b596](https://github.com/mindkind1337/tessel-rust/actions/runs/46621523740) s’est arrêté avant son étape de packaging sur un test du catalogue d’icônes.
+
+## Comparaison du premier lancement sur Windows
+
+Vue `36f02bab` et le ZIP Rust b596 ont été lancés sur des bureaux Win32 privés, avec un profil neuf par essai. Vue disposait d’un canal PTY de test distinct. Les deux applications ont ouvert six terminaux PowerShell, sur trois colonnes et deux rangées. Vue a maximisé sa fenêtre et laissé le panneau droit fermé. Le ZIP b596 a ouvert une fenêtre normale de 2560 × 1600 pixels physiques et affiché le panneau Fichiers.
+
+Après correction, Windows signale la fenêtre maximisée pour les deux moteurs Rust. À une échelle de 200 %, Vue et GPUI disposent de 3840 × 2064 pixels clients. Compatibility dispose de 3840 × 2019 pixels clients avec la barre de titre Windows. Le test du bureau vérifie le démarrage GPUI maximisé, les six sessions et le panneau droit fermé avant la réduction, la restauration et la fermeture. Les profils déjà enregistrés conservent leur choix de panneau.
+
+Les captures ci-dessous montrent la même zone de 540 × 750 pixels du panneau gauche, sans redimensionnement, après avoir ramené les deux fenêtres à une surface cliente de 2000 × 1250. Vue regroupe les terminaux sous « Espace de travail 1 ». GPUI les présente encore dans « Unassigned sessions ». La langue initiale et les commandes du panneau diffèrent également. P01-01 reste ouvert.
+
+| Vue | GPUI |
+|---|---|
+| ![Panneau gauche au premier lancement de Vue](captures/2026-12-01/vue-fresh-sidebar.png) | ![Panneau gauche au premier lancement de GPUI](captures/2026-12-01/gpui-fresh-sidebar.png) |

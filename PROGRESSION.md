@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 210/254 (82.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 211/256 (82.4 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-La barre de titre GPUI reprend la forme et les couleurs du logo Vue. Deux tests qui attendaient 58 icônes utilisent maintenant le catalogue actuel. Le ZIP local b596 a passé les contrôles PDF et Office et le test de première fenêtre depuis l’archive extraite.
+GPUI et Compatibility démarrent maximisés comme Vue. Un profil vierge laisse le panneau droit fermé pour afficher les six terminaux. Le test du paquet vérifie ces conditions avant de réduire la fenêtre.
 
-Les six tuiles ont été mesurées dans GPUI et comparées au SVG de référence pour les deux palettes. Les tests du catalogue et de Compatibility ont réussi. Dans le paquet Windows, le profil vierge s’ouvre, la fenêtre se réduit et se restaure, puis Alt+F4 la ferme. Les empreintes des exécutables extraits correspondent au manifeste.
+Comparaison de Vue et du ZIP b596 sur le même écran, puis mesure des fenêtres corrigées des deux moteurs Rust. Le parcours GPUI a réussi avec un nouveau profil, y compris la restauration et la fermeture. Les captures du panneau gauche sont disponibles dans le rapport du cycle de vie.
 
 ## Travail ouvert
 
-44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -41,6 +41,7 @@ Les six tuiles ont été mesurées dans GPUI et comparées au SVG de référence
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-197-981596 | Rattacher les six terminaux du premier lancement à l’espace de travail initial comme dans Vue | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
