@@ -785,7 +785,9 @@ pub(crate) struct GpuiModalsSnapshot {
     pub add_clone_url: String,
     pub add_clone_parent: PathBuf,
     pub add_folder_name: String,
-    pub add_ssh_aliases: Vec<String>,
+    pub add_ssh_targets: Vec<(String, String)>,
+    pub add_ssh_entries: Vec<String>,
+    pub add_ssh_browsing: bool,
     pub add_ssh_selected: String,
     pub add_ssh_remote_dir: String,
     pub add_error: String,
@@ -1444,7 +1446,7 @@ pub(crate) enum GpuiAction {
     ToggleNestedRepo(PathBuf),
     SetAddProjectCloneUrl(String),
     SetAddProjectFolderName(String),
-    SetAddProjectSshAlias(String),
+    SetAddProjectSshTarget(String),
     SetGitHubTab(crate::dialogs_toolbar_ui::GitHubTab),
     SetGitHubQuery(String),
     OpenTeamsManager(u64),
@@ -2189,6 +2191,7 @@ impl Tessel {
             && self.documents.get(self.active_document).is_some_and(|d| {
                 d.preview_mode && d.tools.markdown.as_ref().is_some_and(|m| m.take_changed())
             }))
+            || self.dialogs_toolbar_ui.browsing()
             || self.share.guest_requests_busy()
             || (self.right_tool_visible(SideTab::Files) && self.explorer_tree.gpui_needs_frame())
             || ((self.side_panels_ui.sessions_modal_open
@@ -5845,7 +5848,7 @@ impl Tessel {
                 )
             })
             .collect();
-        let add_ssh_aliases = self.state.hosts.iter().map(|h| h.alias.clone()).collect();
+
         let add_folder_name = match self.dialogs_toolbar_ui.add_tab {
             crate::dialogs_toolbar_ui::AddProjectTab::CloneRepo => {
                 self.dialogs_toolbar_ui.clone_folder_name.clone()
@@ -6123,8 +6126,10 @@ impl Tessel {
             add_clone_url: self.dialogs_toolbar_ui.clone_url.clone(),
             add_clone_parent: self.dialogs_toolbar_ui.clone_parent.clone(),
             add_folder_name,
-            add_ssh_aliases,
-            add_ssh_selected: self.dialogs_toolbar_ui.ssh_selected_alias.clone(),
+            add_ssh_targets: self.ssh_project_targets(),
+            add_ssh_entries: self.dialogs_toolbar_ui.ssh_remote_entries.clone(),
+            add_ssh_browsing: self.dialogs_toolbar_ui.browsing(),
+            add_ssh_selected: self.dialogs_toolbar_ui.ssh_selected_target.clone(),
             add_ssh_remote_dir: self.dialogs_toolbar_ui.ssh_remote_dir.clone(),
             add_error: self.dialogs_toolbar_ui.add_error.clone(),
             github_open: self.dialogs_toolbar_ui.github_open,
@@ -9114,14 +9119,15 @@ impl Tessel {
                     self.dialogs_toolbar_ui.clone_folder_name = name;
                 }
                 crate::dialogs_toolbar_ui::AddProjectTab::SshRemote => {
+                    self.dialogs_toolbar_ui.clear_ssh_listing();
                     self.dialogs_toolbar_ui.ssh_remote_dir = name;
                 }
                 _ => {
                     self.dialogs_toolbar_ui.init_folder_name = name;
                 }
             },
-            GpuiAction::SetAddProjectSshAlias(alias) => {
-                self.dialogs_toolbar_ui.ssh_selected_alias = alias;
+            GpuiAction::SetAddProjectSshTarget(alias) => {
+                self.dialogs_toolbar_ui.select_ssh_target(alias);
             }
             GpuiAction::SetGitHubTab(tab) => {
                 self.dialogs_toolbar_ui.github_tab = tab;

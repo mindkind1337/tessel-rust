@@ -2614,8 +2614,57 @@ impl Tessel {
             session.settings_changed = session.launch_stale(prefs.as_ref());
         }
     }
+    fn ssh_project_targets(&self) -> Vec<(String, String)> {
+        if !self.dialogs_toolbar_ui.add_project_open {
+            return Vec::new();
+        }
+        let mut counts = std::collections::HashMap::new();
+        for host in &self.state.hosts {
+            *counts.entry(host.display_label()).or_insert(0_usize) += 1;
+        }
+        self.state
+            .hosts
+            .iter()
+            .map(|host| {
+                let label = host.display_label();
+                let label = if counts[label] > 1 {
+                    let endpoint = host.profile.as_ref().map_or_else(
+                        || host.alias.clone(),
+                        |p| {
+                            let user = if p.username.is_empty() {
+                                String::new()
+                            } else {
+                                format!("{}@", p.username)
+                            };
+                            format!(
+                                "{user}{}:{}",
+                                if p.host.is_empty() {
+                                    &host.alias
+                                } else {
+                                    &p.host
+                                },
+                                p.port
+                            )
+                        },
+                    );
+                    format!(
+                        "{label} ({endpoint} {})",
+                        if host.folder.is_empty() {
+                            "~"
+                        } else {
+                            &host.folder
+                        }
+                    )
+                } else {
+                    label.to_owned()
+                };
+                (host.identity().into_owned(), label)
+            })
+            .collect()
+    }
     fn poll(&mut self) -> bool {
         let mut native_changed = self.share.poll_guest_requests();
+        native_changed |= self.dialogs_toolbar_ui.poll_ssh_listing();
         if self.view == View::GuestFiles
             && (self.share.workspace_tabs().is_empty()
                 || self.share.guest_sub_view != crate::share_panel::GuestSubView::Files)
@@ -14649,8 +14698,23 @@ impl Tessel {
     }
 
     fn open_add_project_modal(&mut self) {
-        self.dialogs_toolbar_ui.add_project_open = true;
-        self.dialogs_toolbar_ui.add_error.clear();
+        let ui = &mut self.dialogs_toolbar_ui;
+        ui.add_project_open = true;
+        ui.clear_ssh_listing();
+        if !self
+            .state
+            .hosts
+            .iter()
+            .any(|h| h.identity() == ui.ssh_selected_target)
+        {
+            ui.select_ssh_target(
+                self.state
+                    .hosts
+                    .first()
+                    .map(|h| h.identity().into_owned())
+                    .unwrap_or_default(),
+            );
+        }
     }
 
     pub(crate) fn open_linear_modal(&mut self) {
@@ -14840,41 +14904,52 @@ impl Tessel {
                 }
             }
             DialogsToolbarAction::BrowseRemoteDirs {
-                host_alias,
-                remote_dir,
-            } => match crate::dialogs_toolbar_model::list_remote_directories(
-                &host_alias,
-                &remote_dir,
-            ) {
-                Ok(entries) => {
-                    self.dialogs_toolbar_ui.ssh_remote_entries = entries;
-                    self.dialogs_toolbar_ui.add_error.clear();
-                }
-                Err(e) => {
-                    self.dialogs_toolbar_ui.add_error = e;
-                }
-            },
-            DialogsToolbarAction::OpenSshWorkspace {
-                host_alias,
+                target_id,
                 remote_dir,
             } => {
-                self.dialogs_toolbar_ui.add_project_open = false;
-                let mut matching = self.state.hosts.iter().filter(|h| h.alias == host_alias);
-                let exact = matching.clone().find(|h| h.folder == remote_dir);
-                let unique = matching.next().filter(|_| matching.next().is_none());
-                let launch = if let Some(target) = exact.or(unique) {
-                    Launch::Ssh(crate::launch::SshLaunch {
-                        target: target.clone(),
-                        start_folder: (target.folder != remote_dir).then_some(remote_dir),
-                    })
-                } else {
-                    Launch::ssh(workspace::Host {
-                        alias: host_alias,
-                        folder: remote_dir,
-                        ..Default::default()
-                    })
+                let ui = &mut self.dialogs_toolbar_ui;
+                if !ui.add_project_open
+                    || ui.add_tab != crate::dialogs_toolbar_ui::AddProjectTab::SshRemote
+                    || target_id != ui.ssh_selected_target
+                {
+                    return;
+                }
+                let Some(launch) = crate::launch::SshLaunch::from_saved_target(
+                    &self.state.hosts,
+                    &target_id,
+                    &remote_dir,
+                ) else {
+                    ui.add_error = tr("Select a saved SSH host.").into();
+                    return;
                 };
-                self.new_session(launch);
+                let mut host = launch.target;
+                host.folder.clone_from(&remote_dir);
+                ui.start_ssh_listing(remote_dir, move |cancelled| {
+                    crate::remote::browse_folders(host, cancelled)
+                });
+            }
+            DialogsToolbarAction::OpenSshWorkspace {
+                target_id,
+                remote_dir,
+            } => {
+                let ui = &mut self.dialogs_toolbar_ui;
+                if !ui.add_project_open
+                    || ui.add_tab != crate::dialogs_toolbar_ui::AddProjectTab::SshRemote
+                    || target_id != ui.ssh_selected_target
+                {
+                    return;
+                }
+                let Some(launch) = crate::launch::SshLaunch::from_saved_target(
+                    &self.state.hosts,
+                    &target_id,
+                    &remote_dir,
+                ) else {
+                    ui.add_error = tr("Select a saved SSH host.").into();
+                    return;
+                };
+                ui.add_project_open = false;
+                ui.clear_ssh_listing();
+                self.new_session(Launch::Ssh(launch));
             }
             DialogsToolbarAction::CloseAddProjectModal => {
                 self.dialogs_toolbar_ui.add_project_open = false;
@@ -16346,12 +16421,11 @@ impl eframe::App for Tessel {
             ) {
                 self.handle_side_panels_action(ctx, act);
             }
-            let ssh_aliases: Vec<String> =
-                self.state.hosts.iter().map(|h| h.alias.clone()).collect();
+            let ssh_targets = self.ssh_project_targets();
             if let Some(act) = crate::dialogs_toolbar_ui::show_add_project_modal(
                 ctx,
                 &mut self.dialogs_toolbar_ui,
-                &ssh_aliases,
+                &ssh_targets,
                 french,
             ) {
                 self.handle_dialogs_toolbar_action(ctx, act);

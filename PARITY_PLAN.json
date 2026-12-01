@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "db1fcca",
+  "last_verified_rust_commit": "2de1f0a",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-261-770301",
-    "area": "Images de fichiers dans les conversations",
-    "status": "Les références locales utilisent le dossier de la conversation. Le chat SSH doit encore fournir son hôte et son dossier de travail au lecteur SFTP."
+    "card": "task-264-257532",
+    "area": "Projets SSH et dossier de travail distant",
+    "status": "Le sélecteur utilise le profil enregistré et le dossier choisi. Il reste à enregistrer le projet distant, le retrouver après redémarrage et y rattacher les vues Fichiers, Changements et Chat."
   },
   "reports": [
     {
@@ -532,6 +532,13 @@
       "completed": "Les pièces jointes et résultats d’outil Codex peuvent ouvrir une image par chemin relatif au dossier de la conversation. Les liens de fichier encodés sont pris en charge.",
       "validation": "Comparaison avec le résolveur Vue sur un chemin relatif, un lien encodé et des sources exclues. Tests du chat avec des historiques locaux et distants, des résultats en direct et la conservation des octets originaux.",
       "remaining": "Raccorder le contexte de travail des chats distants à leur hôte SSH."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b636",
+      "completed": "Les deux interfaces parcourent les dossiers par SFTP dans Ajouter un projet. Elles conservent le profil SSH choisi pour le terminal, même en présence d’un alias commun. Accueil et Dossier parent permettent de naviguer. Changer d’hôte annule la lecture en cours.",
+      "validation": "Comparaison avec les 15 tests Vue du dialogue distant. Essais Rust de sélection du profil, d’annulation et de reprise après erreur. Vérification du sous-système OpenSSH avec des fichiers temporaires sur ce poste.",
+      "remaining": "Enregistrer un projet distant avec son hôte et sa racine, restaurer ses vues après redémarrage et raccorder le chat distant."
     }
   ],
   "domains": [
@@ -973,7 +980,14 @@
       "acceptance": "GPUI SSH Remote tab has saved-host and folder controls. Compare host prompt, browsing and root identity. Reopen and verify that Files, Changes and terminal use the selected remote root.",
       "implementation_complete": false,
       "parity_verified": false,
-      "source": "docs/parity/PROJECTS.md"
+      "source": "docs/parity/PROJECTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/PROJECTS.md",
+        "src/launch.rs::ssh_picker_with_duplicate_aliases_keeps_the_selected_profile_and_folder",
+        "tests/ui_dialogs_usage_notifications.rs::ssh_picker_ignores_cancelled_listings_and_can_retry_failures",
+        "src/gpui_ui/tests.rs::ssh_picker_click_selects_saved_target_in_add_project",
+        "src/remote.rs::real_sftp_subsystem_preserves_files_conflicts_and_preview_scope"
+      ]
     },
     {
       "id": "P04-07",

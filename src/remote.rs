@@ -167,31 +167,74 @@ fn transport_args(host: &Host, sftp: bool) -> Result<Vec<String>, String> {
 #[path = "remote/file_history.rs"]
 pub(crate) mod file_history;
 pub fn execute(host: Host, action: Action) -> Result<Reply, String> {
+    execute_inner(host, action, None)
+}
+
+/// Browse the selected folder itself. A dropped picker cancels connection setup or listing.
+pub(crate) fn browse_folders(
+    host: Host,
+    cancelled: tokio::sync::oneshot::Receiver<()>,
+) -> Result<(String, Vec<String>), String> {
+    match execute_inner(host, Action::List(String::new()), Some(cancelled))? {
+        Reply::Listing { path, entries, .. } => Ok((
+            path,
+            entries
+                .into_iter()
+                .filter(|entry| entry.directory)
+                .map(|entry| entry.name)
+                .collect(),
+        )),
+        _ => Err("Unexpected SFTP response.".into()),
+    }
+}
+
+fn execute_inner(
+    host: Host,
+    action: Action,
+    cancelled: Option<tokio::sync::oneshot::Receiver<()>>,
+) -> Result<Reply, String> {
     let args = ssh_args(&host)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|_| "Cannot start SFTP runtime")?;
     runtime.block_on(async move {
-        let mut command=tokio::process::Command::new("ssh");
+        let mut command = tokio::process::Command::new("ssh");
         crate::agent_env::clean_command(command.as_std_mut());
-        command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
-        #[cfg(windows)] command.creation_flags(0x08000000);
-        let mut child=command.spawn().map_err(|_|"OpenSSH was not found or could not start")?;
-        #[cfg(windows)] let _job=ProcessJob::attach(child.raw_handle().ok_or("SSH process handle unavailable")?)?;
-        let stream=Transport{reader:child.stdout.take().ok_or("No SSH output")?,writer:child.stdin.take().ok_or("No SSH input")?};
-        let session=RawSftpSession::new_with_config(stream,Config{max_concurrent_reads:1,max_concurrent_writes:1,..Default::default()});
-        let setup=tokio::time::timeout(Duration::from_secs(30),async {
-            let version=session.init().await.map_err(|_|"SSH/SFTP connection failed. Confirm the host key and key-based login in a terminal first.")?;
-            let root=canonical_project_root(&session,&host.folder).await?;
-            Ok::<_,String>((root,version.extensions.contains_key("posix-rename@openssh.com")))
-        }).await.map_err(|_|"SFTP connection setup exceeded 30 seconds".to_string()).and_then(|r|r);
-        let result=match setup {
-            Ok((root,rename))=>operate(&session,&root,action,rename).await,
-            Err(error)=>Err(error),
+        command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped())
+            .stderr(Stdio::null()).kill_on_drop(true);
+        #[cfg(windows)]
+        command.creation_flags(0x08000000);
+        let mut child = command.spawn().map_err(|_| "OpenSSH was not found or could not start")?;
+        #[cfg(windows)]
+        let _job = ProcessJob::attach(child.raw_handle().ok_or("SSH process handle unavailable")?)?;
+        let stream = Transport {
+            reader: child.stdout.take().ok_or("No SSH output")?,
+            writer: child.stdin.take().ok_or("No SSH input")?,
         };
-        let _=session.close_session();
-        let _=child.kill().await;let _=child.wait().await;
+        let config = Config { max_concurrent_reads: 1, max_concurrent_writes: 1, ..Default::default() };
+        let session = RawSftpSession::new_with_config(stream, config);
+        let operation = async {
+            let setup = async {
+                let version = session.init().await.map_err(|_| "SSH/SFTP connection failed. Confirm the host key and key-based login in a terminal first.")?;
+                let root = canonical_project_root(&session, &host.folder).await?;
+                Ok::<_, String>((root, version.extensions.contains_key("posix-rename@openssh.com")))
+            };
+            let (root, rename) = tokio::time::timeout(Duration::from_secs(30), setup).await
+                .map_err(|_| "SFTP connection setup exceeded 30 seconds".to_owned())??;
+            operate(&session, &root, action, rename).await
+        };
+        let result = match cancelled {
+            Some(cancelled) => tokio::select! {
+                biased;
+                _ = cancelled => Err("SSH folder browsing cancelled.".into()),
+                result = operation => result,
+            },
+            None => operation.await,
+        };
+        let _ = session.close_session();
+        let _ = child.kill().await;
+        let _ = child.wait().await;
         result
     })
 }

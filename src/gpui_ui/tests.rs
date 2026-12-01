@@ -2389,6 +2389,41 @@ fn tall_image_fits_the_local_viewport_and_the_margin_has_no_download_menu(
     );
 }
 
+#[gpui::test]
+fn ssh_picker_click_selects_saved_target_in_add_project(cx: &mut gpui::TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(temp.path().into()), false, cx);
+        root.app.state.hosts = ["office", "lab"]
+            .into_iter()
+            .map(|id| crate::workspace::Host {
+                alias: "box".into(),
+                folder: format!("/home/{id}"),
+                target_id: Some(id.into()),
+                ..Default::default()
+            })
+            .collect();
+        root.app.apply_gpui_action(GpuiAction::OpenAddProjectDialog);
+        root
+    });
+    cx.refresh().unwrap();
+    for id in ["gpui-ap-tab-ssh", "gpui-ap-ssh-al-1"] {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let pos = visual.debug_bounds(id).expect(id).center();
+        visual.simulate_click(pos, Default::default());
+        cx.refresh().unwrap();
+    }
+    view.update(cx, |root, _, _| {
+        let s = root.app.gpui_snapshot(960., 640., 4.);
+        assert_eq!(s.modals.add_ssh_selected, "lab");
+        assert!(s.modals.add_ssh_targets[1].1.contains("/home/lab"));
+    })
+    .unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(visual.debug_bounds("gpui-ap-ssh-browse").is_some());
+    assert!(visual.debug_bounds("gpui-ap-ssh-home").is_some());
+}
+
 #[test]
 fn gpui_remote_files_routes_palette_commands_and_editable_fields_to_the_real_panel() {
     use crate::remote_panel::control::Command;

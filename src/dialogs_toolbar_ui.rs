@@ -55,11 +55,11 @@ pub enum DialogsToolbarAction {
         folder_name: String,
     },
     BrowseRemoteDirs {
-        host_alias: String,
+        target_id: String,
         remote_dir: String,
     },
     OpenSshWorkspace {
-        host_alias: String,
+        target_id: String,
         remote_dir: String,
     },
     CloseAddProjectModal,
@@ -88,6 +88,13 @@ pub enum DialogsToolbarAction {
     ClearNotifications,
 }
 
+type FolderListing = Result<(String, Vec<String>), String>;
+struct FolderRequest {
+    result: std::sync::mpsc::Receiver<FolderListing>,
+    // Dropping the sender wakes the SFTP worker when the user navigates away.
+    _cancel: tokio::sync::oneshot::Sender<()>,
+}
+
 #[derive(Default)]
 pub struct DialogsToolbarUiState {
     // AddProjectDialog (`512px`)
@@ -101,9 +108,10 @@ pub struct DialogsToolbarUiState {
     pub clone_folder_name: String,
     pub init_parent: PathBuf,
     pub init_folder_name: String,
-    pub ssh_selected_alias: String,
+    pub ssh_selected_target: String,
     pub ssh_remote_dir: String,
     pub ssh_remote_entries: Vec<String>,
+    ssh_listing: Option<FolderRequest>,
     pub add_error: String,
 
     // GitHubDialog (`760x560px`)
@@ -136,6 +144,80 @@ impl DialogsToolbarUiState {
     #[must_use]
     pub const fn any_modal_open(&self) -> bool {
         self.add_project_open || self.github_open || self.group_modal_project.is_some()
+    }
+
+    pub fn parent_ssh_dir(dir: &str) -> Option<&str> {
+        if dir == "/" {
+            return None;
+        }
+        let (parent, _) = dir.trim_end_matches('/').rsplit_once('/')?;
+        Some(if parent.is_empty() { "/" } else { parent })
+    }
+
+    pub fn select_ssh_target(&mut self, id: String) {
+        if self.ssh_selected_target != id {
+            self.ssh_selected_target = id;
+            self.ssh_remote_dir = "~".into();
+            self.clear_ssh_listing();
+        }
+    }
+
+    pub fn clear_ssh_listing(&mut self) {
+        self.ssh_listing = None;
+        self.ssh_remote_entries.clear();
+        self.add_error.clear();
+    }
+
+    pub fn browsing(&self) -> bool {
+        self.ssh_listing.is_some()
+    }
+
+    pub fn start_ssh_listing(
+        &mut self,
+        dir: String,
+        read: impl FnOnce(tokio::sync::oneshot::Receiver<()>) -> FolderListing + Send + 'static,
+    ) {
+        self.clear_ssh_listing();
+        self.ssh_remote_dir = dir;
+        let (send, recv) = std::sync::mpsc::channel();
+        let (cancel, cancelled) = tokio::sync::oneshot::channel();
+        self.ssh_listing = Some(FolderRequest {
+            result: recv,
+            _cancel: cancel,
+        });
+        if let Err(e) = std::thread::Builder::new()
+            .name("project-ssh-folders".into())
+            .spawn(move || {
+                let _ = send.send(read(cancelled));
+            })
+        {
+            self.ssh_listing = None;
+            self.add_error = e.to_string();
+        }
+    }
+
+    pub fn poll_ssh_listing(&mut self) -> bool {
+        let Some(recv) = &self.ssh_listing else {
+            return false;
+        };
+        if !self.add_project_open || self.add_tab != AddProjectTab::SshRemote {
+            self.clear_ssh_listing();
+            return true;
+        }
+        let result = match recv.result.try_recv() {
+            Ok(result) => result,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return false,
+            Err(_) => Err("SSH folder listing stopped.".into()),
+        };
+        self.ssh_listing = None;
+        match result {
+            Ok((path, dirs)) => {
+                self.ssh_remote_dir = path;
+                self.ssh_remote_entries = dirs;
+            }
+            Err(e) => self.add_error = e,
+        }
+        true
     }
 
     pub fn set_picked_local_folder(&mut self, folder: PathBuf) {
@@ -172,7 +254,7 @@ fn tab_chip(ui: &mut egui::Ui, label: &str, active: bool) -> bool {
 pub fn show_add_project_modal(
     ctx: &egui::Context,
     state: &mut DialogsToolbarUiState,
-    ssh_aliases: &[String],
+    ssh_targets: &[(String, String)],
     french: bool,
 ) -> Option<DialogsToolbarAction> {
     if !state.add_project_open {
@@ -502,7 +584,7 @@ pub fn show_add_project_modal(
                     }
                 }
                 AddProjectTab::SshRemote => {
-                    if ssh_aliases.is_empty() {
+                    if ssh_targets.is_empty() {
                         ui.label(
                             RichText::new(if french {
                                 "Aucun hôte SSH configuré. Ajoutez d'abord un hôte dans Paramètres > Hôtes SSH."
@@ -512,37 +594,49 @@ pub fn show_add_project_modal(
                             .color(pal.text_dim),
                         );
                     } else {
-                        if state.ssh_selected_alias.is_empty()
-                            && let Some(first) = ssh_aliases.first()
+                        if state.ssh_selected_target.is_empty()
+                            && let Some(first) = ssh_targets.first()
                         {
-                            state.ssh_selected_alias = first.clone();
+                            state.ssh_selected_target = first.0.clone();
                         }
                         ui.horizontal_wrapped(|ui| {
                             ui.label(if french { "Hôte SSH :" } else { "SSH host:" });
-                            for alias in ssh_aliases {
-                                if tab_chip(ui, alias, state.ssh_selected_alias == *alias) {
-                                    state.ssh_selected_alias = alias.clone();
-                                    state.ssh_remote_entries.clear();
+                            for (id, label) in ssh_targets {
+                                if tab_chip(ui, label, state.ssh_selected_target == *id) {
+                                    state.select_ssh_target(id.clone());
                                 }
                             }
                         });
                         ui.add_space(6.0_f32);
                         ui.horizontal(|ui| {
-                            ui.add(
+                            if ui.add(
                                 egui::TextEdit::singleline(&mut state.ssh_remote_dir)
                                     .desired_width(280.0_f32)
                                     .hint_text("~/projects"),
-                            );
+                            ).changed() { state.clear_ssh_listing(); }
                             if ui
-                                .button(if french { "Parcourir" } else { "List folders" })
+                                .add_enabled(!state.browsing(), egui::Button::new(if french { "Parcourir" } else { "List folders" }))
                                 .clicked()
                             {
                                 out = Some(DialogsToolbarAction::BrowseRemoteDirs {
-                                    host_alias: state.ssh_selected_alias.clone(),
+                                    target_id: state.ssh_selected_target.clone(),
                                     remote_dir: state.ssh_remote_dir.clone(),
                                 });
                             }
                         });
+                        if state.browsing() {
+                            ui.spinner();
+                        } else {
+                            ui.horizontal(|ui| {
+                                if ui.button(if french { "Accueil" } else { "Home" }).clicked() {
+                                    out = Some(DialogsToolbarAction::BrowseRemoteDirs {target_id: state.ssh_selected_target.clone(), remote_dir: "~".into()});
+                                }
+                                if let Some(parent) = DialogsToolbarUiState::parent_ssh_dir(&state.ssh_remote_dir)
+                                    && ui.button(if french { "Dossier parent" } else { "Parent folder" }).clicked() {
+                                    out = Some(DialogsToolbarAction::BrowseRemoteDirs {target_id: state.ssh_selected_target.clone(), remote_dir: parent.into()});
+                                }
+                            });
+                        }
                         if !state.ssh_remote_entries.is_empty() {
                             egui::ScrollArea::vertical()
                                 .id_salt("ssh_remote_dirs_scroll")
@@ -551,7 +645,7 @@ pub fn show_add_project_modal(
                                     for sub in state.ssh_remote_entries.clone() {
                                         if ui.button(format!("📁 {sub}/")).clicked() {
                                             let base = state.ssh_remote_dir.trim_end_matches('/');
-                                            state.ssh_remote_dir = format!("{base}/{sub}");
+                                            out = Some(DialogsToolbarAction::BrowseRemoteDirs { target_id: state.ssh_selected_target.clone(), remote_dir: format!("{base}/{sub}") });
                                         }
                                     }
                                 });
@@ -566,7 +660,7 @@ pub fn show_add_project_modal(
                             .clicked()
                         {
                             out = Some(DialogsToolbarAction::OpenSshWorkspace {
-                                host_alias: state.ssh_selected_alias.clone(),
+                                target_id: state.ssh_selected_target.clone(),
                                 remote_dir: state.ssh_remote_dir.clone(),
                             });
                         }

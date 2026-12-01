@@ -21,6 +21,14 @@ pub struct SshLaunch {
 }
 
 impl SshLaunch {
+    pub fn from_saved_target(hosts: &[Host], id: &str, folder: &str) -> Option<Self> {
+        let target = hosts.iter().find(|h| h.identity() == id)?;
+        Some(Self {
+            target: target.clone(),
+            start_folder: (folder != target.folder).then(|| folder.to_owned()),
+        })
+    }
+
     pub fn folder(&self) -> &str {
         self.start_folder.as_deref().unwrap_or(&self.target.folder)
     }
@@ -442,6 +450,32 @@ mod tests {
         };
         assert_eq!(restored.folder(), "/srv/other");
     }
+    #[test]
+    fn ssh_picker_with_duplicate_aliases_keeps_the_selected_profile_and_folder() {
+        let hosts: Vec<_> = [("office", 2222), ("lab", 2223)]
+            .into_iter()
+            .map(|(id, port)| Host {
+                alias: "box".into(),
+                folder: "/home/user".into(),
+                target_id: Some(id.into()),
+                profile: Some(Box::new(crate::ssh_profile::Profile {
+                    config_host: "box".into(),
+                    host: "example.invalid".into(),
+                    label: id.into(),
+                    port,
+                    ..Default::default()
+                })),
+                ..Default::default()
+            })
+            .collect();
+        let launch = SshLaunch::from_saved_target(&hosts, "lab", "/work/reports").unwrap();
+        assert_eq!(launch.target, hosts[1]);
+        assert_eq!(launch.folder(), "/work/reports");
+        assert_eq!(launch.target.folder, "/home/user");
+        assert!(SshLaunch::from_saved_target(&hosts, "box", "/").is_none());
+        assert!(SshLaunch::from_saved_target(&hosts[..1], "lab", "/").is_none());
+    }
+
     #[cfg(windows)]
     #[test]
     #[ignore = "requires WSL with fish and tcsh"]

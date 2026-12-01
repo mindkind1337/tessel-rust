@@ -1994,25 +1994,24 @@ fn render_add_project_modal(
                 .into_any_element()
         }
         AddProjectTab::SshRemote => {
-            let mut aliases = div().flex().flex_wrap().gap(px(4.0));
-            for (idx, al) in m.add_ssh_aliases.iter().enumerate() {
-                let a_clone = al.clone();
-                aliases = aliases.child(modal_btn(
+            let mut targets = div().flex().flex_wrap().gap(px(4.0));
+            for (idx, (id, label)) in m.add_ssh_targets.iter().enumerate() {
+                targets = targets.child(modal_btn(
                     format!("gpui-ap-ssh-al-{idx}"),
-                    al.clone(),
-                    m.add_ssh_selected == *al,
+                    label.clone(),
+                    m.add_ssh_selected == *id,
                     tokens,
-                    GpuiAction::SetAddProjectSshAlias(a_clone),
+                    GpuiAction::SetAddProjectSshTarget(id.clone()),
                     cx,
                 ));
             }
-            let alias = m.add_ssh_selected.clone();
+            let target_id = m.add_ssh_selected.clone();
             let rdir = m.add_ssh_remote_dir.clone();
             div()
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
-                .child(aliases)
+                .child(targets)
                 .child(render_focus_input_box(
                     "gpui-ap-ssh-dir",
                     FocusInputTarget::AddProjectFolderName,
@@ -2022,13 +2021,110 @@ fn render_add_project_modal(
                     tokens,
                     cx,
                 ))
+                .when(!target_id.is_empty() && !m.add_ssh_browsing, |el| {
+                    el.child(modal_btn(
+                        "gpui-ap-ssh-browse",
+                        if french { "Parcourir" } else { "List folders" }.into(),
+                        false,
+                        tokens,
+                        GpuiAction::DialogsToolbar(DialogsToolbarAction::BrowseRemoteDirs {
+                            target_id: target_id.clone(),
+                            remote_dir: rdir.clone(),
+                        }),
+                        cx,
+                    ))
+                })
+                .when(!target_id.is_empty() && !m.add_ssh_browsing, |el| {
+                    el.child(
+                        div()
+                            .flex()
+                            .gap(px(4.))
+                            .child(modal_btn(
+                                "gpui-ap-ssh-home",
+                                if french { "Accueil" } else { "Home" }.into(),
+                                false,
+                                tokens,
+                                GpuiAction::DialogsToolbar(
+                                    DialogsToolbarAction::BrowseRemoteDirs {
+                                        target_id: target_id.clone(),
+                                        remote_dir: "~".into(),
+                                    },
+                                ),
+                                cx,
+                            ))
+                            .when_some(
+                                crate::dialogs_toolbar_ui::DialogsToolbarUiState::parent_ssh_dir(
+                                    &rdir,
+                                ),
+                                |row, parent| {
+                                    row.child(modal_btn(
+                                        "gpui-ap-ssh-parent",
+                                        if french {
+                                            "Dossier parent"
+                                        } else {
+                                            "Parent folder"
+                                        }
+                                        .into(),
+                                        false,
+                                        tokens,
+                                        GpuiAction::DialogsToolbar(
+                                            DialogsToolbarAction::BrowseRemoteDirs {
+                                                target_id: target_id.clone(),
+                                                remote_dir: parent.into(),
+                                            },
+                                        ),
+                                        cx,
+                                    ))
+                                },
+                            ),
+                    )
+                })
+                .when(m.add_ssh_browsing, |el| {
+                    el.child(if french {
+                        "Chargement…"
+                    } else {
+                        "Loading…"
+                    })
+                })
+                .when(!m.add_ssh_entries.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .id("gpui-ap-ssh-folders")
+                            .max_h(px(150.))
+                            .overflow_y_scroll()
+                            .children(m.add_ssh_entries.iter().enumerate().map(|(i, name)| {
+                                modal_btn(
+                                    format!("gpui-ap-ssh-folder-{i}"),
+                                    name.clone(),
+                                    false,
+                                    tokens,
+                                    GpuiAction::DialogsToolbar(
+                                        DialogsToolbarAction::BrowseRemoteDirs {
+                                            target_id: target_id.clone(),
+                                            remote_dir: format!(
+                                                "{}/{}",
+                                                rdir.trim_end_matches('/'),
+                                                name
+                                            ),
+                                        },
+                                    ),
+                                    cx,
+                                )
+                            })),
+                    )
+                })
                 .child(modal_btn(
                     "gpui-ap-ssh-open",
-                    "Open SSH Workspace".to_owned(),
+                    if french {
+                        "Ouvrir la session SSH"
+                    } else {
+                        "Open SSH session here"
+                    }
+                    .into(),
                     true,
                     tokens,
                     GpuiAction::DialogsToolbar(DialogsToolbarAction::OpenSshWorkspace {
-                        host_alias: alias,
+                        target_id,
                         remote_dir: rdir,
                     }),
                     cx,

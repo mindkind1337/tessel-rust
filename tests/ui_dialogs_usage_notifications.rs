@@ -354,7 +354,7 @@ fn dialogs_toolbar_and_sidebar_groups_render_headless_en_fr() {
                             },
                         );
                     });
-                    let aliases = vec!["prod-box".to_owned()];
+                    let aliases = vec![("prod-box-id".to_owned(), "prod-box".to_owned())];
                     let existing = vec!["Core".to_owned(), "Services".to_owned()];
                     let _ = show_add_project_modal(ctx, &mut state, &aliases, french);
                     let _ = show_github_modal(ctx, &mut state, "Tessel", french);
@@ -363,4 +363,48 @@ fn dialogs_toolbar_and_sidebar_groups_render_headless_en_fr() {
             );
         }
     }
+}
+
+#[test]
+fn ssh_picker_ignores_cancelled_listings_and_can_retry_failures() {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    let mut ui = DialogsToolbarUiState::new();
+    ui.add_project_open = true;
+    ui.add_tab = AddProjectTab::SshRemote;
+    ui.select_ssh_target("office".into());
+    let (send, recv) = mpsc::channel();
+    ui.start_ssh_listing("/old".into(), move |cancelled| {
+        assert!(cancelled.blocking_recv().is_err());
+        send.send(()).unwrap();
+        Ok(("/old".into(), vec!["stale".into()]))
+    });
+    ui.select_ssh_target("lab".into());
+    recv.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(!ui.poll_ssh_listing());
+    assert_eq!(ui.ssh_remote_dir, "~");
+    assert!(ui.ssh_remote_entries.is_empty());
+    let wait = |ui: &mut DialogsToolbarUiState| {
+        let until = Instant::now() + Duration::from_secs(5);
+        while !ui.poll_ssh_listing() {
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    };
+    ui.start_ssh_listing("/missing".into(), |_| Err("Missing directory".into()));
+    wait(&mut ui);
+    assert_eq!(ui.add_error, "Missing directory");
+    ui.start_ssh_listing("~".into(), |_| {
+        Ok(("/home/team".into(), vec!["reports".into()]))
+    });
+    wait(&mut ui);
+    assert!(ui.add_error.is_empty());
+    assert_eq!(ui.ssh_remote_dir, "/home/team");
+    assert_eq!(ui.ssh_remote_entries, ["reports"]);
+    assert_eq!(
+        DialogsToolbarUiState::parent_ssh_dir("/home/team"),
+        Some("/home")
+    );
+    assert_eq!(DialogsToolbarUiState::parent_ssh_dir("/home"), Some("/"));
+    assert_eq!(DialogsToolbarUiState::parent_ssh_dir("/"), None);
 }

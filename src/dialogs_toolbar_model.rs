@@ -237,58 +237,6 @@ pub fn init_new_git_project(parent_dir: &Path, folder_name: &str) -> Result<Path
     Ok(dest)
 }
 
-/// Lists subdirectories on a configured SSH host (`RemoteFolderBrowser` parity).
-pub fn list_remote_directories(host_alias: &str, remote_dir: &str) -> Result<Vec<String>, String> {
-    let alias = host_alias.trim();
-    if alias.is_empty() || alias.starts_with('-') || alias.chars().any(char::is_whitespace) {
-        return Err("Invalid SSH host alias.".into());
-    }
-    let dir = if remote_dir.trim().is_empty() {
-        "."
-    } else {
-        remote_dir.trim()
-    };
-    if dir.chars().any(char::is_control) {
-        return Err("Invalid remote path.".into());
-    }
-    let quoted_dir = format!("'{}'", dir.replace('\'', "'\\''"));
-    let mut cmd = Command::new("ssh");
-    crate::agent_env::clean_command(&mut cmd);
-    cmd.args([
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "ConnectTimeout=8",
-        "--",
-        alias,
-        &format!("ls -1Ap -- {quoted_dir}"),
-    ])
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("Failed to start ssh: {e}"))?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned());
-    }
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut folders: Vec<String> = stdout
-        .lines()
-        .filter_map(|l| l.trim().strip_suffix('/'))
-        .filter(|name| !name.is_empty() && *name != "." && *name != "..")
-        .take(200)
-        .map(str::to_owned)
-        .collect();
-    folders.sort();
-    Ok(folders)
-}
-
 // ============================================================================
 // 2. GitHubDialog (`gh` CLI Issues, Pull Requests & CI Check Rollup)
 // ============================================================================
