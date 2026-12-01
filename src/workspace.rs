@@ -772,6 +772,8 @@ pub struct Workspace {
     pub native_threads: std::collections::HashMap<u64, NativeThread>,
     pub chat_threads: std::collections::HashMap<u64, String>,
     pub claude_threads: std::collections::HashMap<u64, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_workspace_name: Option<String>,
     pub active_project: Option<u64>,
     pub dark: bool,
     pub theme: Option<crate::theme_palettes::ThemeId>,
@@ -838,6 +840,7 @@ impl Default for Workspace {
             native_threads: Default::default(),
             chat_threads: std::collections::HashMap::new(),
             claude_threads: Default::default(),
+            initial_workspace_name: None,
             active_project: None,
             dark: true,
             theme: None,

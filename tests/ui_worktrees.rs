@@ -731,6 +731,7 @@ fn project_panel_renders_secondary_worktree_cards_and_hidden_inbox_actions() {
                 let _ = panel.show(
                     ui,
                     ProjectPanelInput {
+                        initial_workspace_name: None,
                         projects: &projects,
                         global_sessions: &[],
                         active_project: Some(1),
@@ -763,6 +764,7 @@ fn project_panel_renders_secondary_worktree_cards_and_hidden_inbox_actions() {
                 emitted = panel.show(
                     ui,
                     ProjectPanelInput {
+                        initial_workspace_name: None,
                         projects: &projects,
                         global_sessions: &[],
                         active_project: Some(1),

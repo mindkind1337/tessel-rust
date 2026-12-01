@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 213/260 (81.9 %) |
+| Cartes clôturées dans le tableau de Hopper | 216/261 (82.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le workflow Windows utilise le jeton en lecture du job pour récupérer les clés publiques SSH de GitHub. Une limite sur les requêtes anonymes avait interrompu b600 avant la compilation.
+Les six terminaux du premier lancement figurent sous Espace de travail 1. Le panneau des projets et le raccourci de navigation permettent de revenir à cet espace après avoir ouvert un dossier.
 
-Le journal GitHub de b600 identifie la limite de l’API. La requête authentifiée a renvoyé trois clés publiques. Le contrôle du workflow confirme les permissions en lecture et la vérification stricte de l’identité de l’hôte SSH.
+Le test de régression ouvre un dossier, revient aux six terminaux, replie et déplie la liste, puis vérifie la restauration du profil. Le contrôle Windows de b601 a franchi la lecture des clés SSH de GitHub.
 
 ## Travail ouvert
 
-47 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -41,7 +41,6 @@ Le journal GitHub de b600 identifie la limite de l’API. La requête authentifi
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
-| task-197-981596 | Rattacher les six terminaux du premier lancement à l’espace de travail initial comme dans Vue | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -64,7 +63,6 @@ Le journal GitHub de b600 identifie la limite de l’API. La requête authentifi
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-200-381267 | Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions | En cours |
-| task-201-347810 | Corriger la limite de requêtes GitHub qui a interrompu le contrôle Windows b600 | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

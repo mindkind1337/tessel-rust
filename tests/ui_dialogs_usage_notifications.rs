@@ -345,6 +345,7 @@ fn dialogs_toolbar_and_sidebar_groups_render_headless_en_fr() {
                         let _ = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &projects,
                                 global_sessions: &[],
                                 active_project: Some(1),

@@ -161,6 +161,7 @@ fn project_panel_collapsed_rail_options_branches_and_reorder() {
                     rail_action = panel.show_collapsed_rail(
                         ui,
                         ProjectPanelInput {
+                            initial_workspace_name: None,
                             projects: &projects,
                             global_sessions: &[],
                             active_project: Some(1),
@@ -190,6 +191,7 @@ fn project_panel_collapsed_rail_options_branches_and_reorder() {
                     rail_action = panel.show_collapsed_rail(
                         ui,
                         ProjectPanelInput {
+                            initial_workspace_name: None,
                             projects: &projects,
                             global_sessions: &[],
                             active_project: Some(1),
@@ -229,6 +231,7 @@ fn project_panel_collapsed_rail_options_branches_and_reorder() {
                 let _ = panel.show(
                     ui,
                     ProjectPanelInput {
+                        initial_workspace_name: None,
                         projects: &projects,
                         global_sessions: &[],
                         active_project: Some(2),
@@ -270,6 +273,7 @@ fn project_panel_collapsed_rail_options_branches_and_reorder() {
                 let _ = panel.show(
                     ui,
                     ProjectPanelInput {
+                        initial_workspace_name: None,
                         projects: &projects,
                         global_sessions: &[],
                         active_project: Some(1),
@@ -293,6 +297,7 @@ fn project_panel_collapsed_rail_options_branches_and_reorder() {
                 let _ = panel.show(
                     ui,
                     ProjectPanelInput {
+                        initial_workspace_name: None,
                         projects: &projects,
                         global_sessions: &[],
                         active_project: Some(1),
@@ -327,6 +332,7 @@ fn project_panel_collapsed_rail_options_branches_and_reorder() {
                 move_action = panel.show(
                     ui,
                     ProjectPanelInput {
+                        initial_workspace_name: None,
                         projects: &projects,
                         global_sessions: &[],
                         active_project: Some(1),

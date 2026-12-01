@@ -68,9 +68,24 @@ pub struct ProjectEntry {
 pub struct ProjectPanelInput<'a> {
     pub projects: &'a [ProjectEntry],
     pub global_sessions: &'a [SessionEntry],
+    pub initial_workspace_name: Option<&'a str>,
     pub active_project: Option<u64>,
     pub active_session: Option<u64>,
     pub french: bool,
+}
+
+impl ProjectPanelInput<'_> {
+    fn has_global_workspace(&self) -> bool {
+        self.initial_workspace_name.is_some() || !self.global_sessions.is_empty()
+    }
+
+    fn global_title(&self) -> &str {
+        self.initial_workspace_name.unwrap_or(if self.french {
+            "Sessions sans projet"
+        } else {
+            "Sessions without a project"
+        })
+    }
 }
 
 /// Visible secondary Git worktree copy card under a sidebar project (`WorktreeCard.vue`).
@@ -863,17 +878,13 @@ impl ProjectPanel {
                     }
                 }
 
-                if !input.global_sessions.is_empty() {
+                if input.has_global_workspace() {
                     let is_active = input.active_project.is_none();
                     let full_w = ui.available_width().max(36.0_f32);
                     let (_, row) = ui.allocate_space(Vec2::new(full_w, 38.0_f32));
                     let tile = Rect::from_center_size(row.center(), Vec2::splat(36.0_f32));
                     let resp = ui.interact(tile, rail_id.with("global-tile"), Sense::click());
-                    let title = if input.french {
-                        "Sessions sans projet"
-                    } else {
-                        "Sessions without a project"
-                    };
+                    let title = input.global_title();
                     let bg = if is_active {
                         accent.gamma_multiply(0.18_f32)
                     } else if resp.hovered() {
@@ -1115,6 +1126,10 @@ impl ProjectPanel {
         self.global_collapsed
     }
 
+    pub fn toggle_global_collapsed(&mut self) {
+        self.global_collapsed = !self.global_collapsed;
+    }
+
     /// Returns the number of collapsed project IDs currently retained by the panel.
     #[must_use]
     pub fn collapsed_project_count(&self) -> usize {
@@ -1165,7 +1180,7 @@ impl ProjectPanel {
                 }
             }
         }
-        if !input.global_sessions.is_empty() {
+        if input.has_global_workspace() {
             out.push(NavItem::GlobalHeader);
             if !self.global_collapsed {
                 for session in self.visible_sessions(input.global_sessions, input.active_session) {
@@ -1257,11 +1272,7 @@ impl ProjectPanel {
         } else {
             "(unnamed)"
         };
-        let global_title = if input.french {
-            "Sessions sans projet"
-        } else {
-            "Sessions without a project"
-        };
+        let global_title = input.global_title();
         let detail = match nav {
             NavItem::Project(pid) => input.projects.iter().find(|p| p.id == pid).map(|p| {
                 if p.name.trim().is_empty() {
@@ -1461,7 +1472,7 @@ impl ProjectPanel {
     ) -> Option<ProjectAction> {
         self.collapsed_projects
             .retain(|id| input.projects.iter().any(|p| p.id == *id));
-        if input.global_sessions.is_empty() {
+        if !input.has_global_workspace() {
             self.global_collapsed = false;
         }
 
@@ -1582,7 +1593,7 @@ impl ProjectPanel {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0_f32;
 
-                if input.projects.is_empty() && input.global_sessions.is_empty() {
+                if input.projects.is_empty() && !input.has_global_workspace() {
                     ui.add_space(12.0_f32);
                     let empty_text = if input.french {
                         "Aucun projet ouvert pour l'instant."
@@ -1655,7 +1666,7 @@ impl ProjectPanel {
                     }
                 }
 
-                if !input.global_sessions.is_empty() {
+                if input.has_global_workspace() {
                     if !input.projects.is_empty() {
                         ui.add_space(2.0_f32);
                         ui.separator();
@@ -2762,11 +2773,7 @@ impl ProjectPanel {
             ),
         );
 
-        let title = if input.french {
-            "Sessions sans projet"
-        } else {
-            "Sessions without a project"
-        };
+        let title = input.global_title();
 
         let card_resp = ui.interact(card_click_rect, card_id, Sense::CLICK);
         card_resp.widget_info(|| {
@@ -2935,7 +2942,7 @@ impl ProjectPanel {
         let collapse_clicked = collapse_resp.clicked();
         collapse_resp.on_hover_text(&collapse_label);
         if collapse_clicked {
-            self.global_collapsed = !self.global_collapsed;
+            self.toggle_global_collapsed();
             self.focused_nav = Some(nav_item);
             ui.ctx().memory_mut(|m| m.request_focus(list_id));
         }

@@ -40,6 +40,31 @@ fn project_drop_target(
     }))
 }
 
+fn initial_workspace_button(
+    name: &str,
+    snapshot: &GpuiWorkspaceSnapshot,
+    rail: bool,
+    tokens: &GpuiThemeTokens,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> impl IntoElement {
+    let active = !snapshot.projects.iter().any(|p| p.active);
+    div()
+        .id("gpui-initial-workspace")
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .px(px(6.0))
+        .py(px(5.0))
+        .rounded(px(tokens.radius_px))
+        .when(active, |s| s.bg(tokens.accent_soft))
+        .hover(|s| s.bg(tokens.surface_2))
+        .child(GpuiIcon::Folder.render(14.0, tokens.text_dim))
+        .when(!rail, |s| s.child(SharedString::from(name.to_owned())))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.dispatch_action(GpuiAction::Project(ProjectAction::SelectProject(None)), cx)
+        }))
+}
+
 pub(crate) fn render_left_sidebar_rail(
     snapshot: &GpuiWorkspaceSnapshot,
     tokens: &GpuiThemeTokens,
@@ -57,6 +82,10 @@ pub(crate) fn render_left_sidebar_rail(
         .bg(tokens.panel)
         .border_r_1()
         .border_color(tokens.border);
+
+    if let Some(name) = &snapshot.sidebar.initial_workspace_name {
+        rail = rail.child(initial_workspace_button(name, snapshot, true, tokens, cx));
+    }
 
     for proj in &snapshot.projects {
         let pid = proj.id;
@@ -285,7 +314,29 @@ pub(crate) fn render_left_sidebar_expanded(
         }
     }
 
-    if !snapshot.sidebar.orphan_sessions.is_empty() {
+    if let Some(name) = &snapshot.sidebar.initial_workspace_name {
+        let chevron = if snapshot.sidebar.initial_workspace_collapsed {
+            GpuiIcon::ChevronRight
+        } else {
+            GpuiIcon::ChevronDown
+        };
+        scroll = scroll.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(initial_workspace_button(name, snapshot, false, tokens, cx))
+                .child(
+                    div()
+                        .id("gpui-initial-workspace-collapse")
+                        .px(px(6.0))
+                        .child(chevron.render(14.0, tokens.text_dim))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dispatch_action(GpuiAction::ToggleInitialWorkspace, cx)
+                        })),
+                ),
+        );
+    } else if !snapshot.sidebar.orphan_sessions.is_empty() {
         scroll = scroll.child(
             div()
                 .pt(px(6.0))
@@ -299,6 +350,8 @@ pub(crate) fn render_left_sidebar_expanded(
                     "UNASSIGNED SESSIONS"
                 }),
         );
+    }
+    if !snapshot.sidebar.initial_workspace_collapsed {
         for sess in &snapshot.sidebar.orphan_sessions {
             scroll = scroll.child(render_session_row(
                 sess,

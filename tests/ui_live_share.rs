@@ -431,6 +431,7 @@ fn live_share_pill_popover_presence_and_sidebar_badge_render_cleanly() {
                         let _ = sidebar.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &sidebar_entries,
                                 global_sessions: &[],
                                 active_project: Some(10),

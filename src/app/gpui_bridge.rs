@@ -335,6 +335,8 @@ pub(crate) struct GpuiProjectItem {
 pub(crate) struct GpuiSidebarSnapshot {
     pub prefs: crate::workspace::SidebarPreferences,
     pub collapsed_groups: BTreeSet<String>,
+    pub initial_workspace_name: Option<String>,
+    pub initial_workspace_collapsed: bool,
     pub orphan_sessions: Vec<GpuiSessionSidebarRow>,
 }
 
@@ -933,6 +935,7 @@ pub(crate) enum GpuiAction {
     SelectSideBrowser(u64),
     ToggleRightFullscreen,
     SelectProject(u64),
+    ToggleInitialWorkspace,
     AddProjectPath(PathBuf),
     PromptPickProjectFolder,
     OpenAddProjectDialog,
@@ -4560,6 +4563,8 @@ impl Tessel {
         let sidebar = GpuiSidebarSnapshot {
             prefs: self.state.sidebar,
             collapsed_groups: self.state.collapsed_project_groups.clone(),
+            initial_workspace_name: self.state.initial_workspace_name.clone(),
+            initial_workspace_collapsed: self.project_panel.is_global_collapsed(),
             orphan_sessions,
         };
         let side_panels = self.build_side_panels_snapshot(french);
@@ -6277,6 +6282,7 @@ impl Tessel {
                 }
                 self.right_fullscreen = !self.right_fullscreen;
             }
+            GpuiAction::ToggleInitialWorkspace => self.project_panel.toggle_global_collapsed(),
             GpuiAction::SelectProject(id) => self.select_workspace_project(id),
             GpuiAction::AddProjectPath(path) => match self.state.add_project(&path) {
                 Ok(_) => {
@@ -9814,6 +9820,51 @@ mod panel_snapshot_tests {
         app.apply_gpui_action(GpuiAction::NewShellSplit(source, SplitDir::Col));
         assert_eq!(app.sessions.len(), 2);
         assert!(app.active_project_work_pane().is_none());
+    }
+
+    #[cfg(all(windows, feature = "visual-test"))]
+    #[test]
+    fn initial_workspace_can_be_reopened_after_selecting_a_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("state");
+        let mut app = Tessel::new_for_gpui_in_dir(Some(state.clone()), false, || {});
+        app.open_first_workspace();
+        let name = app.state.initial_workspace_name.clone().unwrap();
+        let panes: Vec<_> = app.sessions.iter().map(|s| s.id).collect();
+        assert_eq!(panes.len(), 6);
+        app.apply_gpui_action(GpuiAction::ToggleInitialWorkspace);
+        assert!(
+            app.gpui_snapshot(1100., 800., 4.)
+                .sidebar
+                .initial_workspace_collapsed
+        );
+        app.apply_gpui_action(GpuiAction::ToggleInitialWorkspace);
+        assert!(
+            !app.gpui_snapshot(1100., 800., 4.)
+                .sidebar
+                .initial_workspace_collapsed
+        );
+        let folder = dir.path().join("project");
+        std::fs::create_dir(&folder).unwrap();
+        app.apply_gpui_action(GpuiAction::AddProjectPath(folder));
+        assert!(app.state.active_project.is_some());
+        app.apply_gpui_action(GpuiAction::Project(
+            crate::project_panel::ProjectAction::SelectProject(None),
+        ));
+        assert!(app.state.active().is_none());
+        assert!(panes.contains(&app.active_project_work_pane().unwrap()));
+        app.apply_gpui_action(GpuiAction::CycleWorkspace(1));
+        assert!(app.state.active_project.is_some());
+        app.apply_gpui_action(GpuiAction::CycleWorkspace(-1));
+        assert!(app.state.active_project.is_none());
+        drop(app);
+        let app = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
+        assert_eq!(app.state.initial_workspace_name, Some(name));
+        assert!(app.state.active().is_none());
+        assert_eq!(
+            app.sessions.iter().filter(|s| s.project.is_none()).count(),
+            6
+        );
     }
 
     #[cfg(all(windows, feature = "visual-test"))]

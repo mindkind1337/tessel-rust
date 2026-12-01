@@ -43,7 +43,7 @@ Le **ZIP local b596** (`8aeac2d`, Windows x64) a passé les tests PDF et Office,
 
 ## Comparaison du premier lancement sur Windows
 
-Vue `36f02bab` et le ZIP Rust b596 ont été lancés sur des bureaux Win32 privés, avec un profil neuf par essai. Vue disposait d’un canal PTY de test distinct. Les deux applications ont ouvert six terminaux PowerShell, sur trois colonnes et deux rangées. Vue a maximisé sa fenêtre et laissé le panneau droit fermé. Le ZIP b596 a ouvert une fenêtre normale de 2560 × 1600 pixels physiques et affiché le panneau Fichiers.
+Le build Vue disponible au début du relevé et le ZIP Rust b596 ont été lancés sur des bureaux Win32 privés, avec un profil neuf par essai. Vue disposait d’un canal PTY de test distinct. Les deux applications ont ouvert six terminaux PowerShell, sur trois colonnes et deux rangées. Vue a maximisé sa fenêtre et laissé le panneau droit fermé. Le ZIP b596 a ouvert une fenêtre normale de 2560 × 1600 pixels physiques et affiché le panneau Fichiers.
 
 Après correction, Windows signale la fenêtre maximisée pour les deux moteurs Rust. À une échelle de 200 %, Vue et GPUI disposent de 3840 × 2064 pixels clients. Compatibility dispose de 3840 × 2019 pixels clients avec la barre de titre Windows. Le test du bureau vérifie le démarrage GPUI maximisé, les six sessions et le panneau droit fermé avant la réduction, la restauration et la fermeture. Les profils déjà enregistrés conservent leur choix de panneau.
 
@@ -53,4 +53,12 @@ Les captures ci-dessous montrent la même zone de 540 × 750 pixels du panneau g
 |---|---|
 | ![Panneau gauche au premier lancement de Vue](captures/2026-12-01/vue-fresh-sidebar.png) | ![Panneau gauche au premier lancement de GPUI](captures/2026-12-01/gpui-fresh-sidebar.png) |
 
-Depuis b599, un nouveau profil Rust sélectionne le français sur ce poste. Le regroupement des terminaux reste à corriger. [Vérification de la langue et nouvelle capture](LOCALIZATION_ACCESSIBILITY.md#langue-du-premier-lancement).
+Depuis b599, un nouveau profil Rust sélectionne le français sur ce poste. À cette étape, les terminaux figuraient encore dans le groupe sans projet. [Vérification de la langue et nouvelle capture](LOCALIZATION_ACCESSIBILITY.md#langue-du-premier-lancement).
+
+Depuis b602, les six terminaux ont un espace nommé au premier lancement. La sélection dans le panneau et le changement d’espace au clavier ramènent à cette grille après l’ouverture d’un dossier. Le nom est conservé à la réouverture. Les commandes et les dimensions du panneau restent à comparer pour P01-01.
+
+La référence Vue a ensuite été recompilée depuis le commit `36f02bab` dans un clone isolé. Son panneau commence par « Projets ». Le champ « Rechercher » visible dans la première capture provenait du build local antérieur. Pour les prochaines comparaisons, utiliser le rendu recompilé ci-dessous.
+
+![Panneau gauche de Vue compilé depuis 36f02bab](captures/2026-12-01/vue-pinned-sidebar.png)
+
+![Six terminaux dans le premier espace GPUI b602](captures/2026-12-01/gpui-initial-workspace.png)

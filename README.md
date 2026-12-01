@@ -58,7 +58,7 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 
 In GPUI, Settings → SSH Hosts opens the target list. Choose **Add target** or **Edit** to open the host dialog. Cancel or Escape returns to the list.
 
-On first launch, the workspace opens six local shells in a three-column, two-row grid. New panes in layout presets start the selected shell and show its name. A saved empty workspace stays empty when reopened.
+On first launch, the sidebar lists Workspace 1 (Espace de travail 1 in French). Select it to return to your shells after opening a folder. This workspace has no project folder. It opens six local shells in a three-column, two-row grid. New panes in layout presets start the selected shell and show its name. A saved empty workspace stays empty when reopened.
 
 The workspace opens with a 280 px project sidebar and a 330 px tools panel. The project sidebar can grow wider on ultrawide windows. GPUI adjusts the effective tools-panel width as the window resizes.
 

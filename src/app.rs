@@ -4166,14 +4166,17 @@ impl Tessel {
     }
 
     fn cycle_workspace(&mut self, step: i32) {
-        let len = self.state.projects.len();
+        let initial = usize::from(self.state.initial_workspace_name.is_some());
+        let len = self.state.projects.len() + initial;
         if len == 0 {
             return;
         }
         let current = self
             .state
             .active_project
-            .and_then(|id| self.state.projects.iter().position(|p| p.id == id));
+            .and_then(|id| self.state.projects.iter().position(|p| p.id == id))
+            .map(|idx| idx + initial)
+            .or_else(|| (initial == 1).then_some(0));
         let next_idx = match current {
             Some(idx) => {
                 let n = len as i32;
@@ -4187,8 +4190,15 @@ impl Tessel {
                 }
             }
         };
-        let next = self.state.projects[next_idx].id;
-        self.select_workspace_project(next);
+        if next_idx < initial {
+            self.view = View::Work;
+            if self.state.active_project.take().is_some() {
+                self.refresh_project();
+                self.save();
+            }
+        } else {
+            self.select_workspace_project(self.state.projects[next_idx - initial].id);
+        }
     }
 
     fn sync_waiting_notifications(&mut self) -> Vec<(u64, &'static str)> {
@@ -5639,6 +5649,7 @@ impl Tessel {
         let input = ProjectPanelInput {
             projects: &projects,
             global_sessions: &global_sessions,
+            initial_workspace_name: self.state.initial_workspace_name.as_deref(),
             active_project: self.state.active_project,
             active_session: self.active_session,
             french: self.state.language == crate::i18n::Language::French,
@@ -5803,6 +5814,7 @@ impl Tessel {
                 if project.is_some_and(|id| !self.state.projects.iter().any(|p| p.id == id)) {
                     return;
                 }
+                self.view = View::Work;
                 project
             }
             Some(ProjectAction::SelectSession { project, id }) => {
@@ -6966,6 +6978,14 @@ impl Tessel {
     fn open_first_workspace(&mut self) {
         if self.store.as_ref().is_some_and(|store| store.fresh_profile) && self.sessions.is_empty()
         {
+            self.state.initial_workspace_name = Some(
+                if self.state.language == crate::i18n::Language::French {
+                    "Espace de travail 1"
+                } else {
+                    "Workspace 1"
+                }
+                .to_owned(),
+            );
             self.state.panels.right_open = false;
             self.apply_grid_preset(crate::pane_grid::GridPreset::ThreeByTwo);
         }

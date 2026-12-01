@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "f2a8c64",
+  "last_verified_rust_commit": "8757f80",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -294,6 +294,13 @@
       "completed": "Le workflow Windows utilise le jeton en lecture du job pour récupérer les clés publiques SSH de GitHub. Une limite sur les requêtes anonymes avait interrompu b600 avant la compilation.",
       "validation": "Le journal GitHub de b600 identifie la limite de l’API. La requête authentifiée a renvoyé trois clés publiques. Le contrôle du workflow confirme les permissions en lecture et la vérification stricte de l’identité de l’hôte SSH.",
       "remaining": "Confirmer le passage de cette étape sur le runner Windows et vérifier les prochains ZIP publiés. Le regroupement des terminaux du premier espace de travail reste ouvert."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b602",
+      "completed": "Les six terminaux du premier lancement figurent sous Espace de travail 1. Le panneau des projets et le raccourci de navigation permettent de revenir à cet espace après avoir ouvert un dossier.",
+      "validation": "Le test de régression ouvre un dossier, revient aux six terminaux, replie et déplie la liste, puis vérifie la restauration du profil. Le contrôle Windows de b601 a franchi la lecture des clés SSH de GitHub.",
+      "remaining": "Comparer les autres commandes du panneau et les deux rendus Windows à Vue pour terminer le parcours du premier lancement."
     }
   ],
   "domains": [

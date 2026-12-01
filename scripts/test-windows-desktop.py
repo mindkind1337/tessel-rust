@@ -116,7 +116,14 @@ def exercise(exe, profile):
                 state = json.loads((profile / "workspace.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 return False
-            return len(state["sessions"]) == 6 and not state["panels"]["right_open"]
+            sessions = state["sessions"]
+            return (
+                state.get("initial_workspace_name") in {"Workspace 1", "Espace de travail 1"}
+                and state["active_project"] is None
+                and len(sessions) == 6
+                and all(session["project"] is None for session in sessions)
+                and not state["panels"]["right_open"]
+            )
 
         await_state(workspace_ready, process.process, "initializing the six-pane workspace")
         await_state(lambda: is_maximized(hwnd), process.process, "opening maximized")

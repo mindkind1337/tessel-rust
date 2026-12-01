@@ -172,6 +172,7 @@ fn top_search_and_add_project_buttons_emit_actions_and_localize_en_fr_without_du
                         action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &projects,
                                 global_sessions: &global_sessions,
                                 active_project: Some(10),
@@ -254,6 +255,7 @@ fn project_cards_and_full_width_session_rows_select_correctly_including_global_s
                         action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &projects,
                                 global_sessions: &global_sessions,
                                 active_project: Some(10),
@@ -338,6 +340,7 @@ fn collapse_and_expand_persist_by_project_id_and_prune_stale_ids_on_catalog_muta
                         action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects,
                                 global_sessions,
                                 active_project: Some(10),
@@ -437,6 +440,7 @@ fn keyboard_navigation_is_strictly_focus_scoped_and_never_steals_keys_from_outsi
                         action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &projects,
                                 global_sessions: &global_sessions,
                                 active_project: Some(10),
@@ -567,6 +571,7 @@ fn keyboard_navigation_is_strictly_focus_scoped_and_never_steals_keys_from_outsi
                         disabled_action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &projects,
                                 global_sessions: &global_sessions,
                                 active_project: Some(10),
@@ -625,6 +630,7 @@ fn long_names_paths_and_titles_truncate_cleanly_within_narrow_220px_sidebar_boun
                     let _ = panel.show(
                         ui,
                         ProjectPanelInput {
+                            initial_workspace_name: None,
                             projects: &long_projects,
                             global_sessions: &[],
                             active_project: Some(1),
@@ -672,6 +678,7 @@ fn long_names_paths_and_titles_truncate_cleanly_within_narrow_220px_sidebar_boun
                         let _ = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: &[],
                                 global_sessions: &[],
                                 active_project: None,
@@ -707,6 +714,7 @@ fn vector_icons_and_sleeping_moon_render_non_empty_geometry_without_glyph_fallba
                     let _ = panel.show(
                         ui,
                         ProjectPanelInput {
+                            initial_workspace_name: None,
                             projects: &projects,
                             global_sessions: &global_sessions,
                             active_project: Some(10),
@@ -789,6 +797,7 @@ fn tab_and_shift_tab_cycle_cleanly_across_header_list_and_outside_widgets_includ
                         action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: projs,
                                 global_sessions: globals,
                                 active_project: projs.first().map(|p| p.id),
@@ -924,6 +933,7 @@ fn focused_row_deletion_held_enter_repeat_popup_guard_and_accesskit_labels_work_
                         action = panel.show(
                             ui,
                             ProjectPanelInput {
+                                initial_workspace_name: None,
                                 projects: projs,
                                 global_sessions: globals,
                                 active_project: projs.first().map(|p| p.id),
