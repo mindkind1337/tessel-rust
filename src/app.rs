@@ -8605,6 +8605,20 @@ impl Tessel {
                     }
                 });
             }
+        } else if let Some(plain) = &d.tools.html_plain_text
+            && d.preview_mode
+        {
+            let mut text = plain.as_ref();
+            egui::ScrollArea::vertical()
+                .id_salt(("html-plain-scroll", d.instance_id()))
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut text)
+                            .id_salt(("html-plain", d.instance_id()))
+                            .desired_width(f32::INFINITY)
+                            .frame(false),
+                    );
+                });
         } else if readable && d.preview_mode {
             if matches!(extension.as_str(), "csv" | "tsv") {
                 let explicit = (extension == "tsv").then_some(b'\t');
@@ -17167,7 +17181,26 @@ fn document_toolbar(
                     }
                 }
             }
-            if readable {
+            if readable && d.supports_html_views() {
+                use crate::files::HtmlViewMode::{Plain, Preview, Source};
+                let current = if !d.preview_mode {
+                    Source
+                } else if d.tools.html_plain_text.is_some() {
+                    Plain
+                } else {
+                    Preview
+                };
+                for (mode, label) in [
+                    (Source, "Source"),
+                    (Preview, "Readable preview"),
+                    (Plain, "Plain text"),
+                ] {
+                    if ui.selectable_label(current == mode, tr(label)).clicked() && mode != current
+                    {
+                        d.set_html_view(mode);
+                    }
+                }
+            } else if readable {
                 ui.selectable_value(&mut d.preview_mode, false, tr("Source"));
                 ui.selectable_value(&mut d.preview_mode, true, tr("Readable preview"));
             }
@@ -18178,6 +18211,99 @@ $lock.Dispose()
             app.documents[0].text,
             r#"{"first":"😀",replacement,"last":3}"#
         );
+    }
+
+    #[test]
+    fn compatibility_html_plain_view_copies_the_draft_and_preserves_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("index.HTM");
+        std::fs::write(&path, "<p>disk</p>").unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let mut doc = Document::open(dir.path(), &path).unwrap();
+        let draft =
+            "<h1>Title</h1><p>First &amp; second</p><p>Last<br>line</p><script>hidden()</script>";
+        let expected = "Title\nFirst & second\nLast\nline";
+        doc.text = draft.into();
+        app.documents = vec![doc];
+        app.active_document = 0;
+        app.view = View::Files;
+        let ctx = egui::Context::default();
+        let frame = |app: &mut Tessel, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1100., 700.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| app.editor(ui));
+                },
+            )
+        };
+        let click = |app: &mut Tessel, text: &str| {
+            let pos = frame(app, vec![])
+                .shapes
+                .into_iter()
+                .find_map(|shape| {
+                    if let egui::Shape::Text(t) = shape.shape
+                        && t.galley.text() == text
+                    {
+                        Some(t.visual_bounding_rect().center())
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_else(|| panic!("Missing {text}"));
+            for pressed in [true, false] {
+                frame(
+                    app,
+                    vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: Default::default(),
+                        },
+                    ],
+                );
+            }
+        };
+        frame(&mut app, vec![]);
+        click(&mut app, tr("Plain text"));
+        assert_eq!(
+            app.documents[0].tools.html_plain_text.as_deref(),
+            Some(expected)
+        );
+        click(&mut app, expected);
+        frame(
+            &mut app,
+            vec![egui::Event::Key {
+                key: egui::Key::A,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+        );
+        let copied = frame(&mut app, vec![egui::Event::Copy]);
+        assert!(
+            copied
+                .platform_output
+                .commands
+                .iter()
+                .any(|c| matches!(c,egui::OutputCommand::CopyText(s) if s == expected))
+        );
+        frame(&mut app, vec![egui::Event::Text("do not alter".into())]);
+        click(&mut app, tr("Readable preview"));
+        assert!(app.documents[0].preview_mode && app.documents[0].tools.html_plain_text.is_none());
+        click(&mut app, tr("Source"));
+        assert!(!app.documents[0].preview_mode);
+        assert_eq!(app.documents[0].text, draft);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "<p>disk</p>");
     }
 
     #[test]

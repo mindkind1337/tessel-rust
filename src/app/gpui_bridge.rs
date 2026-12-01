@@ -879,12 +879,7 @@ pub(crate) struct GpuiWorkspaceSnapshot {
     pub status_bar: GpuiStatusBarSnapshot,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum HtmlViewMode {
-    Source,
-    Preview,
-    Plain,
-}
+pub(crate) use crate::files::HtmlViewMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AddressCommand {
@@ -6976,19 +6971,9 @@ impl Tessel {
                 if self.view == View::Files
                     && let Some(doc) = self.documents.get_mut(self.active_document)
                     && doc.instance_id() == id
-                    && !doc.media
-                    && doc.diff_title.is_none()
-                    && doc
-                        .path
-                        .extension()
-                        .and_then(|ext| ext.to_str())
-                        .is_some_and(|ext| {
-                            ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
-                        })
+                    && doc.supports_html_views()
                 {
-                    doc.preview_mode = mode != HtmlViewMode::Source;
-                    doc.tools.html_plain_text = (mode == HtmlViewMode::Plain)
-                        .then(|| crate::preview::html_plain_text(&doc.text).into());
+                    doc.set_html_view(mode);
                 }
             }
             GpuiAction::ToggleActiveDocumentPreview => {

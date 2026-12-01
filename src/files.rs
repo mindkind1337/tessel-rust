@@ -563,6 +563,13 @@ impl OutlineCursor {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HtmlViewMode {
+    Source,
+    Preview,
+    Plain,
+}
+
 pub struct Document {
     pub project: Option<u64>,
     instance_id: u64,
@@ -592,6 +599,24 @@ pub struct Document {
     pub sheet_cache: Option<std::sync::Arc<crate::rich_previews::SheetTable>>,
 }
 impl Document {
+    pub(crate) fn supports_html_views(&self) -> bool {
+        !self.media
+            && self.diff_title.is_none()
+            && self
+                .path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
+                })
+    }
+
+    pub(crate) fn set_html_view(&mut self, mode: HtmlViewMode) {
+        self.preview_mode = mode != HtmlViewMode::Source;
+        self.tools.html_plain_text = (mode == HtmlViewMode::Plain)
+            .then(|| crate::preview::html_plain_text(&self.text).into());
+    }
+
     pub(crate) fn seed_find_from_selection(
         &mut self,
         selection: std::ops::Range<usize>,

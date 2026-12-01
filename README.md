@@ -25,7 +25,8 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 - Click a local image in the file editor to open its viewer. The toolbar shows the pixel dimensions. Click the image to switch between fit and actual size, scroll to inspect large images, or choose **Open in viewer** for the system image application. Escape returns to the document.
 - Local and SSH PDF toolbars highlight Fit width and apply zoom to the document that displayed the controls. The viewer shows reading and error messages inside the viewport. Compatibility mode shows localized PDF errors with the technical detail on hover. A page that fails to render is marked individually while other pages stay available.
 - Following a local document link pins the source tab and opens the target in a pinned tab. The index stays available when you preview another file.
-- Local and SSH HTML previews show the project-relative page path with controls to reload, open in the browser, and manage folder trust.
+- In either renderer, choose **Plain text** for a local HTML file to select and copy its readable text, including unsaved edits. **Source** returns to the same draft.
+- In GPUI, local and SSH HTML previews show the project-relative page path with controls to reload, open in the browser, and manage folder trust.
 
 - Switching HTML editor tabs keeps recent drafts available to links in the same project preview. Opening that page in the owner browser preserves its address and linked drafts, including subsequent preview updates.
 

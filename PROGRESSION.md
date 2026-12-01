@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Une image locale peut être agrandie dans la visionneuse puis refermée pour retrouver son document.
+Le mode Compatibilité offre les commandes Source, Aperçu lisible et Texte brut pour les fichiers HTML locaux, y compris les brouillons.
 
-Le portrait synthétique mesure 100 × 2 000 pixels. La référence Vue et les deux vues Rust ont été exercées avec les commandes de zoom et de fermeture.
+Comparaison Chromium, sélection et copie du texte dans egui, retour au brouillon et deux tests WebView2 exécutés sur Windows.
 
 ## Travail ouvert
 

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "d325bfd",
+  "last_verified_rust_commit": "7faced5",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-243-239477",
     "area": "Aperçu HTML",
-    "status": "La référence Vue et le navigateur Rust ont été exercés. Le mode Compatibilité présente encore un écart dans la sélection du texte lisible."
+    "status": "Texte brut local vérifié dans les deux interfaces. Le mode Compatibilité doit encore afficher la page stylée et raccorder les commandes de confiance et de navigation."
   },
   "reports": [
     {
@@ -441,6 +441,13 @@
       "completed": "Une image locale peut être agrandie dans la visionneuse puis refermée pour retrouver son document.",
       "validation": "Le portrait synthétique mesure 100 × 2 000 pixels. La référence Vue et les deux vues Rust ont été exercées avec les commandes de zoom et de fermeture.",
       "remaining": "Le parcours des images uniquement en mémoire dans le chat reste à raccorder. Le texte HTML en mode Compatibilité est le prochain écart identifié."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b623",
+      "completed": "Le mode Compatibilité offre les commandes Source, Aperçu lisible et Texte brut pour les fichiers HTML locaux, y compris les brouillons.",
+      "validation": "Comparaison Chromium, sélection et copie du texte dans egui, retour au brouillon et deux tests WebView2 exécutés sur Windows.",
+      "remaining": "Le rendu de la page stylée et sa barre de confiance restent à intégrer dans la fenêtre Compatibilité."
     }
   ],
   "domains": [
@@ -1319,7 +1326,15 @@
       "acceptance": "Comparer le texte lisible, la navigation, les commandes du navigateur et la décision de confiance du dossier sur un exemple synthétique.",
       "implementation_complete": false,
       "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_html_view.mjs",
+        "src/app.rs::compatibility_html_plain_view_copies_the_draft_and_preserves_source",
+        "src/gpui_ui/tests.rs::html_plain_mode_displays_selectable_body_and_switches_back_to_source",
+        "src/gpui_ui/tests.rs::html_folder_trust_controls_cover_decline_reconsider_grant_and_revoke",
+        "src/browser/project_page.rs::hidden_browser_renders_unsaved_project_html_local_css_and_image"
+      ]
     },
     {
       "id": "P15-11",
