@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 180/224 (80.4 %) |
+| Cartes clôturées dans le tableau de Hopper | 181/224 (80.8 %) |
 | Domaines avec un premier inventaire de scénarios | 7/20 (35 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
@@ -24,13 +24,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-La caméra du navigateur GPUI capture le contenu visible de WebView2 depuis un onglet central ou latéral. La liste de captures appartient à son onglet et permet de copier l’image et de retirer la miniature. Le suivi inclut maintenant la disposition des panneaux et le mode conception, pour un total de 77 scénarios dans 7 domaines.
+Les séparateurs de grille GPUI sont accessibles au clavier dans les deux orientations. Les proportions sont enregistrées après chaque déplacement.
 
-Le test du bouton dans le panneau latéral a vérifié la couleur du pixel central du PNG original, ses dimensions, la copie de ses octets et le retrait de la miniature. Les tests de conservation et d’expiration couvrent les anciens fichiers et les réponses tardives. Sept tests Rust ciblés et Clippy strict toutes cibles passent. Sur le bureau Windows isolé, le clic sur la caméra a produit un PNG de 658 × 1148 pixels avec le filet bleu attendu. Le banc --self-test-agent-browser passe également.
+Le composant Vue de référence et la fenêtre de test GPUI donnent 52/48 après une flèche, 6/94 à la limite et 8/92 au retour. Le test Rust lit les proportions sur disque et vérifie que la flèche perpendiculaire ne change rien.
 
 ## Travail ouvert
 
-44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+43 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -40,7 +40,6 @@ Le test du bouton dans le panneau latéral a vérifié la couleur du pixel centr
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
-| task-148-635482 | Raccorder le séparateur de grille GPUI aux flèches du clavier comme Vue (pas de 2 %, minimum 5 %) | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -92,7 +91,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
-| Layout | 9 | 0 | 0/9 (0%) | Persistent grid; project switching retains sessions |
+| Layout | 9 | 1 | 0/9 (0%) | Persistent grid; project switching retains sessions |
 | Agent terminals | 0 | — | À inventorier | Detect installed CLIs; project cwd; no invented provider flags |
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
@@ -182,7 +181,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P14-DM-03](docs/parity/BROWSER_DESIGN.md) | Copier et transmettre les annotations à un agent choisi. | À confirmer | À vérifier |
 | [P06-01](docs/parity/LAYOUT.md) | Ajouter des terminaux dans une fenêtre large puis étroite. | À confirmer | À vérifier |
 | [P06-02](docs/parity/LAYOUT.md) | Redimensionner au pointeur des séparateurs horizontaux et verticaux dans des grilles imbriquées. | À confirmer | À vérifier |
-| [P06-03](docs/parity/LAYOUT.md) | Atteindre un séparateur au clavier et utiliser les quatre flèches. | À confirmer | À vérifier |
+| [P06-03](docs/parity/LAYOUT.md) | Atteindre un séparateur au clavier et utiliser les quatre flèches. | Oui | À vérifier |
 | [P06-04](docs/parity/LAYOUT.md) | Scinder, fermer, déplacer et redisposer des panneaux en cours de session. | À confirmer | À vérifier |
 | [P06-05](docs/parity/LAYOUT.md) | Redisposer la grille du projet puis celle d’une copie de tâche. | À confirmer | À vérifier |
 | [P06-06](docs/parity/LAYOUT.md) | Restaurer une disposition manuelle puis revenir à une disposition automatique. | À confirmer | À vérifier |

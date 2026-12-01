@@ -898,6 +898,12 @@ pub(crate) enum SshRowCommand {
     ToggleDaemon,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum DividerMovement {
+    Pointer { split_side_px: f64, delta_px: f64 },
+    Key { forward: bool },
+}
+
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub(crate) enum GpuiAction {
@@ -952,10 +958,8 @@ pub(crate) enum GpuiAction {
     },
     ResizeSplitDivider {
         split_id: String,
-        dir: SplitDir,
         index: usize,
-        split_side_px: f64,
-        delta_px: f64,
+        movement: DividerMovement,
     },
     SelectWorkTab,
     SelectDocumentTab(usize),
@@ -6235,11 +6239,16 @@ impl Tessel {
             }
             GpuiAction::ResizeSplitDivider {
                 split_id,
-                dir: _,
                 index,
-                split_side_px,
-                delta_px,
+                movement,
             } => {
+                let (split_side_px, delta_px, key_step) = match movement {
+                    DividerMovement::Pointer {
+                        split_side_px,
+                        delta_px,
+                    } => (split_side_px, delta_px, None),
+                    DividerMovement::Key { forward } => (0., 0., Some(forward)),
+                };
                 let key = crate::terminal_layout::project_key(self.state.active_project);
                 let visible = self.grid_worktree_ids();
                 if let Some(layout) = self.state.terminal_layouts.get_mut(&key)
@@ -6249,7 +6258,7 @@ impl Tessel {
                         index,
                         split_side_px,
                         delta_px,
-                        None,
+                        key_step,
                     )
                 {
                     self.save();
@@ -9103,10 +9112,11 @@ mod panel_snapshot_tests {
         let divider = &grid.dividers[0];
         app.apply_gpui_action(GpuiAction::ResizeSplitDivider {
             split_id: divider.split_id.clone(),
-            dir: divider.dir,
             index: divider.index,
-            split_side_px: divider.split_side_px,
-            delta_px: 180.,
+            movement: DividerMovement::Pointer {
+                split_side_px: divider.split_side_px,
+                delta_px: 180.,
+            },
         });
         let original = app.gpui_snapshot(1200., 600., 4.);
         let smaller = &original.tiles[1];
@@ -9296,10 +9306,11 @@ mod panel_snapshot_tests {
         let div = &grid.dividers[0];
         app.apply_gpui_action(GpuiAction::ResizeSplitDivider {
             split_id: div.split_id.clone(),
-            dir: div.dir,
             index: div.index,
-            split_side_px: div.split_side_px,
-            delta_px: 120.,
+            movement: DividerMovement::Pointer {
+                split_side_px: div.split_side_px,
+                delta_px: 120.,
+            },
         });
         let original = bounds(&mut app, right);
         assert!(original[0].1.width > original[1].1.width);
@@ -9362,10 +9373,11 @@ mod panel_snapshot_tests {
         let div = &grid.dividers[0];
         app.apply_gpui_action(GpuiAction::ResizeSplitDivider {
             split_id: div.split_id.clone(),
-            dir: div.dir,
             index: div.index,
-            split_side_px: div.split_side_px,
-            delta_px: 125.,
+            movement: DividerMovement::Pointer {
+                split_side_px: div.split_side_px,
+                delta_px: 125.,
+            },
         });
         app.new_browser_page();
         app.apply_gpui_action(GpuiAction::LayoutMenu(Some(720.)));
@@ -9448,10 +9460,11 @@ mod panel_snapshot_tests {
         let div = &snap.dividers[0];
         app.apply_gpui_action(GpuiAction::ResizeSplitDivider {
             split_id: div.split_id.clone(),
-            dir: div.dir,
             index: div.index,
-            split_side_px: div.split_side_px,
-            delta_px: 100.,
+            movement: DividerMovement::Pointer {
+                split_side_px: div.split_side_px,
+                delta_px: 100.,
+            },
         });
         let updated = app.gpui_snapshot(1200., 640., 4.);
         assert!(updated.tiles[0].rect_px.width > snap.tiles[0].rect_px.width + 90.);

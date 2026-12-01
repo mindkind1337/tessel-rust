@@ -1471,10 +1471,11 @@ impl TesselGpuiRoot {
                     });
                     self.app.apply_gpui_action(GpuiAction::ResizeSplitDivider {
                         split_id,
-                        dir,
                         index,
-                        split_side_px,
-                        delta_px,
+                        movement: crate::app::gpui_bridge::DividerMovement::Pointer {
+                            split_side_px,
+                            delta_px,
+                        },
                     });
                     cx.notify();
                 }

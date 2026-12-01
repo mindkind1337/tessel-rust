@@ -902,8 +902,8 @@ fn render_work_grid(
             cx,
         ));
     }
-    for (div_idx, divider) in snapshot.dividers.iter().enumerate() {
-        stage = stage.child(render_split_divider(div_idx, divider, tokens, cx));
+    for divider in &snapshot.dividers {
+        stage = stage.child(render_split_divider(divider, snapshot.french, tokens, cx));
     }
     let accent = tokens.accent;
     let french = snapshot.french;
@@ -1539,8 +1539,8 @@ fn pane_header_icon_btn(
 }
 
 fn render_split_divider(
-    div_idx: usize,
     divider: &GpuiDividerSnapshot,
+    french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
@@ -1549,8 +1549,54 @@ fn render_split_divider(
     let index = divider.index;
     let split_side_px = divider.split_side_px;
 
+    let selector = format!("split-divider-{split_id}-{index}");
+    let keyboard_split = split_id.clone();
     let mut el = div()
-        .id(("split-divider", div_idx))
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector.clone())
+        .focusable()
+        .tab_stop(true)
+        .role(gpui::Role::Splitter)
+        .aria_orientation(match dir {
+            SplitDir::Row => gpui::Orientation::Vertical,
+            SplitDir::Col => gpui::Orientation::Horizontal,
+        })
+        .aria_label(if french {
+            "Redimensionner les volets (flèches)"
+        } else {
+            "Resize panes (arrow keys)"
+        })
+        .focus_visible(|style| style.bg(tokens.accent))
+        .on_key_down(
+            cx.listener(move |root, event: &gpui::KeyDownEvent, window, cx| {
+                let mods = event.keystroke.modifiers;
+                if event.keystroke.key == "tab" && !mods.control && !mods.alt && !mods.platform {
+                    if mods.shift {
+                        window.focus_prev(cx);
+                    } else {
+                        window.focus_next(cx);
+                    }
+                    cx.stop_propagation();
+                    window.prevent_default();
+                    return;
+                }
+                let forward = match (dir, event.keystroke.key.as_str()) {
+                    (SplitDir::Row, "left") | (SplitDir::Col, "up") => false,
+                    (SplitDir::Row, "right") | (SplitDir::Col, "down") => true,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                window.prevent_default();
+                root.dispatch(
+                    GpuiAction::ResizeSplitDivider {
+                        split_id: keyboard_split.clone(),
+                        index,
+                        movement: crate::app::gpui_bridge::DividerMovement::Key { forward },
+                    },
+                    cx,
+                );
+            }),
+        )
         .absolute()
         .left(px(divider.rect_px.left as f32))
         .top(px(divider.rect_px.top as f32))

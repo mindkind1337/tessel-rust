@@ -1025,6 +1025,89 @@ fn view_tab_layout_keeps_long_unicode_titles_and_controls_separate(
     assert!(after.view_tabs[1].selected);
 }
 
+#[cfg(feature = "visual-test")]
+#[gpui::test]
+fn split_divider_keyboard_resizes_only_its_axis_and_persists(cx: &mut gpui::TestAppContext) {
+    use crate::layout_broadcast_ui::LayoutMenuAction;
+    use crate::pane_grid::{GridPreset, PaneNode, SplitDir};
+    let temp = tempfile::tempdir().unwrap();
+    let state = temp.path().join("state");
+    let view = cx.add_window(|window, cx| {
+        window.activate();
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(state.clone()), false, cx);
+        root.dispatch(GpuiAction::AddProjectPath(temp.path().to_owned()), cx);
+        for _ in 0..2 {
+            root.app.install_terminal_find_fixture();
+        }
+        root
+    });
+    cx.simulate_window_resize(view.into(), gpui::size(gpui::px(1400.), gpui::px(840.)));
+    let saved_sizes = || {
+        let workspace: crate::workspace::Workspace =
+            serde_json::from_slice(&std::fs::read(state.join("workspace.json")).unwrap()).unwrap();
+        let key = crate::terminal_layout::project_key(workspace.active_project);
+        match workspace.terminal_layouts[&key].tree.as_ref().unwrap() {
+            PaneNode::Split { sizes, .. } => sizes.clone(),
+            _ => panic!("Expected the saved two-pane split"),
+        }
+    };
+    for preset in [GridPreset::OneByTwo, GridPreset::TwoByOne] {
+        let divider = view
+            .update(cx, |root, _, cx| {
+                root.dispatch(
+                    GpuiAction::ChooseLayout(LayoutMenuAction::ApplyPreset(preset)),
+                    cx,
+                );
+                root.app.gpui_snapshot(1000., 700., 4.).dividers.remove(0)
+            })
+            .unwrap();
+        let selector: &'static str = Box::leak(
+            format!("split-divider-{}-{}", divider.split_id, divider.index).into_boxed_str(),
+        );
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual.debug_bounds(selector).unwrap().center();
+        visual.simulate_click(point, Default::default());
+        let focused = view
+            .update(cx, |_, window, cx| window.focused(cx))
+            .unwrap()
+            .unwrap();
+        cx.simulate_keystrokes(view.into(), "tab");
+        view.update(cx, |_, window, cx| {
+            assert_ne!(window.focused(cx), Some(focused.clone()));
+            window.focus_prev(cx);
+            assert_eq!(window.focused(cx), Some(focused.clone()));
+        })
+        .unwrap();
+        let (forward, back, wrong) = match divider.dir {
+            SplitDir::Row => ("right", "left", "down"),
+            SplitDir::Col => ("down", "up", "right"),
+        };
+        let before = saved_sizes();
+        assert_eq!(before, [50., 50.], "initial geometry for {preset:?}");
+        cx.simulate_keystrokes(view.into(), wrong);
+        assert_eq!(saved_sizes(), before);
+        cx.simulate_keystrokes(view.into(), forward);
+        assert_eq!(
+            saved_sizes(),
+            [52., 48.],
+            "{selector} should move by two percentage points"
+        );
+        cx.simulate_keystrokes(view.into(), back);
+        assert_eq!(saved_sizes(), before);
+        for _ in 0..24 {
+            cx.simulate_keystrokes(view.into(), back);
+        }
+        assert_eq!(saved_sizes(), [6., 94.]);
+        cx.simulate_keystrokes(view.into(), forward);
+        assert_eq!(saved_sizes(), [8., 92.]);
+        for _ in 0..21 {
+            cx.simulate_keystrokes(view.into(), forward);
+        }
+        assert_eq!(saved_sizes(), before);
+    }
+}
+
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
 fn side_browser_address_reflows_at_the_reference_breakpoint(cx: &mut gpui::TestAppContext) {

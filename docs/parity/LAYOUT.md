@@ -13,3 +13,7 @@ Inventaire initial de P06 pour la [référence Vue épinglée](https://github.co
 | P06-07 · Glisser les bordures de la barre latérale et du panneau droit, replier puis rouvrir. | Comparer les limites selon la taille de la fenêtre, la largeur restaurée et la place réservée aux terminaux. | layoutLimits.js, __tests__/layoutLimits.spec.js |
 | P06-08 · Maintenir un glissement de barre latérale, faire une pause, puis relâcher. | Vérifier que le PTY conserve ses dimensions pendant le glissement et est ajusté une fois après le relâchement. | __tests__/terminalFitLayoutDrag.spec.js |
 | P06-09 · Ouvrir la grille partagée d’un projet avec une copie de tâche et un panneau plein écran. | Comparer la grille de la vue affichée, les types de panneaux et le traitement d’une sélection absente de l’arbre. | liveShareLayout.js, __tests__/liveShareLayout.spec.js |
+
+### P06-03 · Vérification du 1er décembre 2026
+
+Le composant Vue de référence et le test Rust `split_divider_keyboard_resizes_only_its_axis_and_persists` ont été exercés avec deux panneaux de même taille, côte à côte puis superposés. Dans chaque orientation, la flèche perpendiculaire conserve 50/50. Une pression dans l’axe donne 52/48. En sens inverse, le mouvement s’arrête à 6/94 et repart à 8/92. Le test GPUI vérifie le changement de focus et relit les proportions dans le fichier de disposition. La vérification interactive du moteur Compatibility reste ouverte.
