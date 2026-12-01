@@ -5,7 +5,7 @@
     "To do": 6,
     "Doing": 23,
     "Review": 17,
-    "Done": 234
+    "Done": 235
   },
   "open": [
     {
@@ -150,8 +150,8 @@
     },
     {
       "state": "Doing",
-      "id": "task-224-745092",
-      "title": "Porter le gras, l’italique et le soulignement Word et comparer le DOCX structuré dans les deux interfaces (P15-04)"
+      "id": "task-225-792634",
+      "title": "Comparer les classeurs XLSX et ODS entre Vue et Rust, feuilles vides, cellules répétées et limites (P15-07)"
     },
     {
       "state": "Review",

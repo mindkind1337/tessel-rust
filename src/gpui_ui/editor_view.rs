@@ -1995,6 +1995,27 @@ pub(super) fn render_pdf_stage(
         .child(stage)
 }
 
+pub(crate) fn office_highlights(
+    p: &crate::office::Paragraph,
+    accent: Rgba,
+) -> impl Iterator<Item = (std::ops::Range<usize>, gpui::HighlightStyle)> {
+    p.runs().map(move |(range, style, target)| {
+        (
+            range,
+            gpui::HighlightStyle {
+                color: target.map(|_| gpui::rgb_to_hsla(accent)),
+                font_weight: style.bold.then_some(FontWeight::BOLD),
+                font_style: style.italic.then_some(gpui::FontStyle::Italic),
+                underline: (style.underline || target.is_some()).then_some(gpui::UnderlineStyle {
+                    thickness: px(1.),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+    })
+}
+
 fn render_office_stage(
     doc: &GpuiActiveDocumentSummary,
     french: bool,
@@ -2059,36 +2080,31 @@ pub(crate) fn render_office_summary(
                         }))
                     }));
             }
-            let body = if p.links.is_empty() {
+            let body = if p.links.is_empty() && p.styles.is_empty() {
                 gpui::SharedString::from(p.text.clone()).into_any_element()
             } else {
                 let ranges: Vec<_> = p.links.iter().map(|link| link.range.clone()).collect();
                 let targets: Vec<_> = p.links.iter().map(|link| link.target.clone()).collect();
-                let styled = gpui::StyledText::new(p.text.clone()).with_highlights(
-                    ranges.iter().cloned().map(|range| {
-                        (
-                            range,
-                            gpui::HighlightStyle {
-                                color: Some(gpui::rgb_to_hsla(tokens.accent)),
-                                ..Default::default()
-                            },
-                        )
-                    }),
-                );
-                let owner = cx.weak_entity();
-                gpui::InteractiveText::new(("office-text-link", index), styled)
-                    .on_click(ranges, move |i, _, cx| {
-                        cx.stop_propagation();
-                        let target = targets[i].clone();
-                        if target.to_ascii_lowercase().starts_with("mailto:") {
-                            cx.open_url(&target);
-                        } else {
-                            let _ = owner.update(cx, |root, cx| {
-                                root.dispatch(GpuiAction::OpenOfficeWebLink(target), cx)
-                            });
-                        }
-                    })
-                    .into_any_element()
+                let styled = gpui::StyledText::new(p.text.clone())
+                    .with_highlights(office_highlights(p, tokens.accent));
+                if ranges.is_empty() {
+                    styled.into_any_element()
+                } else {
+                    let owner = cx.weak_entity();
+                    gpui::InteractiveText::new(("office-text-link", index), styled)
+                        .on_click(ranges, move |i, _, cx| {
+                            cx.stop_propagation();
+                            let target = targets[i].clone();
+                            if target.to_ascii_lowercase().starts_with("mailto:") {
+                                cx.open_url(&target);
+                            } else {
+                                let _ = owner.update(cx, |root, cx| {
+                                    root.dispatch(GpuiAction::OpenOfficeWebLink(target), cx)
+                                });
+                            }
+                        })
+                        .into_any_element()
+                }
             };
             let heading = p.heading;
             div()

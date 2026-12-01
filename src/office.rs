@@ -34,6 +34,19 @@ fn allowed_link(target: &str) -> bool {
     })
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CharacterStyle {
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct StyledRange {
+    pub range: std::ops::Range<usize>,
+    pub style: CharacterStyle,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Paragraph {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -42,7 +55,53 @@ pub(crate) struct Paragraph {
     pub list_depth: u8,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<TextLink>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub styles: Vec<StyledRange>,
     pub text: String,
+}
+impl Paragraph {
+    // Both validated lists are ordered and non-overlapping within each list.
+    // Combine their boundaries so a link can contain several character styles.
+    pub fn runs(
+        &self,
+    ) -> impl Iterator<Item = (std::ops::Range<usize>, CharacterStyle, Option<&str>)> {
+        let mut links = self.links.iter().peekable();
+        let mut styles = self.styles.iter().peekable();
+        let mut start = 0;
+        std::iter::from_fn(move || {
+            if start == self.text.len() {
+                return None;
+            }
+            let mut end = self.text.len();
+            let mut target = None;
+            if let Some(link) = links.peek() {
+                if link.range.start <= start {
+                    end = link.range.end;
+                    target = Some(link.target.as_str());
+                } else {
+                    end = link.range.start;
+                }
+            }
+            let mut style = CharacterStyle::default();
+            if let Some(span) = styles.peek() {
+                if span.range.start <= start {
+                    end = end.min(span.range.end);
+                    style = span.style;
+                } else {
+                    end = end.min(span.range.start);
+                }
+            }
+            if styles.peek().is_some_and(|span| span.range.end == end) {
+                styles.next();
+            }
+            if links.peek().is_some_and(|link| link.range.end == end) {
+                links.next();
+            }
+            let range = start..end;
+            start = end;
+            Some((range, style, target))
+        })
+    }
 }
 #[derive(Serialize, Deserialize)]
 struct Section {
@@ -84,6 +143,16 @@ impl Book {
                 }
                 bytes += paragraph.text.len();
                 let mut previous_end = 0;
+                for span in &paragraph.styles {
+                    if span.range.start < previous_end
+                        || span.range.is_empty()
+                        || paragraph.text.get(span.range.clone()).is_none()
+                    {
+                        return Err("Invalid Office text style range".into());
+                    }
+                    previous_end = span.range.end;
+                }
+                previous_end = 0;
                 for link in &paragraph.links {
                     if link.range.start < previous_end
                         || link.range.is_empty()
@@ -135,37 +204,40 @@ fn show_paragraphs(ui: &mut egui::Ui, paragraphs: &[Paragraph], open: &mut impl 
                         ui.end_row();
                     }
                 });
-        } else if !paragraph.links.is_empty() {
+        } else if !paragraph.links.is_empty() || !paragraph.styles.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.;
                 if paragraph.list_depth > 0 && paragraph.heading == 0 {
                     ui.add_space(f32::from(paragraph.list_depth) * 20.);
                     ui.label("• ");
                 }
-                let styled = |label: &str| {
-                    let text = egui::RichText::new(label);
+                let bold_family = egui::FontFamily::Name("Office Bold".into());
+                let bold_available =
+                    ui.fonts(|fonts| fonts.definitions().families.contains_key(&bold_family));
+                for (range, style, target) in paragraph.runs() {
+                    let mut label = egui::RichText::new(&paragraph.text[range]);
                     if paragraph.heading > 0 {
-                        text.strong().size(heading_size(paragraph.heading))
+                        label = label.size(heading_size(paragraph.heading));
+                    }
+                    if paragraph.heading > 0 || style.bold {
+                        label = label.strong();
+                        if bold_available {
+                            label = label.family(bold_family.clone());
+                        }
+                    }
+                    if style.italic {
+                        label = label.italics();
+                    }
+                    if style.underline {
+                        label = label.underline();
+                    }
+                    if let Some(url) = target {
+                        if ui.link(label).on_hover_text(url).clicked() {
+                            open(url);
+                        }
                     } else {
-                        text
+                        ui.add(egui::Label::new(label).selectable(true));
                     }
-                };
-                let mut start = 0;
-                for link in &paragraph.links {
-                    if start < link.range.start {
-                        ui.label(styled(&paragraph.text[start..link.range.start]));
-                    }
-                    if ui
-                        .link(styled(&paragraph.text[link.range.clone()]))
-                        .on_hover_text(&link.target)
-                        .clicked()
-                    {
-                        open(&link.target);
-                    }
-                    start = link.range.end;
-                }
-                if start < paragraph.text.len() {
-                    ui.label(styled(&paragraph.text[start..]));
                 }
             });
         } else if paragraph.heading > 0 {

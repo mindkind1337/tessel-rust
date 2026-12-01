@@ -180,6 +180,97 @@ fn odt_text_preview_preserves_structure_and_reports_empty_documents() {
 }
 
 #[test]
+fn word_formatting_matches_reference_ranges_and_compatibility_paint() {
+    let bytes = include_bytes!("../../tests/fixtures/docx/formatted.docx");
+    let book = parse::parse(bytes, "docx").unwrap();
+    let ps = &book.sections[0].paragraphs;
+    assert_eq!((ps[0].text.as_str(), ps[0].heading), ("Title", 2));
+    assert_eq!((ps[2].list_depth, ps[3].list_depth), (1, 2));
+    assert_eq!(ps[4].table.as_ref().unwrap()[0], ["Left", "Right"]);
+    let got: Vec<_> = ps[1]
+        .runs()
+        .map(|(r, s, _)| (&ps[1].text[r], s.bold, s.italic, s.underline))
+        .collect();
+    let expected = [
+        ("Bold", true, false, false),
+        ("Italic", false, true, false),
+        ("Underlined", false, false, true),
+        ("Both", true, true, false),
+        ("Plain", false, false, false),
+    ];
+    assert_eq!(got, expected);
+    let highlights: Vec<_> =
+        crate::gpui_ui::editor_view::office_highlights(&ps[1], gpui::rgb(0x336699))
+            .map(|(range, h)| {
+                (
+                    &ps[1].text[range],
+                    h.font_weight == Some(gpui::FontWeight::BOLD),
+                    h.font_style == Some(gpui::FontStyle::Italic),
+                    h.underline.is_some(),
+                )
+            })
+            .collect();
+    assert_eq!(highlights, expected);
+    let ctx = egui::Context::default();
+    #[cfg(windows)]
+    crate::terminal::configure_fonts(&ctx);
+    let draw = || {
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1000., 800.),
+                )),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| show_paragraphs(ui, ps, &mut |_| {}));
+            },
+        )
+    };
+    draw();
+    let frame = draw();
+    for (label, bold, italic, underline) in expected {
+        let t = frame
+            .shapes
+            .iter()
+            .find_map(|p| match &p.shape {
+                egui::Shape::Text(t) if t.galley.text() == label => Some(t),
+                _ => None,
+            })
+            .unwrap();
+        let format = &t.galley.job.sections[0].format;
+        if cfg!(windows) {
+            assert_eq!(
+                format.font_id.family == egui::FontFamily::Name("Office Bold".into()),
+                bold
+            );
+        }
+        assert_eq!(format.italics, italic);
+        assert_eq!(format.underline.width > 0., underline);
+    }
+}
+
+#[test]
+fn character_style_and_link_boundaries_are_independent() {
+    let xml = r#"<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:p><w:hyperlink r:id="web"><w:r><w:rPr><w:i/></w:rPr><w:t>été</w:t></w:r><w:r><w:t> ici</w:t></w:r></w:hyperlink><w:r><w:rPr><w:b/></w:rPr><w:t> fin</w:t></w:r></w:p></w:document>"#;
+    let book = parse::parse(&archive(&[("word/document.xml",xml),("word/_rels/document.xml.rels",r#"<Relationships><Relationship Id="web" TargetMode="External" Target="https://example.org/"/></Relationships>"#)]), "docx").unwrap();
+    let p = &book.sections[0].paragraphs[0];
+    let runs: Vec<_> = p
+        .runs()
+        .map(|(range, s, url)| (&p.text[range], s.bold, s.italic, url))
+        .collect();
+    assert_eq!(
+        runs,
+        [
+            ("été", false, true, Some("https://example.org/")),
+            (" ici", false, false, Some("https://example.org/")),
+            (" fin", true, false, None)
+        ]
+    );
+}
+
+#[test]
 fn word_links_preserve_run_ranges_and_only_route_external_web_destinations() {
     let bytes = include_bytes!("../../tests/fixtures/docx/links.docx");
     let book = parse::parse(bytes, "docx").unwrap();
@@ -223,8 +314,8 @@ fn word_click_opens_target_in_gpui_browser(cx: &mut gpui::TestAppContext) {
     check_office_link_click(
         cx,
         "docx",
-        include_bytes!("../../tests/fixtures/docx/links.docx"),
-        "office-linked-paragraph-0",
+        include_bytes!("../../tests/fixtures/docx/formatted.docx"),
+        "office-linked-paragraph-5",
         "https://example.org/manual?a=1&b=2",
     );
 }

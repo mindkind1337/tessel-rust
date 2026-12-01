@@ -168,6 +168,10 @@ fn text_page(
     let mut text = String::new();
     let mut links = Vec::new();
     let mut pending_link = None;
+    let mut text_styles = Vec::new();
+    let mut run_start = None;
+    let mut run_style = super::CharacterStyle::default();
+    let mut run_properties = false;
     let mut paragraphs = Vec::new();
     let mut capture = 0usize;
     let mut heading = 0;
@@ -193,6 +197,21 @@ fn text_page(
             Event::Start(e) | Event::Empty(e) => {
                 let n = e.name();
                 let n = n.as_ref();
+                if n == "w:r" && document && !odf && table_depth == 0 && !empty {
+                    run_start = Some(text.len());
+                    run_style = super::CharacterStyle::default();
+                } else if n == "w:rPr" && run_start.is_some() {
+                    run_properties = !empty;
+                } else if run_properties && matches!(n, "w:b" | "w:i" | "w:u") {
+                    let on = !attribute(&e, "w:val").is_some_and(|v| {
+                        matches!(v.to_ascii_lowercase().as_str(), "0" | "false" | "none")
+                    });
+                    match n {
+                        "w:b" => run_style.bold = on,
+                        "w:i" => run_style.italic = on,
+                        _ => run_style.underline = on,
+                    }
+                }
                 if odf && matches!(n, "text:note" | "office:annotation") {
                     if !empty {
                         reader
@@ -251,6 +270,7 @@ fn text_page(
                             heading,
                             list_depth,
                             links: std::mem::take(&mut links),
+                            styles: std::mem::take(&mut text_styles),
                             text: std::mem::take(&mut text),
                         });
                     }
@@ -314,6 +334,19 @@ fn text_page(
             Event::End(e) => {
                 let n = e.name();
                 let n = n.as_ref();
+                if n == "w:rPr" {
+                    run_properties = false;
+                }
+                if n == "w:r"
+                    && let Some(start) = run_start.take()
+                    && start < text.len()
+                    && run_style != super::CharacterStyle::default()
+                {
+                    text_styles.push(super::StyledRange {
+                        range: start..text.len(),
+                        style: run_style,
+                    });
+                }
                 if matches!(n, "text:a" | "w:hyperlink")
                     && let Some((start, target)) = pending_link.take()
                     && start < text.len()
@@ -364,6 +397,7 @@ fn text_page(
                         heading,
                         list_depth,
                         links: std::mem::take(&mut links),
+                        styles: std::mem::take(&mut text_styles),
                         text: std::mem::take(&mut text),
                     });
                     heading = 0;
@@ -401,6 +435,7 @@ fn text_page(
             heading,
             list_depth,
             links,
+            styles: text_styles,
             text,
         });
     }

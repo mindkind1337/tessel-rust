@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "ad9f896",
+  "last_verified_rust_commit": "f86cd06",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -399,6 +399,13 @@
       "completed": "Les liens Word externes conservent leur adresse et leur libellé, même lorsque le texte est réparti entre plusieurs fragments. Le retour à la ligne et le trait d’union insécable de Word sont conservés.",
       "validation": "Comparaison sur le même DOCX dans Vue et Rust. Le test GPUI vérifie l’adresse après un clic. Les destinations locales et les références manquantes restent du texte.",
       "remaining": "Le scénario Word reste ouvert pour la comparaison de mise en forme, notamment le gras et l’italique."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b617",
+      "completed": "Les aperçus Word des deux interfaces Rust conservent le gras, l’italique et le soulignement par fragment de texte, y compris à l’intérieur des liens.",
+      "validation": "Comparaison Vue et Rust sur le même DOCX avec un titre, deux niveaux de liste, un tableau et cinq mots aux styles distincts. Les tests examinent la police et les décorations en mode Compatibilité, les styles transmis à GPUI et la destination ouverte après un clic.",
+      "remaining": "Les autres parcours de documents et la parité visuelle globale restent ouverts."
     }
   ],
   "domains": [
@@ -1171,14 +1178,16 @@
       "domain": "P15",
       "scenario": "Ouvrir un DOCX avec titres, listes imbriquées, tableau et liens.",
       "acceptance": "Comparer les niveaux, styles gras et italiques, sauts de ligne et cellules. Tester un lien Web et un lien fichier rendu en texte.",
-      "implementation_complete": false,
-      "parity_verified": false,
+      "implementation_complete": true,
+      "parity_verified": true,
       "source": "docs/parity/DOCUMENTS.md",
       "current_acceptance_artifacts": [
         "docs/parity/DOCUMENTS.md",
         "tests/fixtures/vue_word_links.spec.js",
         "src/office/tests.rs::word_links_preserve_run_ranges_and_only_route_external_web_destinations",
-        "src/office/tests.rs::word_click_opens_target_in_gpui_browser"
+        "src/office/tests.rs::word_click_opens_target_in_gpui_browser",
+        "src/office/tests.rs::word_formatting_matches_reference_ranges_and_compatibility_paint",
+        "src/office/tests.rs::character_style_and_link_boundaries_are_independent"
       ]
     },
     {

@@ -2675,6 +2675,7 @@ pub fn configure_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     for (name, file) in [
         ("windows-ui", "segoeui.ttf"),
+        ("windows-ui-bold", "segoeuib.ttf"),
         ("windows-emoji", "seguiemj.ttf"),
         ("windows-symbols", "seguisym.ttf"),
     ] {
@@ -2694,6 +2695,9 @@ pub fn configure_fonts(ctx: &egui::Context) {
             name.into(),
             std::sync::Arc::new(egui::FontData::from_owned(bytes)),
         );
+        if name == "windows-ui-bold" {
+            continue;
+        }
         if name == "windows-ui" {
             fonts
                 .families
@@ -2705,6 +2709,13 @@ pub fn configure_fonts(ctx: &egui::Context) {
         for family in [egui::FontFamily::Monospace, egui::FontFamily::Proportional] {
             fonts.families.entry(family).or_default().push(name.into());
         }
+    }
+    if fonts.font_data.contains_key("windows-ui-bold") {
+        let mut fallback = fonts.families[&egui::FontFamily::Proportional].clone();
+        fallback.insert(0, "windows-ui-bold".into());
+        fonts
+            .families
+            .insert(egui::FontFamily::Name("Office Bold".into()), fallback);
     }
     ctx.set_fonts(fonts);
 }
