@@ -593,6 +593,24 @@ impl Chat {
         }
         Some(task_limit_label(reset, french))
     }
+    #[cfg(test)]
+    pub(crate) fn attach_idle_process_for_test(&mut self) {
+        #[cfg(windows)]
+        let mut command = Command::new("more.com");
+        #[cfg(not(windows))]
+        let mut command = Command::new("cat");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        self.rpc = Some(Rpc::spawn(command).unwrap());
+    }
+
     pub fn busy(&self) -> bool {
         self.rpc.is_some() || self.connecting.is_some()
     }

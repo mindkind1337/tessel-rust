@@ -1,4 +1,4 @@
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct Running {
     pub agents: usize,
     pub terminals: usize,
@@ -48,6 +48,116 @@ impl Running {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn quit_confirmation_counts_connected_idle_chat_and_keeps_the_open_question_stable() {
+        use super::super::{Tessel, gpui_bridge::GpuiAction};
+        let dir = tempfile::tempdir().unwrap();
+        let profile = dir.path().join("profile");
+        let mut app = Tessel::new_for_gpui_in_dir(Some(profile.clone()), false, || {});
+        app.apply_gpui_action(GpuiAction::AddProjectPath(dir.path().to_owned()));
+        let path = dir.path().join("notes.txt");
+        std::fs::write(&path, "saved").unwrap();
+        app.open_document_preview(path);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while app.documents.is_empty() {
+            app.poll();
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the local document did not open"
+            );
+            std::thread::yield_now();
+        }
+        app.state.language = crate::i18n::Language::English;
+        assert_eq!(app.documents.len(), 1);
+        #[cfg(windows)]
+        {
+            app.apply_gpui_action(GpuiAction::SelectBrowserTab);
+            assert!(matches!(app.view, super::super::View::Browser));
+        }
+        app.apply_gpui_action(GpuiAction::LaunchCodexChat);
+        assert_eq!(app.chats.len(), 1);
+        assert!(!app.window_close_needs_confirmation());
+        app.chats[0].attach_idle_process_for_test();
+        assert_eq!(app.running_at_quit().agents, 1);
+        assert_eq!(app.running_at_quit().terminals, 0);
+        assert!(app.gpui_open_running_quit());
+        let question = app.gpui_exit_message();
+        assert_eq!(
+            question,
+            "1 agent is running. Quitting stops it. Agent conversations can be resumed later."
+        );
+        app.gpui_toggle_running_quit();
+        let pane = app.chats[0].pane;
+        app.put_session_to_sleep(pane);
+        assert!(!app.running_at_quit().any());
+        assert_eq!(app.gpui_exit_message(), question);
+        app.gpui_close_running_quit(true);
+        assert!(app.gpui_exit_ready());
+        drop(app);
+        let restored = Tessel::new_for_gpui_in_dir(Some(profile), false, || {});
+        assert!(restored.store.is_some() && !restored.state.general_prefs.confirm_quit_running);
+    }
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn quit_confirmation_matches_the_mixed_vue_session_counts() {
+        use super::super::{Launch, Tessel, gpui_bridge::GpuiAction};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        app.apply_gpui_action(GpuiAction::AddProjectPath(dir.path().to_owned()));
+        for provider in [Some("codex"), Some("claude"), None, None, Some("sleeping")] {
+            let (id, _input) = app.install_terminal_find_fixture();
+            if let Some(provider) = provider {
+                let pane = app.sessions.iter_mut().find(|s| s.id == id).unwrap();
+                pane.launch = Launch::Agent(provider.into());
+                if provider == "sleeping" {
+                    app.put_session_to_sleep(id);
+                }
+            }
+        }
+        app.apply_gpui_action(GpuiAction::LaunchCodexChat);
+        app.chats.last_mut().unwrap().attach_idle_process_for_test();
+        app.apply_gpui_action(GpuiAction::LaunchClaudeChat);
+        assert_eq!(app.running_at_quit().agents, 3);
+        assert_eq!(app.running_at_quit().terminals, 2);
+        assert!(app.gpui_open_running_quit());
+        assert!(app.gpui_exit_message().contains("3 agents and 2 terminals"));
+    }
+
+    #[test]
+    fn quit_confirmation_ignores_an_ssh_retry_after_explicit_sleep() {
+        use super::super::{Launch, Tessel};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let project = app.state.add_project(dir.path()).unwrap();
+        let pane = app
+            .new_session_with_history(Some(project), Launch::Shell, None, false, None, None)
+            .unwrap();
+        let session = app.sessions.iter_mut().find(|s| s.id == pane).unwrap();
+        session.launch = Launch::ssh(crate::workspace::Host {
+            alias: "sleep-test".into(),
+            ..Default::default()
+        });
+        session.loading = None;
+        session.terminal = None;
+        let now = std::time::Instant::now();
+        let mut channel = crate::ssh_reconnect::Channel::new(false).unwrap();
+        channel.opened = Some(now);
+        assert!(!session.ssh_retry.due(now, &channel, Some(255)));
+        assert!(session.ssh_retry.pending());
+        assert_eq!(app.running_at_quit().terminals, 1);
+        app.put_session_to_sleep(pane);
+        assert!(!app.window_close_needs_confirmation());
+        assert!(
+            !app.sessions
+                .iter()
+                .find(|s| s.id == pane)
+                .unwrap()
+                .ssh_retry
+                .pending()
+        );
+    }
+
     #[test]
     fn gpui_does_not_apply_a_stale_quit_to_new_edits_or_a_busy_file_operation() {
         use super::super::{Tessel, gpui_bridge::QuitAction};
@@ -127,13 +237,15 @@ mod tests {
                 );
             }
         };
-        app.pending_exit = true;
+        app.begin_quit_prompt();
         click(&mut app, "Don't ask again");
         assert!(app.skip_running_quit_prompt);
         click(&mut app, "Cancel");
         assert!(!app.pending_exit && app.state.general_prefs.confirm_quit_running);
-        app.pending_exit = true;
+        app.begin_quit_prompt();
         click(&mut app, "Don't ask again");
+        let pane = app.sessions[0].id;
+        app.put_session_to_sleep(pane);
         click(&mut app, "Quit");
         assert!(app.allow_exit);
         drop(app);

@@ -842,6 +842,7 @@ pub struct Tessel {
     remaining_close_requests: Vec<u64>,
     pending_exit: bool,
     skip_running_quit_prompt: bool,
+    quit_running_snapshot: Option<quit_confirmation::Running>,
     restore_preview: Option<Workspace>,
     file_action: Option<crate::file_actions::Action>,
     file_action_pending: bool,
@@ -1101,6 +1102,7 @@ impl Tessel {
             remaining_close_requests: Vec::new(),
             pending_exit: false,
             skip_running_quit_prompt: false,
+            quit_running_snapshot: None,
             restore_preview: None,
             file_action: None,
             file_action_pending: false,
@@ -3539,6 +3541,16 @@ impl Tessel {
             }
         }
         running
+    }
+
+    fn begin_quit_prompt(&mut self) {
+        if !self.pending_exit {
+            self.quit_running_snapshot = self
+                .running_sessions_require_confirm()
+                .then(|| self.running_at_quit());
+            self.pending_exit = true;
+            self.skip_running_quit_prompt = false;
+        }
     }
 
     pub(crate) fn window_close_needs_confirmation(&self) -> bool {
@@ -13312,7 +13324,7 @@ impl Tessel {
             let model_busy = self.model_discovery.as_ref().is_some_and(|d| d.active());
             let response = egui::Modal::new(egui::Id::new("close-app")).show(ctx, |ui| {
                 ui.heading(tr("Quit Tessel?"));
-                let running = self.running_at_quit();
+                let running = self.quit_running_snapshot.unwrap_or_else(|| self.running_at_quit());
                 if running.any() {
                     ui.label(running.message(self.state.language == crate::i18n::Language::French));
                 }
@@ -13323,7 +13335,7 @@ impl Tessel {
                     "There are unsaved files or sessions. Closing ends sessions."
                     }));
                 }
-                if self.running_sessions_require_confirm() {
+                if self.quit_running_snapshot.is_some() || self.running_sessions_require_confirm() {
                     ui.checkbox(&mut self.skip_running_quit_prompt, tr("Don't ask again"));
                 }
                 let running_only = running.any()
@@ -13387,6 +13399,7 @@ impl Tessel {
     }
     fn cancel_quit_prompt(&mut self) {
         self.pending_exit = false;
+        self.quit_running_snapshot = None;
         self.skip_running_quit_prompt = false;
         self.floating.cancel_exit();
     }
@@ -14497,6 +14510,7 @@ impl Tessel {
         }
         if let Some(session) = self.sessions.iter_mut().find(|s| s.id == id) {
             session.terminal = None;
+            session.ssh_retry = Default::default();
             session.loading = None;
             session.restarting = None;
             session.profile_migration = None;
@@ -15496,7 +15510,7 @@ impl eframe::App for Tessel {
                 {
                     self.native_terminals.picker = None;
                 }
-                self.pending_exit = true;
+                self.begin_quit_prompt();
             }
         }
         self.toolbar_menu_open = false;

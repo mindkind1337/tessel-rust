@@ -13,7 +13,7 @@ Référence Vue `36f02bab`. Les tests indiqués utilisent des données de test. 
 
 ## Fermeture de Compatibility
 
-Une demande de fermeture limitée aux sessions en activité affiche le nombre d’agents et de terminaux, en français ou en anglais. Le test de la boîte de dialogue clique sur la case et sur Annuler, rouvre la boîte, puis clique sur la case et sur Quitter. Il rouvre le stockage du profil pour vérifier la préférence enregistrée. Les fichiers modifiés et les opérations en attente conservent leurs contrôles de fermeture propres. P01-03 reste ouvert pour la comparaison des différents types de sessions.
+Une demande de fermeture limitée aux sessions en activité affiche le nombre d’agents et de terminaux, en français ou en anglais. Le test de la boîte de dialogue clique sur la case et sur Annuler, rouvre la boîte, puis clique sur la case et sur Quitter. Il rouvre le stockage du profil pour vérifier la préférence enregistrée. Les fichiers modifiés et les opérations en attente conservent leurs contrôles de fermeture propres.
 
 ## Fermeture de la fenêtre principale GPUI
 
@@ -24,3 +24,7 @@ La croix et la demande de fermeture du système passent par la même vérificati
 GPUI affiche le nombre de sessions, la case « Ne plus demander » et les boutons Annuler et Quitter. Le test de fenêtre `running_quit_checkbox_cancels_then_persists_after_confirm` passe par le gestionnaire de fermeture système, coche la case, annule, puis vérifie que la fenêtre reste ouverte et que la case repart décochée. Après confirmation, il rouvre le profil et vérifie la préférence sur disque. La référence `quitConfirm.spec.js` exerce la même règle et la transmission de la valeur par le composant Vue. Le test de Compatibility clique sur les contrôles de sa boîte de dialogue et rouvre également le profil.
 
 Pour P01-05, le test Rust `quit_confirmation_localizes_counts_and_resume_notice` et la suite Vue `quitConfirm.spec.js` vérifient le même texte pour un agent en anglais, un terminal en français, et trois agents avec six terminaux dans les deux langues. Les tests de fermeture GPUI et Compatibility complètent cette comparaison en vérifiant la préférence après réouverture du profil.
+
+### Décompte des sessions lors de la fermeture
+
+Le scénario P01-03 compare les totaux de `countRunning` dans Vue au décompte commun à Compatibility et GPUI. Le cas mixte comporte deux agents en terminal, deux terminaux, un chat connecté entre deux commandes et des panneaux endormis ou déconnectés. Les deux versions annoncent trois agents et deux terminaux. Un test distinct ouvre un fichier et un onglet navigateur, puis vérifie qu’un chat déconnecté ne déclenche aucune confirmation et qu’un chat connecté à un processus de test en déclenche une. Les terminaux déjà arrêtés et une reconnexion SSH mise en veille sont également couverts. La confirmation conserve le décompte initial et respecte le choix coché lorsque le dernier processus s’arrête pendant la lecture.

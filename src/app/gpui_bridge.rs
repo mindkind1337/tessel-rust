@@ -1555,8 +1555,7 @@ impl Tessel {
         {
             return false;
         }
-        self.pending_exit = true;
-        self.skip_running_quit_prompt = false;
+        self.begin_quit_prompt();
         true
     }
 
@@ -1573,19 +1572,19 @@ impl Tessel {
         let remember = self.skip_running_quit_prompt;
         self.cancel_quit_prompt();
         if confirmed && self.gpui_exit_actions().contains(&QuitAction::Quit) {
-            let action = if remember && self.running_sessions_require_confirm() {
-                QuitAction::Remember
-            } else {
-                QuitAction::Quit
-            };
-            self.gpui_finish_exit(action);
+            self.skip_running_quit_prompt = remember;
+            let ctx = self.gpui_extra.dummy_egui_ctx.clone();
+            self.finish_exit(&ctx);
         }
     }
 
     pub(crate) fn gpui_exit_message(&self) -> String {
         let french = self.state.language == crate::i18n::Language::French;
         let mut lines = Vec::new();
-        let running = self.running_at_quit();
+        let running = self
+            .quit_running_snapshot
+            .filter(|_| self.pending_exit)
+            .unwrap_or_else(|| self.running_at_quit());
         if running.any() {
             lines.push(running.message(french));
         }
@@ -1984,6 +1983,7 @@ impl Tessel {
             remaining_close_requests: Vec::new(),
             pending_exit: false,
             skip_running_quit_prompt: false,
+            quit_running_snapshot: None,
             restore_preview: None,
             file_action: None,
             file_action_pending: false,
