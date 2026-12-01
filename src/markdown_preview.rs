@@ -150,7 +150,7 @@ impl Markdown {
     }
 }
 
-fn embedded_image(src: &str) -> Option<egui::ColorImage> {
+pub(crate) fn embedded_image(src: &str) -> Option<eframe::egui::ColorImage> {
     use base64::Engine;
     let (header, data) = src.strip_prefix("data:image/")?.split_once(',')?;
     let mut fields = header.split(';');

@@ -3915,3 +3915,86 @@ fn ssh_pasted_endpoint_blur_and_submit_match_vue(cx: &mut gpui::TestAppContext) 
         .unwrap();
     }
 }
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let url = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+    let window=cx.add_window(|_,cx|{
+        let mut root=super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")),false,cx);
+        let app=&mut root.app;
+        app.synthetic_native_profiles(dir.path());
+        app.apply_gpui_action(GpuiAction::AddProjectPath(dir.path().into()));
+        app.apply_gpui_action(GpuiAction::LaunchCodexChat);
+        let pane=app.gpui_snapshot(960.,640.,4.).tiles[0].session_id;
+        let _rx=app.gpui_chat_sender_for_test(pane);
+        app.inject_codex_history_for_test(pane,&json!({"data":[{"item":{"id":"fixture","type":"userMessage","content":[{"type":"text","text":"Gallery"},{"type":"image","url":url},{"type":"image","url":url}]}}]}));
+        root
+    });
+    let snapshot = |root: &mut super::TesselGpuiRoot| {
+        root.app.poll_for_gpui();
+        root.app.gpui_snapshot(960., 640., 4.).tiles[0]
+            .native_chat
+            .clone()
+            .unwrap()
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let state = window
+            .update(cx, |root, _, cx| {
+                let s = snapshot(root);
+                cx.notify();
+                s
+            })
+            .unwrap();
+        if state.images[&0][0].thumbnail.is_some() {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let trigger = visual.debug_bounds("chat-image-chip-0-0").unwrap();
+    visual.simulate_click(trigger.center(), Default::default());
+    loop {
+        let state = window
+            .update(cx, |root, _, cx| {
+                let s = snapshot(root);
+                cx.notify();
+                s
+            })
+            .unwrap();
+        if state
+            .image_viewer
+            .as_ref()
+            .and_then(|v| v.pixels.as_ref())
+            .is_some()
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "thumbnail did not open"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    cx.refresh().unwrap();
+    cx.simulate_keystrokes(window.into(), "right");
+    assert_eq!(
+        window
+            .update(cx, |root, _, _| snapshot(root)
+                .image_viewer
+                .unwrap()
+                .position)
+            .unwrap(),
+        2
+    );
+    cx.simulate_keystrokes(window.into(), "escape");
+    assert!(
+        window
+            .update(cx, |root, _, _| snapshot(root).image_viewer.is_none())
+            .unwrap()
+    );
+}

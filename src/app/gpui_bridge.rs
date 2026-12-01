@@ -1017,6 +1017,7 @@ pub(crate) enum GpuiAction {
     ChatInterrupt(u64),
     ChatNewConversation(u64),
     ChatLoadOlder(u64),
+    ChatImage(u64, crate::chat::images::Action),
     ApplyNativeChatEdit {
         pane_id: u64,
         instance_id: u64,
@@ -3085,6 +3086,15 @@ impl Tessel {
         self.remote.hold_input_fixture()
     }
 
+    #[cfg(all(test, windows, feature = "visual-test"))]
+    pub(crate) fn inject_codex_history_for_test(&mut self, pane: u64, history: &serde_json::Value) {
+        self.chats
+            .iter_mut()
+            .find(|c| c.pane == pane)
+            .unwrap()
+            .hydrate_history(history);
+    }
+
     #[cfg(all(test, feature = "visual-test"))]
     pub(crate) fn inject_codex_frame_for_test(&mut self, pane: u64, frame: serde_json::Value) {
         self.ensure_native_chat_instances();
@@ -3198,6 +3208,30 @@ impl Tessel {
                 .question_state(index),
             _ => None,
         }
+    }
+
+    pub(crate) fn gpui_chat_image_key(&mut self, key: &str) -> bool {
+        use crate::chat::images::Action;
+        let Some(pane) = self
+            .active_session
+            .filter(|id| self.gpui_chat_input_allowed(*id))
+        else {
+            return false;
+        };
+        let Some(chat) = self.chats.iter_mut().find(|c| c.pane == pane) else {
+            return false;
+        };
+        let Some(id) = chat.gallery.viewer.as_ref().map(|v| v.chip.id) else {
+            return false;
+        };
+        let action = match key {
+            "escape" => Action::Close(id),
+            "left" => Action::Step(id, false),
+            "right" => Action::Step(id, true),
+            _ => return false,
+        };
+        chat.gallery.apply(action);
+        true
     }
 
     pub(crate) fn gpui_chat_input_allowed(&self, pane_id: u64) -> bool {
@@ -6690,6 +6724,13 @@ impl Tessel {
                 self.cancel_owner_task_pane(pane_id);
                 if let Some(c) = self.claude_chats.iter_mut().find(|c| c.pane == pane_id) {
                     c.gpui_new_conversation();
+                }
+            }
+            GpuiAction::ChatImage(pane_id, action) => {
+                if self.gpui_chat_input_allowed(pane_id)
+                    && let Some(chat) = self.chats.iter_mut().find(|c| c.pane == pane_id)
+                {
+                    chat.gallery.apply(action);
                 }
             }
             GpuiAction::ChatLoadOlder(pane_id) => {

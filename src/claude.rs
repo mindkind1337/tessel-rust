@@ -258,6 +258,8 @@ impl Chat {
             composer_id: self.composer_id,
             composer: self.composer.clone(),
             messages: self.transcript.iter().cloned().collect(),
+            images: Default::default(),
+            image_viewer: None,
             approval,
             questions,
             questions_can_submit,

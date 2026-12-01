@@ -15,6 +15,7 @@ use std::{
 pub(crate) mod blocks;
 pub(crate) mod citations;
 pub(crate) mod composer;
+pub(crate) mod images;
 mod questions;
 pub use questions::QuestionView;
 
@@ -44,6 +45,8 @@ pub struct NativeChatViewSnapshot {
     pub composer_id: u64,
     pub composer: String,
     pub messages: Vec<(String, String)>,
+    pub images: std::collections::BTreeMap<usize, Vec<images::Chip>>,
+    pub image_viewer: Option<images::Viewer>,
     pub approval: Option<NativeChatApprovalView>,
     pub questions: Vec<QuestionView>,
     pub questions_can_submit: bool,
@@ -223,6 +226,7 @@ pub struct Chat {
     composer: String,
     transcript: VecDeque<(String, String)>,
     history: VecDeque<(String, String)>,
+    pub(crate) gallery: images::Gallery,
     history_cursor: Option<String>,
     history_unavailable: bool,
     history_seen: std::collections::HashSet<String>,
@@ -362,6 +366,7 @@ impl Chat {
             composer: String::new(),
             transcript: VecDeque::new(),
             history: VecDeque::new(),
+            gallery: Default::default(),
             history_cursor: None,
             history_unavailable: false,
             history_seen: Default::default(),
@@ -427,7 +432,7 @@ impl Chat {
         }
         if let Err(e)=self.request("thread/items/list",json!({"threadId":self.thread_id,"limit":40,"sortDirection":"desc","cursor":self.history_cursor})) {self.error=e;}
     }
-    fn hydrate_history(&mut self, result: &Value) {
+    pub(crate) fn hydrate_history(&mut self, result: &Value) {
         self.history_cursor = result
             .get("nextCursor")
             .and_then(Value::as_str)
@@ -484,6 +489,9 @@ impl Chat {
                     self.error =
                         "History display limit reached; older records remain in Codex.".into();
                     break;
+                }
+                if kind == "userMessage" {
+                    self.gallery.record(self.history.len(), &item["content"]);
                 }
                 self.history.push_front((role.into(), text));
             }
@@ -1032,6 +1040,7 @@ impl Chat {
                 }
                 self.transcript.clear();
                 self.history.clear();
+                self.gallery = Default::default();
                 self.history_seen.clear();
                 self.history_cursor = None;
                 self.items.clear();
@@ -1085,7 +1094,7 @@ impl Chat {
         self.rpc.as_ref().map(|r| r.child.id())
     }
     pub fn poll(&mut self) -> bool {
-        let mut changed = false;
+        let mut changed = self.gallery.poll();
         if let Some(result) = self
             .connecting
             .as_ref()
@@ -1242,17 +1251,48 @@ impl Chat {
             self.history_page();
         }
         let available = (ui.available_height() - 130.0).max(80.0);
+        let chips = self.gallery.chips(self.history.len());
+        let mut image_action = None;
         let jump_id = ui.make_persistent_id(("jump-latest", self.composer_id));
         let scroll = egui::ScrollArea::vertical()
             .max_height(available)
             .stick_to_bottom(true)
             .show(ui, |ui| {
-                for (role, text) in self.history.iter().chain(self.transcript.iter()) {
+                for (i, (role, text)) in self
+                    .history
+                    .iter()
+                    .chain(self.transcript.iter())
+                    .enumerate()
+                {
+                    if let Some(images) = chips.get(&i) {
+                        ui.horizontal_wrapped(|ui| {
+                            for image in images {
+                                let clicked = if let Some(pixels) = &image.thumbnail {
+                                    ui.add(
+                                        egui::Image::new(pixels.egui(ui))
+                                            .sense(egui::Sense::click()),
+                                    )
+                                    .on_hover_text(&image.label)
+                                    .clicked()
+                                } else {
+                                    ui.add_enabled(image.available, egui::Button::new(&image.label))
+                                        .clicked()
+                                };
+                                if clicked {
+                                    image_action = Some(images::Action::Open(image.id));
+                                }
+                            }
+                        });
+                    }
                     citations::show_message(ui, role, role, text, &mut clicked);
                     ui.separator();
                 }
                 crate::chat::citations::apply_latest(ui, jump_id);
             });
+        if let Some(action) = image_action {
+            self.gallery.apply(action);
+        }
+        self.gallery.show(ui.ctx());
         crate::chat::citations::latest_control(ui, &scroll, jump_id);
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Model (empty = configured)"));
@@ -1354,6 +1394,8 @@ impl Chat {
             composer_id: self.composer_id,
             composer: self.composer.clone(),
             messages,
+            images: self.gallery.chips(self.history.len()),
+            image_viewer: self.gallery.viewer.clone(),
             approval,
             questions,
             questions_can_submit,
@@ -1974,6 +2016,55 @@ mod tests {
         assert_eq!(params["model"], "pane-model");
         assert_eq!(params["effort"], "high");
         assert_eq!(params["threadId"], "resumed-thread");
+    }
+
+    #[test]
+    fn codex_history_image_gallery_keeps_order_pixels_and_original_size() {
+        use images::Action;
+        let mut chat = Chat::new(9, ".".into());
+        let first = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='256'%20height='32'%3E%3Crect%20width='256'%20height='32'%20fill='red'/%3E%3C/svg%3E";
+        let second = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+        let item = json!({"item":{"id":"u","type":"userMessage","content":[{"type":"text","text":"Compare"},{"type":"image","url":first},{"type":"localImage","path":"missing/sample.png"},{"type":"input_image","image_url":{"url":second}}]}});
+        chat.hydrate_history(&json!({"data":[item.clone()],"nextCursor":"next"}));
+        let initial = chat.gpui_snapshot();
+        let ids: Vec<_> = initial.images[&0].iter().map(|image| image.id).collect();
+        assert_eq!(initial.messages[0].1, "Compare");
+        assert!(!initial.images[&0][1].available);
+        assert_eq!(initial.images[&0][1].label, "sample.png");
+        chat.hydrate_history(
+            &json!({"data":[item,{"item":{"id":"older","type":"agentMessage","text":"previous"}}]}),
+        );
+        assert_eq!(chat.gpui_snapshot().images[&1][0].id, ids[0]);
+        chat.gallery.apply(Action::Open(ids[0]));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            chat.poll();
+            let snap = chat.gpui_snapshot();
+            if snap.images[&1][2].thumbnail.is_some()
+                && snap.image_viewer.as_ref().unwrap().pixels.is_some()
+            {
+                assert_eq!(
+                    snap.images[&1][0].thumbnail.as_ref().unwrap().size,
+                    [128, 16]
+                );
+                let v = snap.image_viewer.unwrap();
+                assert_eq!(v.pixels.unwrap().size, [256, 32]);
+                assert_eq!((v.position, v.count), (1, 2));
+                break;
+            }
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(5));
+        }
+        chat.gallery.apply(Action::Zoom(ids[0]));
+        assert!(chat.gallery.viewer.as_ref().unwrap().original_size);
+        chat.gallery.apply(Action::Step(ids[0], false));
+        chat.gallery.apply(Action::Close(ids[0]));
+        assert_eq!(chat.gallery.viewer.as_ref().unwrap().chip.id, ids[2]);
+        chat.gallery.apply(Action::Step(ids[2], true));
+        assert_eq!(chat.gallery.viewer.as_ref().unwrap().chip.id, ids[0]);
+        chat.gallery.apply(Action::Close(ids[0]));
+        assert!(chat.gallery.viewer.is_none());
+        assert!(!format!("{:?}", chat.gpui_snapshot()).contains("base64"));
     }
 
     #[test]

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "3f228d9",
+  "last_verified_rust_commit": "da0a136",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-240-595984",
     "area": "Visionneuse des images du chat",
-    "status": "Vérifier le parcours Vue des images disponibles en mémoire et raccorder les miniatures du chat à la visionneuse Rust."
+    "status": "Miniatures et galerie des images incorporées dans les messages utilisateur de l’historique Codex. Restent les actions de copie, enregistrement et ouverture en onglet ainsi que les autres sources de pièces jointes."
   },
   "reports": [
     {
@@ -476,6 +476,13 @@
       "completed": "Les aperçus Markdown locaux affichent les images du projet et les images incorporées. Une image cliquable ouvre le document lié tout en conservant le document source.",
       "validation": "Comparaison Chromium, neuf tests Rust filtrés sur Markdown, vérification des pixels et de la navigation, texte alternatif, modification du brouillon et seuils de taille.",
       "remaining": "Les images relatives servies via SSH ou Live Share et la visionneuse des pièces jointes du chat restent ouvertes."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b628",
+      "completed": "Les messages utilisateur de l’historique Codex conservent leurs images incorporées. Les deux interfaces offrent des miniatures et une galerie par message.",
+      "validation": "Comparaison de deux pièces jointes dans Chromium, test Rust de pagination, dimensions, zoom et navigation, et test de la fenêtre GPUI.",
+      "remaining": "P15-09 reste ouvert pour les commandes de la galerie et les autres sources de pièces jointes."
     }
   ],
   "domains": [
@@ -1344,7 +1351,10 @@
         "docs/parity/DOCUMENTS.md",
         "tests/fixtures/vue_image_viewer.mjs",
         "src/gpui_ui/tests.rs::tall_image_fits_the_local_viewport_and_the_margin_has_no_download_menu",
-        "src/app.rs::compatibility_image_viewer_toggles_pixels_and_returns_to_document"
+        "src/app.rs::compatibility_image_viewer_toggles_pixels_and_returns_to_document",
+        "tests/fixtures/vue_chat_image_gallery.mjs",
+        "src/chat.rs::codex_history_image_gallery_keeps_order_pixels_and_original_size",
+        "src/gpui_ui/tests.rs::history_image_gallery_click_and_escape"
       ]
     },
     {

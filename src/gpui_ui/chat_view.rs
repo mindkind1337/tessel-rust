@@ -218,6 +218,9 @@ pub(crate) fn render_native_chat_pane_body(
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
+    if let Some(viewer) = &chat.image_viewer {
+        return image_viewer(pane_id, viewer, french, tokens, cx);
+    }
     let composer_id = chat.composer_id;
     let provider_title = if chat.provider == "claude" {
         if french {
@@ -431,6 +434,57 @@ pub(crate) fn render_native_chat_pane_body(
                                     .copied_message
                                     .is_some_and(|(id, idx, _)| (id, idx) == key);
                                 header.child(copy_message_button(key, body, copied, french, cx))
+                            }),
+                    )
+                    .children(
+                        chat.images
+                            .get(&msg_idx)
+                            .into_iter()
+                            .flatten()
+                            .enumerate()
+                            .map(|(image_index, chip)| {
+                                let id = chip.id;
+                                div()
+                                    .id(("chat-image-chip", id))
+                                    .debug_selector(move || {
+                                        format!("chat-image-chip-{msg_idx}-{image_index}")
+                                    })
+                                    .text_color(if chip.available {
+                                        tokens.accent
+                                    } else {
+                                        tokens.text
+                                    })
+                                    .when(chip.available, |el| {
+                                        el.cursor_pointer().on_click(cx.listener(
+                                            move |root, _, window, cx| {
+                                                root.dispatch(
+                                                    GpuiAction::FocusSession(pane_id),
+                                                    cx,
+                                                );
+                                                root.focus_handle.focus(window, cx);
+                                                root.dispatch(
+                                                    GpuiAction::ChatImage(
+                                                        pane_id,
+                                                        crate::chat::images::Action::Open(id),
+                                                    ),
+                                                    cx,
+                                                );
+                                            },
+                                        ))
+                                    })
+                                    .child(
+                                        if let Some(p) = &chip.thumbnail
+                                            && let Some(native) = p.gpui()
+                                        {
+                                            gpui::img(native)
+                                                .w(px(p.size[0] as f32))
+                                                .h(px(p.size[1] as f32))
+                                                .into_any_element()
+                                        } else {
+                                            SharedString::from(chip.label.clone())
+                                                .into_any_element()
+                                        },
+                                    )
                             }),
                     )
                     .children(
@@ -746,6 +800,91 @@ pub(crate) fn render_native_chat_pane_body(
                         .child(if french { "Envoyer" } else { "Send" }),
                 ),
         )
+        .into_any_element()
+}
+
+fn image_viewer(
+    pane: u64,
+    viewer: &crate::chat::images::Viewer,
+    french: bool,
+    tokens: &GpuiThemeTokens,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> gpui::AnyElement {
+    use crate::chat::images::Action;
+    let id = viewer.chip.id;
+    let header = div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(SharedString::from(viewer.chip.label.clone()))
+        .when(viewer.count > 1, |el| {
+            el.children([("←", false), ("→", true)].map(|(label, forward)| {
+                div()
+                    .id(label)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |root, _, _, cx| {
+                        root.dispatch(GpuiAction::ChatImage(pane, Action::Step(id, forward)), cx)
+                    }))
+                    .child(label)
+            }))
+            .child(format!("{} / {}", viewer.position, viewer.count))
+        })
+        .when_some(viewer.pixels.as_ref(), |el, p| {
+            el.child(format!("{} × {}", p.size[0], p.size[1]))
+        })
+        .child(
+            div()
+                .id("chat-image-close")
+                .debug_selector(|| "chat-image-close".into())
+                .cursor_pointer()
+                .on_click(cx.listener(move |root, _, _, cx| {
+                    root.dispatch(GpuiAction::ChatImage(pane, Action::Close(id)), cx)
+                }))
+                .child(if french { "Fermer" } else { "Close" }),
+        );
+    let mut view = div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(tokens.surface)
+        .text_color(tokens.text)
+        .child(header);
+    if let Some(p) = &viewer.pixels
+        && let Some(image) = p.gpui()
+    {
+        let picture = super::editor_view::preview_image_pixels(image)
+            .id("chat-image-zoom")
+            .debug_selector(|| "chat-image-zoom".into())
+            .cursor_pointer()
+            .on_click(cx.listener(move |root, _, _, cx| {
+                root.dispatch(GpuiAction::ChatImage(pane, Action::Zoom(id)), cx)
+            }));
+        view = if viewer.original_size {
+            view.child(
+                div()
+                    .id("chat-image-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_scroll()
+                    .child(picture.w(px(p.size[0] as f32)).h(px(p.size[1] as f32))),
+            )
+        } else {
+            view.child(super::editor_view::fitted_preview_image(picture, p.size))
+        };
+    } else {
+        view = view.child(if viewer.failed {
+            if french {
+                "Image illisible."
+            } else {
+                "Image could not be read."
+            }
+        } else if french {
+            "Chargement…"
+        } else {
+            "Loading…"
+        });
+    }
+    view.into_any_element()
 }
 
 fn render_approval_card(

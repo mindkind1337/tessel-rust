@@ -2,7 +2,7 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 7,
+    "To do": 8,
     "Doing": 23,
     "Review": 17,
     "Done": 243
@@ -42,6 +42,11 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
+    },
+    {
+      "state": "To do",
+      "id": "task-256-856485",
+      "title": "Pièces jointes du chat : copier les pixels, enregistrer l’original et ouvrir une copie dans un onglet image (P15-09)"
     },
     {
       "state": "Doing",

@@ -1,0 +1,346 @@
+use eframe::egui;
+use serde_json::Value;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, OnceLock},
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chip {
+    pub id: u64,
+    pub label: String,
+    pub available: bool,
+    pub thumbnail: Option<Arc<Pixels>>,
+}
+
+struct Image {
+    chip: Chip,
+    data: Option<Arc<str>>,
+}
+
+pub struct Pixels {
+    pub id: u64,
+    pub size: [usize; 2],
+    decoded: egui::ColorImage,
+    native: OnceLock<Option<Arc<gpui::RenderImage>>>,
+    texture: OnceLock<egui::TextureHandle>,
+}
+impl std::fmt::Debug for Pixels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pixels")
+            .field("id", &self.id)
+            .field("size", &self.size)
+            .finish()
+    }
+}
+impl PartialEq for Pixels {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+impl Eq for Pixels {}
+impl Pixels {
+    pub fn gpui(&self) -> Option<Arc<gpui::RenderImage>> {
+        self.native
+            .get_or_init(|| crate::gpui_pixels::from_color_image(&self.decoded))
+            .clone()
+    }
+    pub(super) fn egui(&self, ui: &egui::Ui) -> &egui::TextureHandle {
+        self.texture.get_or_init(|| {
+            ui.ctx()
+                .load_texture("chat-image", self.decoded.clone(), Default::default())
+        })
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Viewer {
+    pub chip: Chip,
+    pub original_size: bool,
+    pub pixels: Option<Arc<Pixels>>,
+    pub failed: bool,
+    pub position: usize,
+    pub count: usize,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Action {
+    Open(u64),
+    Close(u64),
+    Zoom(u64),
+    Step(u64, bool),
+}
+
+#[derive(Default)]
+pub struct Gallery {
+    // Positions are counted from the newest history entry; prepending older pages preserves them.
+    rows: BTreeMap<usize, Vec<Image>>,
+    retained_bytes: usize,
+    pub viewer: Option<Viewer>,
+    pending: Option<crate::native_connection::Pending<Pixels>>,
+    thumbnails: std::collections::VecDeque<(u64, Arc<str>)>,
+    loading_thumb: Option<crate::native_connection::Pending<Pixels>>,
+    scheduled: usize,
+}
+impl Gallery {
+    pub fn record(&mut self, position: usize, content: &Value) {
+        let Some(parts) = content.as_array() else {
+            return;
+        };
+        let mut images = Vec::new();
+        for part in parts {
+            if !matches!(
+                part["type"].as_str(),
+                Some(
+                    "image" | "Image" | "localImage" | "LocalImage" | "local_image" | "input_image"
+                )
+            ) {
+                continue;
+            }
+            if images.len() >= 32 {
+                break;
+            }
+            let url = part["image_url"]
+                .as_str()
+                .or_else(|| part["image_url"]["url"].as_str())
+                .or_else(|| part["url"].as_str());
+            let data = url
+                .filter(|s| {
+                    s.starts_with("data:image/")
+                        && s.len() <= 16 * 1024 * 1024 - self.retained_bytes
+                })
+                .map(Arc::<str>::from);
+            self.retained_bytes += data.as_ref().map_or(0, |d| d.len());
+            let name = part["path"]
+                .as_str()
+                .and_then(|s| s.rsplit(['/', '\\']).next())
+                .filter(|s| !s.is_empty());
+            let label = name
+                .map(|s| s.chars().take(160).collect())
+                .unwrap_or_else(|| format!("Image #{}", images.len() + 1));
+            let id = super::next_input_id();
+            if let Some(bytes) = &data
+                && self.scheduled < 256
+            {
+                self.scheduled += 1;
+                self.thumbnails.push_back((id, bytes.clone()));
+            }
+            images.push(Image {
+                chip: Chip {
+                    id,
+                    thumbnail: None,
+                    label,
+                    available: data.is_some(),
+                },
+                data,
+            });
+        }
+        if !images.is_empty() {
+            self.rows.insert(position, images);
+        }
+    }
+    pub fn chips(&self, history_len: usize) -> BTreeMap<usize, Vec<Chip>> {
+        self.rows
+            .iter()
+            .filter_map(|(i, v)| {
+                Some((
+                    history_len.checked_sub(i + 1)?,
+                    v.iter().map(|a| a.chip.clone()).collect(),
+                ))
+            })
+            .collect()
+    }
+    pub fn apply(&mut self, action: Action) {
+        match action {
+            Action::Open(id) => {
+                let Some(row) = self
+                    .rows
+                    .values()
+                    .find(|r| r.iter().any(|i| i.chip.id == id))
+                else {
+                    return;
+                };
+                let entries: Vec<_> = row.iter().filter(|i| i.chip.available).collect();
+                let Some((position, image)) =
+                    entries.iter().enumerate().find(|(_, i)| i.chip.id == id)
+                else {
+                    return;
+                };
+                let Some(data) = image.data.clone() else {
+                    return;
+                };
+                self.pending = crate::native_connection::Pending::start(move || {
+                    let decoded =
+                        crate::markdown_preview::embedded_image(&data).ok_or("Unreadable image")?;
+                    Ok(Pixels {
+                        id,
+                        size: decoded.size,
+                        decoded,
+                        native: OnceLock::new(),
+                        texture: OnceLock::new(),
+                    })
+                })
+                .ok();
+                self.viewer = Some(Viewer {
+                    chip: image.chip.clone(),
+                    original_size: false,
+                    pixels: None,
+                    failed: self.pending.is_none(),
+                    position: position + 1,
+                    count: entries.len(),
+                });
+            }
+            Action::Step(id, forward) => {
+                let Some(v) = self
+                    .viewer
+                    .as_ref()
+                    .filter(|v| v.chip.id == id && v.count > 1)
+                else {
+                    return;
+                };
+                let next = if forward {
+                    v.position % v.count
+                } else {
+                    (v.position + v.count - 2) % v.count
+                };
+                let target = self
+                    .rows
+                    .values()
+                    .find(|r| r.iter().any(|i| i.chip.id == id))
+                    .and_then(|r| r.iter().filter(|i| i.chip.available).nth(next))
+                    .map(|i| i.chip.id);
+                if let Some(target) = target {
+                    self.apply(Action::Open(target));
+                }
+            }
+            Action::Zoom(id) => {
+                if let Some(v) = self.viewer.as_mut().filter(|v| v.chip.id == id) {
+                    v.original_size = !v.original_size;
+                }
+            }
+            Action::Close(id) => {
+                if self.viewer.as_ref().is_some_and(|v| v.chip.id == id) {
+                    self.viewer = None;
+                    self.pending = None;
+                }
+            }
+        }
+    }
+    pub fn poll(&mut self) -> bool {
+        let mut changed = false;
+        if let Some(done) = self
+            .loading_thumb
+            .as_ref()
+            .and_then(crate::native_connection::Pending::poll)
+        {
+            self.loading_thumb = None;
+            if let Ok(p) = done
+                && let Some(img) = self.rows.values_mut().flatten().find(|i| i.chip.id == p.id)
+            {
+                img.chip.thumbnail = Some(Arc::new(p));
+                changed = true;
+            }
+        }
+        if self.loading_thumb.is_none()
+            && let Some((id, data)) = self.thumbnails.pop_front()
+        {
+            self.loading_thumb = crate::native_connection::Pending::start(move || {
+                let original =
+                    crate::markdown_preview::embedded_image(&data).ok_or("Unreadable image")?;
+                let [w, h] = original.size;
+                let factor = (128. / w as f32).min(96. / h as f32).min(1.);
+                let size = [
+                    ((w as f32 * factor).round() as usize).max(1),
+                    ((h as f32 * factor).round() as usize).max(1),
+                ];
+                let mut small = Vec::with_capacity(size[0] * size[1]);
+                for y in 0..size[1] {
+                    for x in 0..size[0] {
+                        small.push(original[(x * w / size[0], y * h / size[1])]);
+                    }
+                }
+                Ok(Pixels {
+                    id,
+                    size,
+                    decoded: egui::ColorImage::new(size, small),
+                    native: OnceLock::new(),
+                    texture: OnceLock::new(),
+                })
+            })
+            .ok();
+        }
+        let Some(result) = self
+            .pending
+            .as_ref()
+            .and_then(crate::native_connection::Pending::poll)
+        else {
+            return changed;
+        };
+        self.pending = None;
+        if let Some(v) = self.viewer.as_mut() {
+            match result {
+                Ok(p) => v.pixels = Some(Arc::new(p)),
+                Err(_) => v.failed = true,
+            }
+        }
+        true
+    }
+    pub fn show(&mut self, ctx: &egui::Context) {
+        let Some(v) = &self.viewer else {
+            return;
+        };
+        let id = v.chip.id;
+        let mut action = None;
+        let modal = egui::Modal::new(egui::Id::new(("chat-image", id))).show(ctx, |ui| {
+            ui.set_max_size(ctx.content_rect().size() * 0.85);
+            ui.horizontal(|ui| {
+                ui.label(&v.chip.label);
+                if v.count > 1 {
+                    if ui.button("←").clicked() || ui.input(|i| i.key_pressed(egui::Key::ArrowLeft))
+                    {
+                        action = Some(Action::Step(id, false));
+                    }
+                    ui.label(format!("{} / {}", v.position, v.count));
+                    if ui.button("→").clicked()
+                        || ui.input(|i| i.key_pressed(egui::Key::ArrowRight))
+                    {
+                        action = Some(Action::Step(id, true));
+                    }
+                }
+                if let Some(p) = &v.pixels {
+                    ui.label(format!("{} × {}", p.size[0], p.size[1]));
+                }
+                if ui.button(crate::i18n::tr("Close")).clicked() {
+                    action = Some(Action::Close(id));
+                }
+            });
+            if let Some(p) = &v.pixels {
+                let tex = p.egui(ui);
+                let response = if v.original_size {
+                    egui::ScrollArea::both()
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::Image::new(tex)
+                                    .fit_to_exact_size(tex.size_vec2())
+                                    .sense(egui::Sense::click()),
+                            )
+                        })
+                        .inner
+                } else {
+                    crate::files::show_fitted_image(ui, tex)
+                };
+                if response.clicked() {
+                    action = Some(Action::Zoom(id));
+                }
+            } else if v.failed {
+                ui.label(crate::i18n::tr("Image could not be read."));
+            } else {
+                ui.spinner();
+            }
+        });
+        if modal.should_close() {
+            action = Some(Action::Close(id));
+        }
+        if let Some(action) = action {
+            self.apply(action);
+        }
+    }
+}

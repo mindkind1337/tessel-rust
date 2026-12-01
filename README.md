@@ -6,6 +6,7 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 
 ## Features
 
+- Resumed Codex chat messages display thumbnails for images embedded in their history. Click a thumbnail to view the original dimensions, use the arrows to move between images in that message, and close the viewer to return to the conversation. Local path-only references display their file name.
 - A new workspace follows your system language. Choose English or French in Settings to keep that language across restarts, or select System to follow the first supported language in your system preferences again.
 
 - The desktop opens maximized. A fresh workspace starts with six shell panes, the project list on the left and the right sidebar closed. Restore the window to use the 1280 × 800 starting size, then resize it down to 640 × 400 logical pixels.

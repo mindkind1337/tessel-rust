@@ -1757,10 +1757,12 @@ impl Render for TesselGpuiRoot {
             .filter(|pane| {
                 snapshot.center_mode == GpuiCenterMode::WorkGrid
                     && !self.app.gpui_has_open_modal()
-                    && snapshot
-                        .tiles
-                        .iter()
-                        .any(|t| t.session_id == *pane && t.native_chat.is_some())
+                    && snapshot.tiles.iter().any(|t| {
+                        t.session_id == *pane
+                            && t.native_chat
+                                .as_ref()
+                                .is_some_and(|chat| chat.image_viewer.is_none())
+                    })
             })
             .map(|_| target);
         if self.chat_inputs.focused(window, cx).is_some()
@@ -2197,12 +2199,28 @@ impl Render for TesselGpuiRoot {
             .filter(|_| snapshot.center_mode == GpuiCenterMode::DocumentEditor)
             .filter_map(|doc| doc.markdown.as_ref())
             .flat_map(|md| md.presented());
+        let chat_pixels = snapshot
+            .tiles
+            .iter()
+            .filter_map(|t| t.native_chat.as_ref())
+            .flat_map(|chat| {
+                chat.images
+                    .values()
+                    .flatten()
+                    .filter_map(|c| c.thumbnail.as_ref()?.gpui())
+                    .chain(
+                        chat.image_viewer
+                            .as_ref()
+                            .and_then(|v| v.pixels.as_ref()?.gpui()),
+                    )
+            });
         for retired in self.presented_images.replace(
             media
                 .into_iter()
                 .chain(pages)
                 .chain(guest_image)
-                .chain(inline),
+                .chain(inline)
+                .chain(chat_pixels),
         ) {
             cx.drop_image(retired, Some(window));
         }
@@ -2249,6 +2267,16 @@ impl Render for TesselGpuiRoot {
             .text_color(tokens.text)
             .font_family(ui_font_family())
             .on_action(cx.listener(linear_view::submit))
+            .capture_key_down(cx.listener(|root, event: &KeyDownEvent, window, cx| {
+                let key = &event.keystroke;
+                if key.modifiers == gpui::Modifiers::default()
+                    && root.app.gpui_chat_image_key(&key.key)
+                {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    cx.notify();
+                }
+            }))
             .capture_key_down(cx.listener(quit_dialog::handle_key))
             .capture_key_down(cx.listener(modal_query_input::find_settings))
             .on_key_down(cx.listener(Self::handle_key_down))
