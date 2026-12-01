@@ -35,7 +35,7 @@ lines += ["", "## Dernière livraison", "", plan["reports"][-1]["completed"], ""
 for row in board["open"]:
     lines.append(f"| {row['id']} | {row['title']} | {states[row['state']]} |")
 lines += ["", "## Scénarios et critères restants", "",
-          "[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
+          "[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
           "[Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)", "",
           "Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.", "",
           "| Domaine | Scénarios inventoriés | Implémentations confirmées | Comparaisons validées | Critère à couvrir |",

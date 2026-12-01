@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 190/234 (81.2 %) |
-| Domaines avec un premier inventaire de scénarios | 10/20 (50 %) |
+| Cartes clôturées dans le tableau de Hopper | 192/236 (81.4 %) |
+| Domaines avec un premier inventaire de scénarios | 11/20 (55 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Une limite confirmée par Claude natif apparaît sur ses cartes en cours et permet le relais à une autre conversation. Le tableau ignore les simples avertissements et cesse de proposer le relais après l’heure de reprise connue. Le suivi compte 117 scénarios dans 10 domaines.
+Un terminal d’agent qui affiche une limite de quota reconnue peut céder sa carte à une conversation native disponible. Le suivi lit les dix dernières lignes de l’écran actif et conserve la position de défilement. Treize parcours de fichiers distants portent l’inventaire à 130 scénarios dans onze domaines.
 
-Les exemples synthétiques couvrent les fenêtres de quota, les avertissements, la reprise, le tour échoué et le transfert vers Codex lorsque le second Claude est lui aussi limité. Les trois suites de référence Vue totalisent 52 tests.
+Les tests Rust couvrent les messages de quota, quatre formats de reprise, les lignes périmées, le défilement et le transfert depuis un terminal simulant Gemini vers Codex.
 
 ## Travail ouvert
 
@@ -81,7 +81,7 @@ Les exemples synthétiques couvrent les fenêtres de quota, les avertissements, 
 
 ## Scénarios et critères restants
 
-[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
@@ -95,7 +95,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Layout | 9 | 1 | 1/9 (11%) | Persistent grid; project switching retains sessions |
 | Agent terminals | 9 | 0 | 0/9 (0%) | Detect installed CLIs; project cwd; no invented provider flags |
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
-| Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
+| Remote filesystem | 13 | 0 | 0/13 (0%) | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
 | Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
@@ -229,5 +229,18 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P12-10](docs/parity/NATIVE_CHAT.md) | Déplacer un travail Claude en arrière-plan. | À confirmer | À vérifier |
 | [P12-11](docs/parity/NATIVE_CHAT.md) | Recevoir une trame Claude illisible, puis la fin du tour. | À confirmer | À vérifier |
 | [P12-12](docs/parity/NATIVE_CHAT.md) | Afficher les commandes et capacités annoncées par le fournisseur. | À confirmer | À vérifier |
+| [P09-01](docs/parity/REMOTE_FILES.md) | Parcourir le dossier personnel de l’hôte avant d’ajouter un projet. | À confirmer | À vérifier |
+| [P09-02](docs/parity/REMOTE_FILES.md) | Initialiser ou cloner un projet dans le dossier choisi. | À confirmer | À vérifier |
+| [P09-03](docs/parity/REMOTE_FILES.md) | Déplier une chaîne de dossiers dans l’explorateur. | À confirmer | À vérifier |
+| [P09-04](docs/parity/REMOTE_FILES.md) | Consulter et enregistrer un fichier modifié sur le serveur. | À confirmer | À vérifier |
+| [P09-05](docs/parity/REMOTE_FILES.md) | Créer, renommer, déplacer et supprimer des entrées distantes. | À confirmer | À vérifier |
+| [P09-06](docs/parity/REMOTE_FILES.md) | Déposer un fichier local dans un dossier distant. | À confirmer | À vérifier |
+| [P09-07](docs/parity/REMOTE_FILES.md) | Chercher par nom et par contenu dans une copie de travail partielle. | À confirmer | À vérifier |
+| [P09-08](docs/parity/REMOTE_FILES.md) | Actualiser un fichier ou un projet après une modification sur l’hôte. | À confirmer | À vérifier |
+| [P09-09](docs/parity/REMOTE_FILES.md) | Traiter une racine annoncée vide par le service distant. | À confirmer | À vérifier |
+| [P09-10](docs/parity/REMOTE_FILES.md) | Annuler une demande de connexion, puis rouvrir les fichiers. | À confirmer | À vérifier |
+| [P09-11](docs/parity/REMOTE_FILES.md) | Consulter les fichiers pendant une opération d’agent sur le même hôte. | À confirmer | À vérifier |
+| [P09-12](docs/parity/REMOTE_FILES.md) | Télécharger depuis un projet SSH partagé en tant qu’invité. | À confirmer | À vérifier |
+| [P09-13](docs/parity/REMOTE_FILES.md) | Rechercher et sauvegarder un fichier distant en tant qu’invité. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

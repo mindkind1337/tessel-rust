@@ -1232,6 +1232,71 @@ mod tests {
     }
 
     #[test]
+    fn terminal_limit_card_hands_off_only_while_the_live_screen_reports_a_limit() {
+        use crate::tasks_board_panel::TasksBoardAction as Action;
+        let (_temp, mut app, spec) = fixture(Provider::Codex);
+        let project = spec.project;
+        let pane = app
+            .new_session_with_history(
+                Some(project),
+                Provider::Codex.launch(),
+                None,
+                false,
+                None,
+                None,
+            )
+            .unwrap();
+        let rx = synthetic_chat(
+            &mut app,
+            Provider::Codex,
+            pane,
+            project,
+            spec.source.clone(),
+        );
+        let source = app
+            .new_session_with_history(
+                Some(project),
+                Provider::Codex.launch(),
+                None,
+                false,
+                None,
+                None,
+            )
+            .unwrap();
+        let session = app.sessions.iter_mut().find(|s| s.id == source).unwrap();
+        session.launch = Launch::Agent("gemini".into());
+        let mut terminal = crate::terminal::Terminal::spawn().unwrap();
+        terminal.process_output(b"Quota exceeded");
+        assert!(terminal.refresh_agent_limit());
+        assert!(!terminal.refresh_agent_limit());
+        session.terminal = Some(terminal);
+        app.apply_tasks_board_action(project, Action::Add("Continue from terminal".into()));
+        let id = app.state.tasks.last().unwrap().id;
+        app.apply_tasks_board_action(project, Action::Move { id, column: 1 });
+        app.apply_tasks_board_action(
+            project,
+            Action::Assign {
+                id,
+                pane: Some(source),
+            },
+        );
+        assert!(app.apply_tasks_board_action(project, Action::Handoff { id, pane: source }));
+        assert_eq!(rx.try_recv().unwrap()["method"], "turn/start");
+        assert_eq!(app.state.tasks.last().unwrap().timeline.pane_id, Some(pane));
+        let terminal = app
+            .sessions
+            .iter_mut()
+            .find(|s| s.id == source)
+            .unwrap()
+            .terminal
+            .as_mut()
+            .unwrap();
+        terminal.process_output(b"\x1b[2J");
+        assert!(terminal.refresh_agent_limit());
+        assert!(!app.task_limit_notices(Some(project)).contains_key(&source));
+    }
+
+    #[test]
     fn claude_limit_handoff_skips_a_second_denied_conversation() {
         use crate::tasks_board_panel::TasksBoardAction as Action;
         let (_temp, mut app, spec) = fixture(Provider::Claude);

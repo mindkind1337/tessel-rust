@@ -593,6 +593,9 @@ impl Session {
             let was_exited = t.exited();
             t.poll();
             changed |= was_exited != t.exited();
+            if matches!(&self.launch, Launch::Agent(_)) {
+                changed |= t.refresh_agent_limit();
+            }
             if let Some(channel) = &t.ssh_channel {
                 let was_pending = self.ssh_retry.pending();
                 if self
@@ -9076,6 +9079,17 @@ impl Tessel {
                     .iter()
                     .filter(|chat| Some(chat.project) == project)
                     .filter_map(|chat| Some((chat.pane, chat.task_limit_notice(french)?))),
+            )
+            .chain(
+                self.sessions
+                    .iter()
+                    .filter(|session| {
+                        session.project == project && matches!(&session.launch, Launch::Agent(_))
+                    })
+                    .filter_map(|session| {
+                        let reset = session.terminal.as_ref()?.limit_reset.as_deref()?;
+                        Some((session.id, crate::chat::task_limit_label(reset, french)))
+                    }),
             )
             .collect()
     }

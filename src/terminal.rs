@@ -327,6 +327,8 @@ pub struct Terminal {
     model_runtime: crate::pane_model_runtime::Runtime,
     model_screen_present: bool,
     output_revision: u64,
+    limit_revision: Option<(u64, (u16, u16))>,
+    pub(crate) limit_reset: Option<String>,
     last_output_at: Option<std::time::Instant>,
     size: (u16, u16),
     #[cfg(test)]
@@ -1097,6 +1099,21 @@ impl Terminal {
         self.viewport().select_text(selection.start, selection.end)
     }
 
+    pub(crate) fn refresh_agent_limit(&mut self) -> bool {
+        if self.exited {
+            return self.limit_reset.take().is_some();
+        }
+        let revision = (self.output_revision, self.parser.screen().size());
+        if self.limit_revision == Some(revision) {
+            return false;
+        }
+        self.limit_revision = Some(revision);
+        let next = crate::terminal_limit::observe(&mut self.parser);
+        let changed = self.limit_reset != next;
+        self.limit_reset = next;
+        changed
+    }
+
     fn visible_text(&self) -> String {
         self.viewport().contents()
     }
@@ -1349,6 +1366,8 @@ impl Terminal {
             model_runtime: crate::pane_model_runtime::Runtime::default(),
             model_screen_present: false,
             output_revision: 0,
+            limit_revision: None,
+            limit_reset: None,
             last_output_at: None,
             size: (30, 100),
             #[cfg(test)]
@@ -1386,7 +1405,7 @@ impl Terminal {
         }
     }
 
-    fn process_output(&mut self, bytes: &[u8]) {
+    pub(crate) fn process_output(&mut self, bytes: &[u8]) {
         if let Some(channel) = &mut self.ssh_channel {
             channel.observe(bytes);
         }

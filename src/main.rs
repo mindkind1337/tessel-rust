@@ -219,6 +219,7 @@ pub mod teams_ui;
 pub mod terminal;
 pub mod terminal_exit;
 mod terminal_layout;
+mod terminal_limit;
 mod terminal_model;
 #[cfg(windows)]
 pub mod tessel_sync;

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "f923012",
+  "last_verified_rust_commit": "87cca4b",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -217,6 +217,13 @@
       "completed": "Une limite confirmée par Claude natif apparaît sur ses cartes en cours et permet le relais à une autre conversation. Le tableau ignore les simples avertissements et cesse de proposer le relais après l’heure de reprise connue. Le suivi compte 117 scénarios dans 10 domaines.",
       "validation": "Les exemples synthétiques couvrent les fenêtres de quota, les avertissements, la reprise, le tour échoué et le transfert vers Codex lorsque le second Claude est lui aussi limité. Les trois suites de référence Vue totalisent 52 tests.",
       "remaining": "La détection des limites dans les terminaux, les autres fournisseurs et la validation avec des services réels restent ouverts."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b587",
+      "completed": "Un terminal d’agent qui affiche une limite de quota reconnue peut céder sa carte à une conversation native disponible. Le suivi lit les dix dernières lignes de l’écran actif et conserve la position de défilement. Treize parcours de fichiers distants portent l’inventaire à 130 scénarios dans onze domaines.",
+      "validation": "Les tests Rust couvrent les messages de quota, quatre formats de reprise, les lignes périmées, le défilement et le transfert depuis un terminal simulant Gemini vers Codex.",
+      "remaining": "Restent la prise en compte des hooks du fournisseur, les règles personnalisées, l’expiration à heure fixe des avis du terminal et la validation en session fournisseur réelle."
     }
   ],
   "domains": [
@@ -1499,6 +1506,123 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P09-01",
+      "domain": "P09",
+      "scenario": "Parcourir le dossier personnel de l’hôte avant d’ajouter un projet.",
+      "acceptance": "Vérifier les dossiers masqués, leur ordre et le retour d’erreur distinct pour un fichier et un dossier manquant.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-02",
+      "domain": "P09",
+      "scenario": "Initialiser ou cloner un projet dans le dossier choisi.",
+      "acceptance": "Comparer les chemins créés et le refus de réutiliser un dossier non vide.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-03",
+      "domain": "P09",
+      "scenario": "Déplier une chaîne de dossiers dans l’explorateur.",
+      "acceptance": "Vérifier le regroupement des lectures, les dossiers en premier et le masquage de .git.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-04",
+      "domain": "P09",
+      "scenario": "Consulter et enregistrer un fichier modifié sur le serveur.",
+      "acceptance": "Comparer la sauvegarde atomique avec version attendue et la conservation de la version concurrente en cas de conflit.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-05",
+      "domain": "P09",
+      "scenario": "Créer, renommer, déplacer et supprimer des entrées distantes.",
+      "acceptance": "Vérifier les noms spéciaux, les collisions, le refus de déplacer un dossier dans lui-même et la corbeille de l’hôte.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-06",
+      "domain": "P09",
+      "scenario": "Déposer un fichier local dans un dossier distant.",
+      "acceptance": "Comparer les octets reçus et le refus d’écraser un fichier ou un dossier déjà présent.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-07",
+      "domain": "P09",
+      "scenario": "Chercher par nom et par contenu dans une copie de travail partielle.",
+      "acceptance": "Comparer les correspondances littérales et la recherche sous un dossier à caractères accentués.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-08",
+      "domain": "P09",
+      "scenario": "Actualiser un fichier ou un projet après une modification sur l’hôte.",
+      "acceptance": "Vérifier les chemins signalés par le suivi et l’actualisation lorsque plusieurs dossiers sont ouverts.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-09",
+      "domain": "P09",
+      "scenario": "Traiter une racine annoncée vide par le service distant.",
+      "acceptance": "Comparer la vérification secondaire et le choix du transport suivant pour un dossier réellement vide et pour un résultat incomplet.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-10",
+      "domain": "P09",
+      "scenario": "Annuler une demande de connexion, puis rouvrir les fichiers.",
+      "acceptance": "Comparer le délai avant la prochaine sollicitation automatique et la reprise immédiate demandée par l’utilisateur.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-11",
+      "domain": "P09",
+      "scenario": "Consulter les fichiers pendant une opération d’agent sur le même hôte.",
+      "acceptance": "Vérifier que la vérification de l’agent peut répondre pendant une lecture de fichiers et que la connexion initiale ne demande les identifiants qu’une fois.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-12",
+      "domain": "P09",
+      "scenario": "Télécharger depuis un projet SSH partagé en tant qu’invité.",
+      "acceptance": "Comparer les octets pour les fichiers binaires et vides, et vérifier la réutilisation de la connexion ouverte de l’hôte.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P09-13",
+      "domain": "P09",
+      "scenario": "Rechercher et sauvegarder un fichier distant en tant qu’invité.",
+      "acceptance": "Comparer le filtrage des chemins ignorés, des liens et dépôts imbriqués, puis le refus d’une sauvegarde avec une version périmée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/REMOTE_FILES.md"
     }
   ],
   "visual_checkpoint": {
