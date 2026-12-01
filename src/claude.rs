@@ -38,6 +38,8 @@ pub struct Chat {
     pub(crate) task_completion: crate::task_completion::Watch,
     composer_id: u64,
     composer: String,
+    first_row: usize,
+    pub(crate) gallery: crate::chat::images::Gallery,
     transcript: VecDeque<(String, String)>,
     approvals: VecDeque<Approval>,
     questions: Option<questions::Questions>,
@@ -114,6 +116,23 @@ fn bounded(text: &str) -> String {
     }
     format!("{}\n[display truncated]", &text[..end])
 }
+fn image_message_text(parts: &[Value]) -> String {
+    let mut text = String::new();
+    for part in parts
+        .iter()
+        .filter(|p| p["type"] == "text")
+        .filter_map(|p| p["text"].as_str())
+    {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(part);
+        if text.len() >= TEXT_LIMIT {
+            break;
+        }
+    }
+    bounded(&text)
+}
 impl Chat {
     #[cfg(feature = "visual-test")]
     pub fn fixture(project: u64, cwd: PathBuf) -> Self {
@@ -167,6 +186,8 @@ impl Chat {
             task_completion: Default::default(),
             composer_id: crate::chat::next_input_id(),
             composer: String::new(),
+            first_row: 0,
+            gallery: Default::default(),
             transcript: VecDeque::new(),
             approvals: VecDeque::new(),
             questions: None,
@@ -258,8 +279,8 @@ impl Chat {
             composer_id: self.composer_id,
             composer: self.composer.clone(),
             messages: self.transcript.iter().cloned().collect(),
-            images: Default::default(),
-            image_viewer: None,
+            images: self.gallery.live_chips(self.first_row),
+            image_viewer: self.gallery.viewer.clone(),
             approval,
             questions,
             questions_can_submit,
@@ -389,6 +410,8 @@ impl Chat {
             self.saved_session = None;
             self.resume.clear();
             self.transcript.clear();
+            self.gallery = Default::default();
+            self.first_row = 0;
         }
     }
 
@@ -522,6 +545,16 @@ impl Chat {
         }
         self.frame(value);
     }
+    fn record_images(&mut self, row: usize, parts: &[Value]) {
+        let skipped = self.gallery.record_claude(self.first_row + row, parts);
+        if skipped > 0 {
+            let text = &mut self.transcript[row].1;
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(&format!("+{skipped} {}", tr("additional images")));
+        }
+    }
     fn push(&mut self, role: &str, text: &str) {
         let displayed = if role == "Claude" {
             bounded(text)
@@ -533,6 +566,8 @@ impl Chat {
             || self.transcript.iter().map(|r| r.1.len()).sum::<usize>() > 2 * 1024 * 1024
         {
             self.transcript.pop_front();
+            self.gallery.forget(self.first_row);
+            self.first_row += 1;
             self.stream_row = self.stream_row.and_then(|i| i.checked_sub(1));
         }
     }
@@ -811,6 +846,23 @@ impl Chat {
                     }
                 }
             }
+            "user" if self.active => {
+                let content = &value["message"]["content"];
+                if let Some(parts) = content.as_array() {
+                    if parts.iter().any(|p| p["type"] == "image") {
+                        self.push("You", &image_message_text(parts));
+                        self.record_images(self.transcript.len() - 1, parts);
+                    }
+                    for tool in parts.iter().filter(|p| p["type"] == "tool_result") {
+                        if let Some(blocks) = tool["content"].as_array()
+                            && blocks.iter().any(|p| p["type"] == "image")
+                        {
+                            self.push("Tool", &image_message_text(blocks));
+                            self.record_images(self.transcript.len() - 1, blocks);
+                        }
+                    }
+                }
+            }
             "assistant" if self.active => {
                 if value["error"] == "rate_limit" && self.usage_limit.is_none() {
                     self.usage_limit = Some(ClaudeLimit { reset_at: None });
@@ -839,13 +891,23 @@ impl Chat {
                     });
                 self.task_completion
                     .message(if text_only { &text } else { "" });
-                if !text.is_empty() {
-                    if value["message"]["id"].as_str() == self.stream_id.as_deref()
-                        && let Some(row) = self.stream_row.and_then(|i| self.transcript.get_mut(i))
+                let content = &value["message"]["content"];
+                let has_images = content
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|p| p["type"] == "image"));
+                if !text.is_empty() || has_images {
+                    let row = if value["message"]["id"].as_str() == self.stream_id.as_deref()
+                        && let Some(index) = self.stream_row
+                        && let Some(row) = self.transcript.get_mut(index)
                     {
                         row.1 = bounded(&text);
+                        index
                     } else {
                         self.push("Claude", &text);
+                        self.transcript.len() - 1
+                    };
+                    if has_images {
+                        self.record_images(row, content.as_array().unwrap());
                     }
                 }
                 self.stream_row = None;
@@ -890,7 +952,8 @@ impl Chat {
         }
     }
     pub fn poll(&mut self) -> bool {
-        let mut changed = self.expire_usage_limit(chrono::Utc::now().timestamp());
+        let gallery_changed = self.gallery.poll();
+        let mut changed = gallery_changed | self.expire_usage_limit(chrono::Utc::now().timestamp());
         if let Some(result) = self
             .connecting
             .as_ref()
@@ -999,6 +1062,8 @@ impl Chat {
                         self.saved_session = None;
                         self.resume.clear();
                         self.transcript.clear();
+                        self.gallery = Default::default();
+                        self.first_row = 0;
                     }
                 },
             );
@@ -1060,18 +1125,29 @@ impl Chat {
                 }
             }
         }
+        let images = self.gallery.live_chips(self.first_row);
+        let mut action = None;
         let jump_id = ui.make_persistent_id(("jump-latest", self.composer_id));
         let scroll = egui::ScrollArea::vertical()
             .id_salt(("claude-chat", self.project))
             .stick_to_bottom(true)
             .max_height((ui.available_height() - 100.0).max(80.0))
             .show(ui, |ui| {
-                for (role, text) in &self.transcript {
+                for (row, (role, text)) in self.transcript.iter().enumerate() {
+                    if let Some(chips) = images.get(&row)
+                        && let Some(click) = crate::chat::images::show_chips(ui, chips)
+                    {
+                        action = Some(click);
+                    }
                     crate::chat::citations::show_message(ui, role, tr(role), text, &mut clicked);
                     ui.separator();
                 }
                 crate::chat::citations::apply_latest(ui, jump_id);
             });
+        if let Some(action) = action {
+            self.gallery.apply(action);
+        }
+        self.gallery.show(ui.ctx());
         crate::chat::citations::latest_control(ui, &scroll, jump_id);
         let can_interrupt = self.can_interrupt_from_composer();
         let keys = ui

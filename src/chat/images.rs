@@ -14,6 +14,7 @@ pub struct Chip {
 }
 
 struct Image {
+    thumbnail_scheduled: bool,
     chip: Chip,
     data: Option<Arc<str>>,
 }
@@ -101,6 +102,26 @@ pub struct Gallery {
     loading_thumb: Option<crate::native_connection::Pending<Pixels>>,
     scheduled: usize,
 }
+pub(crate) fn show_chips(ui: &mut egui::Ui, images: &[Chip]) -> Option<Action> {
+    let mut image_action = None;
+    ui.horizontal_wrapped(|ui| {
+        for image in images {
+            let clicked = if let Some(pixels) = &image.thumbnail {
+                ui.add(egui::Image::new(pixels.egui(ui)).sense(egui::Sense::click()))
+                    .on_hover_text(&image.label)
+                    .clicked()
+            } else {
+                ui.add_enabled(image.available, egui::Button::new(&image.label))
+                    .clicked()
+            };
+            if clicked {
+                image_action = Some(Action::Open(image.id));
+            }
+        }
+    });
+    image_action
+}
+
 impl Gallery {
     pub fn record(&mut self, position: usize, content: &Value) {
         let Some(parts) = content.as_array() else {
@@ -138,13 +159,15 @@ impl Gallery {
                 .map(|s| s.chars().take(160).collect())
                 .unwrap_or_else(|| format!("Image #{}", images.len() + 1));
             let id = super::next_input_id();
+            let thumbnail_scheduled = data.is_some() && self.scheduled < 256;
             if let Some(bytes) = &data
-                && self.scheduled < 256
+                && thumbnail_scheduled
             {
                 self.scheduled += 1;
                 self.thumbnails.push_back((id, bytes.clone()));
             }
             images.push(Image {
+                thumbnail_scheduled,
                 chip: Chip {
                     id,
                     thumbnail: None,
@@ -156,6 +179,105 @@ impl Gallery {
         }
         if !images.is_empty() {
             self.rows.insert(position, images);
+        }
+    }
+    pub fn record_claude(&mut self, position: usize, parts: &[Value]) -> usize {
+        use base64::{
+            Engine,
+            engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
+        };
+        let mut normalized = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut skipped = 0;
+        for part in parts.iter().filter(|p| p["type"] == "image") {
+            if normalized.len() == 4 {
+                skipped += 1;
+                continue;
+            }
+            let parsed = (|| {
+                let (mime, raw) = match part.get("source") {
+                    Some(src) if src["type"] == "base64" => {
+                        (src["media_type"].as_str(), src["data"].as_str()?)
+                    }
+                    None => (part["mimeType"].as_str(), part["data"].as_str()?),
+                    _ => return None,
+                };
+                if !matches!(
+                    mime,
+                    None | Some("" | "image/png" | "image/gif" | "image/jpeg" | "image/webp")
+                ) {
+                    return None;
+                }
+                let mut encoded = Vec::new();
+                for b in raw.bytes().filter(|b| !b.is_ascii_whitespace()) {
+                    if encoded.len() >= (2usize * 1024 * 1024).div_ceil(3) * 4 {
+                        return None;
+                    }
+                    encoded.push(match b {
+                        b'-' => b'+',
+                        b'_' => b'/',
+                        other => other,
+                    });
+                }
+                let bytes = STANDARD
+                    .decode(&encoded)
+                    .or_else(|_| STANDARD_NO_PAD.decode(&encoded))
+                    .ok()?;
+                if bytes.len() > 2 * 1024 * 1024 {
+                    return None;
+                }
+                let (mime, ext) = match image::guess_format(&bytes).ok()? {
+                    image::ImageFormat::Png => ("image/png", "png"),
+                    image::ImageFormat::Gif => ("image/gif", "gif"),
+                    image::ImageFormat::Jpeg => ("image/jpeg", "jpg"),
+                    image::ImageFormat::WebP => ("image/webp", "webp"),
+                    _ => return None,
+                };
+                Some((bytes, mime, ext))
+            })();
+            let Some((bytes, mime, ext)) = parsed else {
+                skipped += 1;
+                continue;
+            };
+            if seen.contains(&bytes) {
+                continue;
+            }
+            let url = format!("data:{mime};base64,{}", STANDARD.encode(&bytes));
+            seen.insert(bytes);
+            let mut name = format!("image.{ext}");
+            for n in 2.. {
+                if !normalized.iter().any(|p: &Value| p["path"] == name) {
+                    break;
+                }
+                name = format!("image-{n}.{ext}");
+            }
+            normalized.push(serde_json::json!({"type":"image","url":url,"path":name}));
+        }
+        self.record(position, &Value::Array(normalized));
+        skipped
+    }
+
+    pub fn live_chips(&self, first: usize) -> BTreeMap<usize, Vec<Chip>> {
+        self.rows
+            .range(first..)
+            .map(|(position, images)| {
+                (
+                    position - first,
+                    images.iter().map(|i| i.chip.clone()).collect(),
+                )
+            })
+            .collect()
+    }
+    pub fn forget(&mut self, position: usize) {
+        if let Some(images) = self.rows.remove(&position) {
+            for image in images {
+                self.retained_bytes -= image.data.as_ref().map_or(0, |data| data.len());
+                self.thumbnails.retain(|(id, _)| *id != image.chip.id);
+                if image.thumbnail_scheduled {
+                    self.scheduled = self.scheduled.saturating_sub(1);
+                }
+                self.apply(Action::Close(image.chip.id));
+            }
         }
     }
     pub fn chips(&self, history_len: usize) -> BTreeMap<usize, Vec<Chip>> {

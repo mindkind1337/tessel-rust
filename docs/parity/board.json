@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 23,
     "Review": 17,
-    "Done": 244
+    "Done": 245
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-257-539300",
-      "title": "Galerie du chat Claude : associer les images intégrées aux messages et aux résultats d’outils puis vérifier leur affichage dans les deux interfaces"
+      "id": "task-258-189312",
+      "title": "Afficher les images des outils Codex en direct et dans l’historique, avec légendes et sans base64 dans le texte"
     },
     {
       "state": "Doing",

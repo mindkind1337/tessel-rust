@@ -6,7 +6,30 @@ use std::{
     sync::mpsc::{self, Receiver, SyncSender},
     thread,
 };
-const MAX_FRAME: usize = 2 * 1024 * 1024;
+const MAX_FRAME: usize = 64 * 1024 * 1024;
+fn read_frame(reader: &mut impl BufRead, limit: usize) -> Result<Value, String> {
+    loop {
+        let mut bytes = Vec::new();
+        let length = reader
+            .by_ref()
+            .take((limit + 1) as u64)
+            .read_until(b'\n', &mut bytes)
+            .map_err(|_| "Claude output pipe failed")?;
+        if length == 0 {
+            return Err("Claude process closed the connection".into());
+        }
+        if length > limit {
+            if bytes.last() != Some(&b'\n') {
+                reader
+                    .skip_until(b'\n')
+                    .map_err(|_| "Claude output pipe failed")?;
+            }
+            continue;
+        }
+        return serde_json::from_slice(&bytes).map_err(|_| "Invalid JSON frame from Claude".into());
+    }
+}
+
 pub(super) fn executable() -> Option<PathBuf> {
     for directory in std::env::split_paths(&std::env::var_os("PATH")?) {
         for relative in if cfg!(windows) {
@@ -120,7 +143,8 @@ impl Transport {
         let mut stdin = child.stdin.take().ok_or("No Claude input pipe")?;
         let stdout = child.stdout.take().ok_or("No Claude output pipe")?;
         let (writer, rx) = mpsc::sync_channel::<Value>(32);
-        let (tx, reader) = mpsc::sync_channel(32);
+        // Bound the backlog when multiple attachment frames arrive in a burst.
+        let (tx, reader) = mpsc::sync_channel(1);
         thread::spawn(move || {
             while let Ok(value) = rx.recv() {
                 let Ok(mut bytes) = serde_json::to_vec(&value) else {
@@ -135,18 +159,7 @@ impl Transport {
         thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             loop {
-                let mut bytes = Vec::new();
-                let result = match reader
-                    .by_ref()
-                    .take((MAX_FRAME + 1) as u64)
-                    .read_until(b'\n', &mut bytes)
-                {
-                    Ok(0) => Err("Claude process closed the connection".into()),
-                    Ok(_) if bytes.len() > MAX_FRAME => Err("Claude frame exceeded 2 MiB".into()),
-                    Ok(_) => serde_json::from_slice(&bytes)
-                        .map_err(|_| "Invalid JSON frame from Claude".into()),
-                    Err(_) => Err("Claude output pipe failed".into()),
-                };
+                let result = read_frame(&mut reader, MAX_FRAME);
                 let failed = result.is_err();
                 if tx.send(result).is_err() || failed {
                     break;
@@ -228,6 +241,23 @@ impl Drop for Job {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn gallery_frame_accepts_large_attachments_and_recovers_at_the_next_line() {
+        let payload = serde_json::json!({"data":"A".repeat(2 * 1024 * 1024 + 1)});
+        let input = serde_json::to_vec(&payload).unwrap();
+        assert_eq!(
+            super::read_frame(&mut &input[..], super::MAX_FRAME).unwrap(),
+            payload
+        );
+        for first in ["123456789\n", "1234567890\n", "12345678901234567890\n"] {
+            let text = format!("{first}true\n");
+            assert_eq!(
+                super::read_frame(&mut text.as_bytes(), 9).unwrap(),
+                serde_json::json!(true)
+            );
+        }
+    }
+
     use super::*;
     #[test]
     fn model_effort_and_resume_do_not_weaken_permissions() {

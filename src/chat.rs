@@ -1264,25 +1264,10 @@ impl Chat {
                     .chain(self.transcript.iter())
                     .enumerate()
                 {
-                    if let Some(images) = chips.get(&i) {
-                        ui.horizontal_wrapped(|ui| {
-                            for image in images {
-                                let clicked = if let Some(pixels) = &image.thumbnail {
-                                    ui.add(
-                                        egui::Image::new(pixels.egui(ui))
-                                            .sense(egui::Sense::click()),
-                                    )
-                                    .on_hover_text(&image.label)
-                                    .clicked()
-                                } else {
-                                    ui.add_enabled(image.available, egui::Button::new(&image.label))
-                                        .clicked()
-                                };
-                                if clicked {
-                                    image_action = Some(images::Action::Open(image.id));
-                                }
-                            }
-                        });
+                    if let Some(images) = chips.get(&i)
+                        && let Some(action) = images::show_chips(ui, images)
+                    {
+                        image_action = Some(action);
                     }
                     citations::show_message(ui, role, role, text, &mut clicked);
                     ui.separator();

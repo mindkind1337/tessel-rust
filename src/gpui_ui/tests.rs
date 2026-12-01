@@ -3919,6 +3919,17 @@ fn ssh_pasted_endpoint_blur_and_submit_match_vue(cx: &mut gpui::TestAppContext) 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
 fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
+    check_image_gallery(cx, false);
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn claude_tool_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
+    check_image_gallery(cx, true);
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+fn check_image_gallery(cx: &mut gpui::TestAppContext, claude: bool) {
     let dir = tempfile::tempdir().unwrap();
     let url = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
     let window=cx.add_window(|_,cx|{
@@ -3926,10 +3937,19 @@ fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
         let app=&mut root.app;
         app.synthetic_native_profiles(dir.path());
         app.apply_gpui_action(GpuiAction::AddProjectPath(dir.path().into()));
-        app.apply_gpui_action(GpuiAction::LaunchCodexChat);
+        app.apply_gpui_action(if claude { GpuiAction::LaunchClaudeChat } else { GpuiAction::LaunchCodexChat });
         let pane=app.gpui_snapshot(960.,640.,4.).tiles[0].session_id;
         let _rx=app.gpui_chat_sender_for_test(pane);
+        if claude {
+            let composer = app.gpui_chat_composer(pane).unwrap().0;
+            app.apply_gpui_action(GpuiAction::ApplyNativeChatEdit {pane_id:pane,instance_id:composer,base:String::new(),text:"begin".into()});
+            app.apply_gpui_action(GpuiAction::NativeChatSend {pane_id:pane,instance_id:composer,text:"begin".into()});
+            let image = json!({"type":"image","mimeType":"image/gif","data":url.split_once(',').unwrap().1});
+            let second = json!({"type":"image","data":"R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOwA=","mimeType":"image/gif"});
+            app.inject_claude_frame_for_test(pane,json!({"type":"user","message":{"content":[{"type":"tool_result","content":[image,second]}]}}));
+        } else {
         app.inject_codex_history_for_test(pane,&json!({"data":[{"item":{"id":"fixture","type":"userMessage","content":[{"type":"text","text":"Gallery"},{"type":"image","url":url},{"type":"image","url":url}]}}]}));
+        }
         root
     });
     let snapshot = |root: &mut super::TesselGpuiRoot| {
@@ -3948,7 +3968,12 @@ fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
                 s
             })
             .unwrap();
-        if state.images[&0][0].thumbnail.is_some() {
+        if state
+            .images
+            .values()
+            .next()
+            .is_some_and(|images| images[0].thumbnail.is_some())
+        {
             break;
         }
         assert!(std::time::Instant::now() < deadline);
@@ -3956,7 +3981,12 @@ fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
     }
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
-    let trigger = visual.debug_bounds("chat-image-chip-0-0").unwrap();
+    let chip_key = if claude {
+        "chat-image-chip-1-0"
+    } else {
+        "chat-image-chip-0-0"
+    };
+    let trigger = visual.debug_bounds(chip_key).unwrap();
     visual.simulate_click(trigger.center(), Default::default());
     loop {
         let state = window
@@ -4016,7 +4046,7 @@ fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
     // Reopen the first image and follow the editor-tab command through its UI.
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
-    let chip = visual.debug_bounds("chat-image-chip-0-0").unwrap();
+    let chip = visual.debug_bounds(chip_key).unwrap();
     visual.simulate_click(chip.center(), Default::default());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {

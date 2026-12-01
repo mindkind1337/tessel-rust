@@ -3218,10 +3218,10 @@ impl Tessel {
         else {
             return false;
         };
-        let Some(chat) = self.chats.iter_mut().find(|c| c.pane == pane) else {
+        let Some(gallery) = self.chat_gallery(pane) else {
             return false;
         };
-        let Some(id) = chat.gallery.viewer.as_ref().map(|v| v.chip.id) else {
+        let Some(id) = gallery.viewer.as_ref().map(|v| v.chip.id) else {
             return false;
         };
         let action = match key {
@@ -3230,7 +3230,7 @@ impl Tessel {
             "right" => Action::Step(id, true),
             _ => return false,
         };
-        chat.gallery.apply(action);
+        gallery.apply(action);
         true
     }
 
@@ -6730,8 +6730,8 @@ impl Tessel {
                 if self.gpui_chat_input_allowed(pane_id) {
                     if let crate::chat::images::Action::OpenTab(id) = action {
                         self.open_chat_image_tab(pane_id, id);
-                    } else if let Some(chat) = self.chats.iter_mut().find(|c| c.pane == pane_id) {
-                        chat.gallery.apply(action);
+                    } else if let Some(gallery) = self.chat_gallery(pane_id) {
+                        gallery.apply(action);
                     }
                 }
             }

@@ -2210,28 +2210,40 @@ impl Tessel {
             );
         }
     }
-    fn open_chat_image_tab(&mut self, pane: u64, id: u64) {
-        let Some(chat) = self
+    fn chat_gallery(&mut self, pane: u64) -> Option<&mut crate::chat::images::Gallery> {
+        let project = self.state.active_project?;
+        if let Some(chat) = self
             .chats
             .iter_mut()
-            .find(|c| c.pane == pane && Some(c.project) == self.state.active_project)
-        else {
-            return;
-        };
+            .find(|c| c.pane == pane && c.project == project)
+        {
+            return Some(&mut chat.gallery);
+        }
+        self.claude_chats
+            .iter_mut()
+            .find(|c| c.pane == pane && c.project == project)
+            .map(|chat| &mut chat.gallery)
+    }
+    fn open_chat_image_tab(&mut self, pane: u64, id: u64) {
         if self.documents.len() >= 24 {
             self.error = tr("Close an editor tab before opening another file.").to_owned();
             return;
         }
-        let Some(result) = chat.gallery.document(id) else {
+        let Some(result) = self
+            .chat_gallery(pane)
+            .and_then(|gallery| gallery.document(id))
+        else {
             return;
         };
         match result {
             Ok(mut doc) => {
-                doc.project = Some(chat.project);
+                doc.project = self.state.active_project;
                 self.documents.push(doc);
                 self.active_document = self.documents.len() - 1;
                 self.view = View::Files;
-                chat.gallery.apply(crate::chat::images::Action::Close(id));
+                if let Some(gallery) = self.chat_gallery(pane) {
+                    gallery.apply(crate::chat::images::Action::Close(id));
+                }
             }
             Err(error) => self.error = error,
         }
@@ -7963,6 +7975,7 @@ impl Tessel {
                                                 {
                                                     chat.defaults = self.state.agent_model_defaults.get("claude").and_then(crate::agent_model_defaults::Defaults::values);
                                                     if let Some(path) = chat.show(ui) { chat_citation = Some((id, path)); }
+                                                    if let Some(image)=chat.gallery.tab_request.take(){chat_image_tab=Some((id,image));}
                                                     if std::mem::take(&mut chat.options_commit) && chat.options.value() != session.session_options {
                                                         session.session_options = chat.options.value();
                                                         native_options_changed = true;

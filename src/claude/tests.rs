@@ -391,3 +391,123 @@ fn model_draft_and_invalid_inherited_effort_are_explicit_without_connecting() {
     assert!(error.contains("none"));
     assert!(chat.transport.is_none());
 }
+
+#[test]
+fn claude_gallery_tracks_messages_tool_results_and_evicted_rows() {
+    let mut chat = Chat::new(1, "synthetic".into(), None);
+    chat.active = true;
+    let data = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+    let native =
+        json!({"type":"image","source":{"type":"base64","media_type":"image/gif","data":data}});
+    let mcp = json!({"type":"image","mimeType":"image/gif","data":data});
+    let duplicate = json!({"type":"image","mimeType":"image/png","data":data});
+    let remote = json!({"type":"image","source":{"type":"url","url":"https://example.invalid/never-fetched"}});
+    chat.frame(json!({"type":"user","message":{"content":[{"type":"text","text":"user caption"},native,{"type":"tool_result","content":[mcp,duplicate,remote,{"type":"text","text":"tool caption"}]}]}}));
+    chat.frame(
+        json!({"type":"stream_event","event":{"type":"message_start","message":{"id":"a"}}}),
+    );
+    chat.frame(json!({"type":"assistant","message":{"id":"a","content":[native]}}));
+    let snapshot = chat.gpui_snapshot();
+    assert_eq!(snapshot.messages.len(), 3);
+    assert_eq!(snapshot.messages[0].1, "user caption");
+    assert_eq!(
+        snapshot.messages[1].1,
+        format!("tool caption\n+1 {}", tr("additional images"))
+    );
+    assert_eq!(snapshot.images[&1][0].label, "image.gif");
+    assert_eq!(snapshot.images.len(), 3);
+    assert!(
+        snapshot
+            .images
+            .values()
+            .all(|images| images.len() == 1 && images[0].available)
+    );
+    let id = snapshot.images[&1][0].id;
+    chat.gallery.apply(crate::chat::images::Action::Open(id));
+    for _ in 0..500 {
+        chat.poll();
+        if chat.gallery.viewer.as_ref().unwrap().pixels.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert_eq!(
+        chat.gallery
+            .viewer
+            .as_ref()
+            .unwrap()
+            .pixels
+            .as_ref()
+            .unwrap()
+            .size,
+        [1, 1]
+    );
+    for _ in 0..498 {
+        chat.push("Claude", "new");
+    }
+    assert_eq!(chat.gpui_snapshot().images[&0][0].id, id);
+    chat.push("Claude", "next");
+    assert!(chat.gallery.viewer.is_none());
+    assert_eq!(chat.gpui_snapshot().images.len(), 1);
+}
+
+#[test]
+fn claude_gallery_egui_opens_tool_thumbnail_by_click() {
+    let mut chat = Chat::new(1, "synthetic".into(), None);
+    chat.active = true;
+    use base64::Engine;
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(64, 32, image::Rgba([160, 30, 60, 255]))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let data = base64::engine::general_purpose::STANDARD.encode(png.into_inner());
+    chat.frame(json!({"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"image","data":data,"mimeType":"image/png"}]}]}}));
+    let until = Instant::now() + std::time::Duration::from_secs(5);
+    while chat.gpui_snapshot().images[&0][0].thumbnail.is_none() {
+        chat.poll();
+        assert!(Instant::now() < until);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let ctx = egui::Context::default();
+    let mut frame = |events| {
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(960., 640.),
+                )),
+                events,
+                ..Default::default()
+            },
+            |cx| {
+                egui::CentralPanel::default().show(cx, |ui| {
+                    chat.show(ui);
+                });
+            },
+        )
+    };
+    for _ in 0..3 {
+        frame(Vec::new());
+    }
+    let output = frame(Vec::new());
+    let point = ctx
+        .tessellate(output.shapes, output.pixels_per_point)
+        .into_iter()
+        .find_map(|p| {
+            let egui::epaint::Primitive::Mesh(mesh) = p.primitive else {
+                return None;
+            };
+            (mesh.texture_id != egui::TextureId::default()).then(|| mesh.calc_bounds().center())
+        })
+        .expect("tool thumbnail on screen");
+    frame(vec![egui::Event::PointerMoved(point)]);
+    for pressed in [true, false] {
+        frame(vec![egui::Event::PointerButton {
+            pos: point,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        }]);
+    }
+    assert_eq!(chat.gallery.viewer.unwrap().chip.label, "image.png");
+}
