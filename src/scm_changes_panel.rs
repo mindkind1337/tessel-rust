@@ -2639,7 +2639,7 @@ impl ScmChangesPanel {
 
                 if input.read_only {
                     let ro_note = if input.french {
-                        "Les modifications de ce projet sont affichées en lecture seule."
+                        "Lecture seule pour les modifications de ce projet."
                     } else {
                         "Changes for this project are shown in read-only mode."
                     };

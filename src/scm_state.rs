@@ -96,6 +96,17 @@ impl ScmState {
         true
     }
 
+    pub fn remote_source(
+        &self,
+    ) -> Option<(
+        u64,
+        &crate::workspace::RemoteProject,
+        &crate::workspace::Host,
+    )> {
+        let (project, host) = self.remote.as_ref()?;
+        Some((self.remote_generation, project, host.as_ref()?))
+    }
+
     pub fn select_remote(
         &mut self,
         project: Option<(

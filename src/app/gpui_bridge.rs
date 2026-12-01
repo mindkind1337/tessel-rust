@@ -2023,6 +2023,8 @@ impl Tessel {
             git_result: Default::default(),
             timeline: Default::default(),
             scm_state: Default::default(),
+            remote_diff_requests: 0,
+            latest_remote_diff: 0,
             scm_panel: Default::default(),
             commit_in_flight: false,
             pending_scm_discard: None,
@@ -2193,6 +2195,7 @@ impl Tessel {
             && self.documents.get(self.active_document).is_some_and(|d| {
                 d.preview_mode && d.tools.markdown.as_ref().is_some_and(|m| m.take_changed())
             }))
+            || self.remote_diff_requests != 0
             || self.dialogs_toolbar_ui.browsing()
             || self.share.guest_requests_busy()
             || (self.right_tool_visible(SideTab::Files) && self.explorer_tree.gpui_needs_frame())
@@ -4454,7 +4457,7 @@ impl Tessel {
         let paths: Vec<String> = self
             .documents
             .iter()
-            .map(|d| d.path.to_string_lossy().into_owned())
+            .map(|d| d.tab_path().into_owned())
             .collect();
         let (labels, guest_labels) = self.document_tab_labels(&paths);
         let mut view_tabs = Vec::with_capacity(self.documents.len() + 2);
@@ -4936,7 +4939,9 @@ impl Tessel {
             comparison: doc.comparison().cloned(),
             deleted_on_disk: doc.deleted_on_disk,
             disk_reload: doc.tools.disk_reload,
-            breadcrumb_path: {
+            breadcrumb_path: if let Some(relative) = &doc.remote_diff_path {
+                relative.split('/').map(str::to_owned).collect()
+            } else {
                 let path = dunce::simplified(&doc.path);
                 path.strip_prefix(dunce::simplified(&doc.root))
                     .unwrap_or(path)
@@ -4951,7 +4956,10 @@ impl Tessel {
                     .collect()
             },
             breadcrumb_symbols: Default::default(),
-            path_display: dunce::simplified(&doc.path).to_string_lossy().into_owned(),
+            path_display: doc
+                .remote_diff_path
+                .clone()
+                .unwrap_or_else(|| dunce::simplified(&doc.path).to_string_lossy().into_owned()),
             external_available: doc.external_available(),
             extension,
             lang,
@@ -5444,7 +5452,7 @@ impl Tessel {
                             .to_string_lossy()
                             .into_owned()
                     }),
-                    path: doc.path.to_string_lossy().into_owned(),
+                    path: doc.tab_path().into_owned(),
                     selected: self.view == View::Files && self.active_document == i,
                     dirty: doc.diff_title.is_none() && doc.dirty(),
                     preview: doc.unpinned_preview,

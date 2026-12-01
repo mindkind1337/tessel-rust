@@ -652,6 +652,14 @@ enum Message {
         request: u64,
         result: Result<Box<Document>, String>,
     },
+    RemoteScmDiff {
+        generation: u64,
+        request: u64,
+        relative: String,
+        area: DiffTabArea,
+        pinned: bool,
+        result: Result<String, String>,
+    },
     DiffDocument {
         project: Option<u64>,
         source_doc: Option<TimelineOrigin>,
@@ -852,6 +860,8 @@ pub struct Tessel {
     git_result: crate::git_result::GitResult,
     timeline: crate::file_timeline::State,
     scm_state: crate::scm_state::ScmState,
+    remote_diff_requests: usize,
+    latest_remote_diff: u64,
     scm_panel: crate::scm_changes_panel::ScmChangesPanel,
     commit_in_flight: bool,
     pending_scm_discard: Option<(
@@ -1112,6 +1122,8 @@ impl Tessel {
             git_result: Default::default(),
             timeline: Default::default(),
             scm_state: Default::default(),
+            remote_diff_requests: 0,
+            latest_remote_diff: 0,
             scm_panel: Default::default(),
             commit_in_flight: false,
             pending_scm_discard: None,
@@ -2544,9 +2556,7 @@ impl Tessel {
         pinned: bool,
     ) {
         use crate::scm_changes_panel::ScmArea;
-        let Some(root) = self.state.active().map(|p| p.path.clone()) else {
-            return;
-        };
+        self.sync_git_project();
         let (entry_path, entry_old_path, staged, untracked) =
             match self.scm_state.validate_diff_entry(area, &relative) {
                 Ok(entry) => entry,
@@ -2555,6 +2565,44 @@ impl Tessel {
                     return;
                 }
             };
+        if let Some((generation, project, host)) = self.scm_state.remote_source() {
+            if self.remote_diff_requests >= 4 {
+                self.error = tr("Wait for the current comparisons to finish.").into();
+                return;
+            }
+            let root = project.root.clone();
+            let host = host.clone();
+            let sender = self.sender.clone();
+            self.remote_diff_requests += 1;
+            self.latest_remote_diff = self.latest_remote_diff.wrapping_add(1);
+            let request = self.latest_remote_diff;
+            thread::spawn(move || {
+                let result = crate::remote::project_status::diff(
+                    host,
+                    &root,
+                    area,
+                    &entry_path,
+                    entry_old_path.as_deref(),
+                );
+                let area = if staged {
+                    DiffTabArea::Staged
+                } else {
+                    DiffTabArea::Unstaged
+                };
+                let _ = sender.send(Message::RemoteScmDiff {
+                    generation,
+                    request,
+                    relative: entry_path,
+                    area,
+                    pinned,
+                    result,
+                });
+            });
+            return;
+        }
+        let Some(root) = self.state.active().map(|p| p.path.clone()) else {
+            return;
+        };
         let full_path = root.join(&entry_path);
         let area = match area {
             ScmArea::Staged => DiffTabArea::Staged,
@@ -2589,6 +2637,35 @@ impl Tessel {
                 result,
             });
         });
+    }
+    fn install_diff_document(&mut self, doc: Document, pinned: bool, focus: bool) {
+        let project = doc.project;
+        let index = if let Some(i) = self.documents.iter().position(|old| {
+            old.project == doc.project
+                && old.path == doc.path
+                && old.remote_diff_path == doc.remote_diff_path
+                && old.diff_area == doc.diff_area
+        }) {
+            let keep_pinned = !self.documents[i].unpinned_preview || pinned;
+            self.documents[i] = doc;
+            if keep_pinned {
+                self.documents[i].unpinned_preview = false;
+            }
+            i
+        } else if !pinned && let Some(i) = self.replaceable_preview(doc.project, &doc.root) {
+            self.documents[i] = doc;
+            i
+        } else if self.documents.len() < 24 {
+            self.documents.push(doc);
+            self.documents.len() - 1
+        } else {
+            self.error = tr("Close a document before opening more (24-tab limit)").into();
+            return;
+        };
+        if focus && self.state.active_project == project {
+            self.active_document = index;
+            self.view = View::Files;
+        }
     }
     fn account_busy(&self) -> bool {
         #[cfg(windows)]
@@ -3130,6 +3207,50 @@ impl Tessel {
                         Err(_) => {}
                     }
                 }
+                Message::RemoteScmDiff {
+                    generation,
+                    request,
+                    relative,
+                    area,
+                    pinned,
+                    result,
+                } => {
+                    self.remote_diff_requests = self.remote_diff_requests.saturating_sub(1);
+                    let focus = request == self.latest_remote_diff;
+                    if self
+                        .scm_state
+                        .remote_source()
+                        .is_none_or(|(active, project, _)| {
+                            active != generation || self.state.active_project != Some(project.id)
+                        })
+                        || (!focus && !pinned)
+                    {
+                        continue;
+                    }
+                    match result {
+                        Ok(text) => {
+                            let title = diff_label(
+                                relative.rsplit('/').next().unwrap_or(&relative),
+                                &area,
+                                self.tab_language(),
+                            );
+                            let mut doc = Document::from_diff(
+                                std::path::Path::new(""),
+                                PathBuf::new(),
+                                title,
+                                text,
+                                !pinned,
+                            );
+                            doc.project = self.state.active_project;
+                            doc.diff_area = Some(area);
+                            doc.remote_diff_path = Some(relative);
+                            self.install_diff_document(doc, pinned, focus);
+                        }
+                        Err(error) if focus => self.error = error,
+                        Err(_) => {}
+                    }
+                    native_changed = true;
+                }
                 Message::DiffDocument {
                     source_doc: Some(TimelineOrigin::Pinned(project, surface)),
                     ref path,
@@ -3166,31 +3287,7 @@ impl Tessel {
                             Document::from_diff(&root, path.clone(), title, diff_text, !pinned);
                         doc.project = project;
                         doc.diff_area = Some(area);
-                        let index = if let Some(i) = self.documents.iter().position(|old| {
-                            old.project == project
-                                && old.path == path
-                                && old.diff_area == doc.diff_area
-                        }) {
-                            let keep_pinned = !self.documents[i].unpinned_preview || pinned;
-                            self.documents[i] = doc;
-                            if keep_pinned {
-                                self.documents[i].unpinned_preview = false;
-                            }
-                            i
-                        } else if !pinned && let Some(i) = self.replaceable_preview(project, &root)
-                        {
-                            self.documents[i] = doc;
-                            i
-                        } else if self.documents.len() < 24 {
-                            self.documents.push(doc);
-                            self.documents.len() - 1
-                        } else {
-                            continue;
-                        };
-                        if self.state.active_project == project {
-                            self.active_document = index;
-                            self.view = View::Files;
-                        }
+                        self.install_diff_document(doc, pinned, true);
                     }
                     Err(e) if self.state.active_project == project => self.error = e,
                     Err(_) => {}
@@ -4007,7 +4104,12 @@ impl Tessel {
         let lang = self.tab_language();
         for doc in &mut self.documents {
             if let Some(area) = &doc.diff_area {
-                let name = doc.path.file_name().unwrap_or_default().to_string_lossy();
+                let name = doc
+                    .remote_diff_path
+                    .as_deref()
+                    .and_then(|p| p.rsplit('/').next())
+                    .map(std::borrow::Cow::Borrowed)
+                    .unwrap_or_else(|| doc.path.file_name().unwrap_or_default().to_string_lossy());
                 doc.diff_title = Some(diff_label(&name, area, lang));
             }
         }
@@ -4091,7 +4193,7 @@ impl Tessel {
         let paths: Vec<_> = self
             .documents
             .iter()
-            .map(|d| d.path.to_string_lossy().into_owned())
+            .map(|d| d.tab_path().into_owned())
             .collect();
         let (labels, guest_labels) = self.document_tab_labels(&paths);
         let mut selected = None;
@@ -13901,10 +14003,17 @@ impl Tessel {
             .and_then(|result| result.as_ref().err());
         let active_rel_entry: Option<(ScmArea, String)> = if self.view == View::Files
             && let Some(doc) = self.documents.get(self.active_document)
-            && let Some(project) = self.state.active()
-            && let Ok(rel) = doc.path.strip_prefix(&project.path)
-        {
-            let rel_norm = rel.to_string_lossy().replace('\\', "/");
+            && doc.project == self.state.active_project
+            && let Some(rel_norm) = doc.remote_diff_path.clone().or_else(|| {
+                let local = self.state.active()?;
+                Some(
+                    doc.path
+                        .strip_prefix(&local.path)
+                        .ok()?
+                        .to_string_lossy()
+                        .replace('\\', "/"),
+                )
+            }) {
             let area = if doc.diff_area == Some(DiffTabArea::Staged) {
                 ScmArea::Staged
             } else if status.is_some_and(|st| {
@@ -13940,7 +14049,7 @@ impl Tessel {
                     .map(|(area, rel)| (*area, rel.as_str())),
                 capabilities: ScmCapabilities {
                     can_refresh: true,
-                    can_open_diff: local,
+                    can_open_diff: true,
                     can_open_file: local,
                     can_stage: local,
                     can_unstage: local,
@@ -17301,7 +17410,11 @@ fn show_diff_document(ui: &mut egui::Ui, d: &Document, font_size: f32, diff_word
     } else {
         egui::ScrollArea::both()
     }
-    .id_salt((&d.path, d.diff_title.as_deref().unwrap_or("diff")));
+    .id_salt((
+        d.project,
+        d.tab_path(),
+        d.diff_title.as_deref().unwrap_or("diff"),
+    ));
     scroll.show(ui, |ui| {
         let mut job = egui::text::LayoutJob::default();
         job.wrap.max_width = if diff_word_wrap {
@@ -17500,7 +17613,7 @@ fn document_toolbar(
             let close = ui.button(tr("Close")).clicked()
                 || take_close_shortcut(ui.ctx(), ui.is_enabled(), egui::Modifiers::CTRL);
             if let Some(diff_title) = &d.diff_title {
-                ui.small(format!("{diff_title} · {}", d.path.display()));
+                ui.small(format!("{diff_title} · {}", d.tab_path()));
             } else if source_mode {
                 let lang_name = crate::syntax::SyntaxLang::from_path(&d.path).display_name();
                 ui.small(format!("{} · {lang_name}", d.path.display()));
@@ -17525,6 +17638,59 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn remote_diff_tabs_preserve_project_identity_and_separate_index_from_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().into()), false, || {});
+        let host = crate::workspace::Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let key = host.identity().into_owned();
+        app.state.hosts.push(host);
+        app.state.add_remote_project(&key, "/project").unwrap();
+        app.sync_git_project();
+        let generation = app.scm_state.remote_source().unwrap().0;
+        let send = |app: &mut Tessel, area, relative: &str| {
+            app.sender
+                .send(Message::RemoteScmDiff {
+                    generation,
+                    request: 0,
+                    area,
+                    relative: relative.into(),
+                    pinned: true,
+                    result: Ok("+sample".into()),
+                })
+                .unwrap();
+            app.poll();
+        };
+        send(&mut app, DiffTabArea::Staged, "sub/file.rs");
+        send(&mut app, DiffTabArea::Unstaged, "sub/file.rs");
+        send(&mut app, DiffTabArea::Staged, "sub/file.rs");
+        assert_eq!(app.documents.len(), 2);
+        assert!(matches!(app.view, View::Files));
+        for doc in &app.documents {
+            assert!(doc.path.as_os_str().is_empty());
+            assert!(doc.root.as_os_str().is_empty());
+            assert!(!doc.dirty());
+            assert_eq!(doc.tab_path(), "sub/file.rs");
+        }
+        app.refresh_language();
+        let snapshot = app.gpui_snapshot(1000., 700., 5.);
+        assert!(
+            snapshot
+                .view_tabs
+                .iter()
+                .filter(|t| t.title.contains("file.rs"))
+                .count()
+                == 2
+        );
+        app.state.add_remote_project(&key, "/second").unwrap();
+        send(&mut app, DiffTabArea::Staged, "late.rs");
+        assert_eq!(app.documents.len(), 2);
+    }
 
     #[cfg(feature = "visual-test")]
     #[test]

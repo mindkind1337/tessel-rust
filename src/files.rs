@@ -616,12 +616,20 @@ pub struct Document {
     pub unpinned_preview: bool,
     pub diff_area: Option<crate::view_tabs_browser_model::DiffTabArea>,
     pub diff_title: Option<String>,
+    pub remote_diff_path: Option<String>,
     pub deleted_on_disk: bool,
     pub last_edited_at: Option<std::time::Instant>,
     pub force_large_markdown_render: bool,
     pub sheet_cache: Option<std::sync::Arc<crate::rich_previews::SheetTable>>,
 }
 impl Document {
+    pub(crate) fn tab_path(&self) -> std::borrow::Cow<'_, str> {
+        match &self.remote_diff_path {
+            Some(path) => path.as_str().into(),
+            None => self.path.to_string_lossy(),
+        }
+    }
+
     pub(crate) fn supports_html_views(&self) -> bool {
         !self.media
             && self.diff_title.is_none()
@@ -914,6 +922,7 @@ impl Document {
             unpinned_preview,
             diff_area: None,
             diff_title: Some(title),
+            remote_diff_path: None,
             deleted_on_disk: false,
             last_edited_at: None,
             force_large_markdown_render: false,
@@ -952,6 +961,7 @@ impl Document {
             unpinned_preview: false,
             diff_area: None,
             diff_title: Some(title),
+            remote_diff_path: None,
             deleted_on_disk: false,
             last_edited_at: None,
             force_large_markdown_render: false,
@@ -1009,6 +1019,7 @@ impl Document {
             unpinned_preview: false,
             diff_area: None,
             diff_title: None,
+            remote_diff_path: None,
             deleted_on_disk: false,
             last_edited_at: None,
             force_large_markdown_render: false,
@@ -1088,6 +1099,7 @@ impl Document {
                 unpinned_preview: false,
                 diff_area: None,
                 diff_title: None,
+                remote_diff_path: None,
                 deleted_on_disk: false,
                 last_edited_at: None,
                 force_large_markdown_render: false,
@@ -1140,6 +1152,7 @@ impl Document {
             unpinned_preview: false,
             diff_area: None,
             diff_title: None,
+            remote_diff_path: None,
             deleted_on_disk: false,
             last_edited_at: None,
             force_large_markdown_render: false,

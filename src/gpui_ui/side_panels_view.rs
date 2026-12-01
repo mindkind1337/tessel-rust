@@ -1692,19 +1692,17 @@ fn render_scm_changes_tab(
                     .justify_between()
                     .gap(px(4.0))
                     .hover(|s| s.bg(tokens.surface_2))
-                    .when(!sp.scm_remote, |el| {
-                        el.on_click(cx.listener(move |this, _, _, cx| {
-                            this.dispatch_action(
-                                GpuiAction::ScmOpenDiff {
-                                    area: entry_area,
-                                    path: path.clone(),
-                                    old_path: old_path.clone(),
-                                    pinned: true,
-                                },
-                                cx,
-                            );
-                        }))
-                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.dispatch_action(
+                            GpuiAction::ScmOpenDiff {
+                                area: entry_area,
+                                path: path.clone(),
+                                old_path: old_path.clone(),
+                                pinned: true,
+                            },
+                            cx,
+                        );
+                    }))
                     .child(
                         div()
                             .flex_1()

@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 25,
     "Review": 17,
-    "Done": 253
+    "Done": 254
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-268-231506",
-      "title": "Ouvrir depuis Changements le diff SSH du fichier indexé, modifié ou non suivi dans les deux interfaces"
+      "id": "task-269-773088",
+      "title": "Indexer et désindexer depuis Changements SSH, y compris renommage et dépôt sans premier commit"
     },
     {
       "state": "Doing",
