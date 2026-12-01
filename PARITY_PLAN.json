@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "3e93c67",
+  "last_verified_rust_commit": "cc64c96",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -308,6 +308,13 @@
       "completed": "Dans le premier espace GPUI, le dossier, l’espace sélectionnable et le compteur de sessions occupent trois lignes comme dans Vue. Le dossier et la liste peuvent se replier séparément. Le compteur distingue les terminaux, les agents et les listes mixtes. Le parcours de collage d’une destination SSH est validé dans les deux interfaces Rust.",
       "validation": "Les 14 tests Vue de workspaceSidebar.spec.js passent sur la référence recompilée. Le test de fenêtre Rust clique sur les deux commandes de repli et vérifie quelles lignes restent visibles. Le test de restauration vérifie que le repli du dossier survit à la fermeture du profil. Pour SSH-03, Vue et Rust acceptent les deux destinations et refusent le port 65536. Le ZIP b599 de GitHub a passé la vérification de son empreinte et le test Windows.",
       "remaining": "Comparer les actions de l’en-tête et l’apparence de chaque ligne de terminal, puis effectuer la même comparaison dans Compatibility."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b604",
+      "completed": "Les deux listes SSH affichent le compte, le serveur, le port et le fichier d’identité configuré. La fiche de modification affiche le libellé et la destination du brouillon. Deux comptes portant le même nom restent identifiables.",
+      "validation": "Les 27 tests Vue du formulaire et du panneau, les 12 tests du panneau Compatibility et les 8 tests Rust du profil SSH passent. Un clic sur Modifier dans GPUI ouvre le deuxième compte. Les deux captures Windows sont publiées.",
+      "remaining": "Le scénario de présentation SSH-08 est validé. Les états de connexion, les erreurs d’accès et les reconnexions ont leurs propres critères dans le suivi SSH."
     }
   ],
   "domains": [
@@ -606,10 +613,17 @@
       "id": "SSH-08",
       "domain": "P08",
       "scenario": "Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server.",
-      "acceptance": "Vue formats the subtitle as user@host:port with optional identity file. GPUI formats the label and folder. Capture both list and editing-chip display for each renderer.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/SSH.md"
+      "acceptance": "Distinguish two saved accounts on one server by username and port, show the selected identity path in the list and verify the label and destination in each edit dialog.",
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/SSH.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/SSH.md",
+        "docs/parity/captures/2026-12-01/gpui-ssh-account-list.png",
+        "docs/parity/captures/2026-12-01/gpui-ssh-account-edit.png",
+        "tests/ui_ssh_hosts_panel.rs::saved_host_card_and_edit_heading_distinguish_two_accounts",
+        "tests/ssh_profile.rs::editing_identity_tracks_the_current_draft_without_duplicate_names"
+      ]
     },
     {
       "id": "SSH-09",

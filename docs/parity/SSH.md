@@ -11,7 +11,7 @@ Audited on November 30, 2026 against Vue `36f02bab` and published Rust `3c21800`
 | SSH-05 | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | Rust checks alias replacement and removed-alias retention. Compare import of a stanza with HostName/User/Port/IdentityFile to the resolved values actually shown. Verify explicit import restores a removed alias exactly once. |
 | SSH-06 | Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store. | Vue main add appends validated records up to 500. Rust rejects duplicate connection/folder pairs and permits 1000 entries. Verify through each Settings entry point and reconcile the differences. |
 | SSH-07 | Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen. | Vue explicitly traps Tab and checks dirty state on backdrop. Compare both renderers, including a held Escape inside the Settings modal. Save errors should clear upon changing the offending field. |
-| SSH-08 | Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server. | Vue formats the subtitle as user@host:port with optional identity file. GPUI formats the label and folder. Capture both list and editing-chip display for each renderer. |
+| SSH-08 | Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server. | Verified in b604 for both Rust renderers. See the two-account comparison below. |
 | SSH-09 | Run Test with a trusted host, unknown key, missing SSH executable and a timeout. Double-click Test, then change the target while the test is running. | Rust uses batch mode, host-key checking and connection-scoped completion. Verify success/error/timeout in the native desktop and that a stale result does not update another row. |
 | SSH-10 | Open a terminal from a saved host, disconnect, then reconnect. Compare one-click disconnect vs confirmed removal and the temporary reconnect suppression. | Vue disconnect directly calls the service and records a 30-second grace period. Rust settings include confirmation for disconnect. Verify the effect of each action on panes, open files, metadata and reconnect, with two independent targets. |
 | SSH-11 | Drop transport during a persistent terminal with output and an active remote process. Reconnect and inspect process identity, visible history and working directory. | Rust has transport-loss fixtures. Reproduce from the packaged desktop against a disposable SSH server and record observed behavior with persistence on and off. |
@@ -57,3 +57,13 @@ Le formulaire Vue recompilé depuis `36f02bab` a reçu les trois saisies suivant
 Le test GPUI colle depuis le presse-papiers de test, simule Tab, clique sur Enregistrer et relit les arguments de connexion depuis le profil écrit sur disque. Le test Compatibility colle dans le champ, vérifie les valeurs affichées après Tab, soumet avec Entrée et inspecte la cible produite par le formulaire. Le test porte sur la destination choisie par l’application. Les connexions à un serveur et les reconnexions relèvent des scénarios SSH-09 à SSH-12.
 
 Pour reproduire le contrôle Vue, copier [le test du formulaire](../../tests/fixtures/vue_ssh_endpoint_form.spec.js) dans `src/renderer/src/__tests__/` d’un clone isolé de la référence, puis le lancer avec Vitest.
+
+### SSH-08 — Distinguer deux comptes sur le même serveur
+
+La comparaison utilise deux profils portant le libellé « Lab ». Le premier sous-titre affiche `deploy@lab.example:22`. Le second affiche `audit@lab.example:2200 • C:/keys/read only`. Le chemin affiché provient des réglages du profil. Le formulaire de modification du second compte affiche `Lab · audit@lab.example:2200`. Dans les deux interfaces Rust, l’en-tête suit les modifications du brouillon.
+
+Dans Vue `36f02bab`, modifier le nom d’utilisateur actualise le résumé. Modifier directement le champ numérique Port provoque une erreur dans `RemoteHostForm.vue`, qui appelle `trim()` sur une valeur numérique. Le modèle Rust accepte le nouveau port et actualise le résumé. Les tests utilisent des profils fictifs.
+
+| Liste GPUI | Modification du deuxième compte |
+|---|---|
+| ![Comptes SSH distincts](captures/2026-12-01/gpui-ssh-account-list.png) | ![Compte et destination dans le formulaire](captures/2026-12-01/gpui-ssh-account-edit.png) |

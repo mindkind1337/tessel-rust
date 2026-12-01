@@ -113,7 +113,30 @@ fn bounded(value: &str, max: usize) -> bool {
     value.encode_utf16().count() <= max && !value.chars().any(control)
 }
 
+fn endpoint_text(host: &str, username: &str, port: &str) -> String {
+    let mut endpoint = String::new();
+    if !username.trim().is_empty() {
+        endpoint.push_str(username.trim());
+        endpoint.push('@');
+    }
+    endpoint.push_str(host.trim());
+    if !port.trim().is_empty() {
+        endpoint.push(':');
+        endpoint.push_str(port.trim());
+    }
+    endpoint
+}
+
 impl Profile {
+    pub fn subtitle(&self) -> String {
+        let endpoint = endpoint_text(&self.host, &self.username, &self.port.to_string());
+        if self.identity_file.is_empty() {
+            endpoint
+        } else {
+            format!("{endpoint} • {}", self.identity_file)
+        }
+    }
+
     /// Normalize and validate all fields before storage or argument construction.
     pub fn checked(mut self) -> Result<Self, Error> {
         self.host = self.host.trim().into();
@@ -348,6 +371,25 @@ pub struct Draft {
 }
 
 impl Draft {
+    pub fn editing_summary(&self, host: &str) -> Option<String> {
+        let label = self.label.trim();
+        let endpoint = if host.trim().is_empty() {
+            String::new()
+        } else {
+            endpoint_text(host, &self.username, &self.port)
+        };
+        if label.is_empty() && endpoint.is_empty() {
+            return None;
+        }
+        if label.is_empty() {
+            return Some(endpoint);
+        }
+        if endpoint.is_empty() || endpoint == label {
+            return Some(label.to_owned());
+        }
+        Some(format!("{label} · {endpoint}"))
+    }
+
     /// Expand the host input on blur, preserving separately typed connection options.
     pub fn expand_endpoint(&mut self, input: &mut String) {
         let Some(parsed) = parse_input(input).filter(|parsed| !parsed.invalid_port) else {

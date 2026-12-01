@@ -1578,3 +1578,49 @@ fn compatibility_endpoint_blur_and_submit_match_vue() {
         }
     }
 }
+
+#[test]
+fn saved_host_card_and_edit_heading_distinguish_two_accounts() {
+    let rows: Vec<_> = [("deploy", 22, ""), ("audit", 2200, "C:/keys/read only")]
+        .into_iter()
+        .map(|(user, port, key)| {
+            let profile = ssh_profile::Profile {
+                label: "Lab".into(),
+                host: "lab.example".into(),
+                config_host: "lab.example".into(),
+                username: user.into(),
+                port,
+                identity_file: key.into(),
+                ..Default::default()
+            };
+            let mut host = SshHostSpec::new("lab.example", "/srv");
+            host.profile = Some(Box::new(profile));
+            SshHostRow::new(host)
+        })
+        .collect();
+    let ctx = egui::Context::default();
+    let mut panel = SshHostsPanel::new();
+    let input = || SshHostsInput {
+        hosts: &rows,
+        loaded: true,
+        loading: false,
+        load_error: None,
+        notice: None,
+        french: false,
+        capabilities: SshHostsCapabilities::native_openssh(),
+    };
+    let (_, shapes) = run_panel_frame(&ctx, Vec2::new(1200., 900.), vec![], &mut panel, input());
+    for text in [
+        "deploy@lab.example:22",
+        "audit@lab.example:2200 • C:/keys/read only",
+        "/srv",
+    ] {
+        assert!(has_painted_text(&shapes, text), "{text}");
+    }
+    panel.open_edit(1, rows[1].host.clone());
+    let (_, shapes) = run_panel_frame(&ctx, Vec2::new(1200., 900.), vec![], &mut panel, input());
+    assert!(has_painted_text(
+        &shapes,
+        "Editing Lab · audit@lab.example:2200"
+    ));
+}

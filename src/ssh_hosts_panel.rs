@@ -1260,11 +1260,12 @@ impl SshHostsPanel {
                                     close_clicked = true;
                                 }
 
-                                if let Some((_, orig)) =
-                                    self.form.as_ref().and_then(|f| f.original.as_ref())
+                                if let Some(form) = self.form.as_ref()
+                                    && form.original.is_some()
+                                    && let Some(summary) = form.profile.editing_summary(&form.alias)
                                 {
                                     ui.add_space(8.0_f32);
-                                    render_editing_chip(ui, inner_w, orig, input.french);
+                                    render_editing_chip(ui, inner_w, &summary, input.french);
                                 }
                             });
 
@@ -2024,15 +2025,15 @@ impl SshHostsPanel {
         } else {
             0.0_f32
         };
-        let folder_g = (!folder_trimmed.is_empty()).then(|| {
-            layout_single_line_galley(
-                ui,
-                main_w,
-                folder_trimmed,
-                FontId::proportional(12.0_f32),
-                dim,
-            )
-        });
+        let endpoint = row.host.profile.as_deref().map(|p| p.subtitle());
+        let details: Vec<_> = endpoint
+            .as_deref()
+            .into_iter()
+            .chain((!folder_trimmed.is_empty()).then_some(folder_trimmed))
+            .map(|line| {
+                layout_single_line_galley(ui, main_w, line, FontId::proportional(12.0_f32), dim)
+            })
+            .collect();
         let error_g = error_trimmed.map(|err| {
             layout_wrapped_galley(
                 ui,
@@ -2045,7 +2046,7 @@ impl SshHostsPanel {
         });
 
         let mut main_h = title_row_h + stacked_status_h;
-        if let Some(fg) = &folder_g {
+        for fg in &details {
             main_h += 2.0_f32 + fg.size().y;
         }
         if let Some(eg) = &error_g {
@@ -2154,7 +2155,7 @@ impl SshHostsPanel {
         }
         cur_y += title_row_h + stacked_status_h;
 
-        if let Some(fg) = folder_g {
+        for fg in details {
             cur_y += 2.0_f32;
             let fh = fg.size().y;
             p.galley(Pos2::new(main_x, cur_y), fg, dim);
@@ -2976,7 +2977,7 @@ fn render_empty_state(ui: &mut egui::Ui, avail_w: f32, french: bool) {
     p.galley(pos, g, dim);
 }
 
-fn render_editing_chip(ui: &mut egui::Ui, max_w: f32, orig: &SshHostSpec, french: bool) {
+fn render_editing_chip(ui: &mut egui::Ui, max_w: f32, identity: &str, french: bool) {
     let dim = ui.visuals().weak_text_color();
     let strong = ui.visuals().strong_text_color();
     let border = ui
@@ -2991,16 +2992,7 @@ fn render_editing_chip(ui: &mut egui::Ui, max_w: f32, orig: &SshHostSpec, french
         ui.visuals().widgets.hovered.bg_fill,
         0.25_f32,
     );
-    let summary = if orig.folder.trim().is_empty() {
-        format!("{} {}", editing_prefix_label(french), orig.alias)
-    } else {
-        format!(
-            "{} {} · {}",
-            editing_prefix_label(french),
-            orig.alias,
-            orig.folder
-        )
-    };
+    let summary = format!("{} {identity}", editing_prefix_label(french));
     let g = layout_single_line_galley(
         ui,
         (max_w - 20.0_f32).max(40.0_f32),
@@ -3360,7 +3352,7 @@ pub(crate) const fn form_desc(editing: bool, french: bool) -> &'static str {
     }
 }
 
-const fn editing_prefix_label(french: bool) -> &'static str {
+pub const fn editing_prefix_label(french: bool) -> &'static str {
     if french { "Modification :" } else { "Editing" }
 }
 

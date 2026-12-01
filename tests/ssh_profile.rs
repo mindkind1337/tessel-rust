@@ -218,3 +218,40 @@ fn leaving_host_field_expands_valid_endpoints_and_preserves_invalid_drafts() {
     assert_eq!(host, "example:70000");
     assert_eq!(draft, previous);
 }
+
+#[test]
+fn editing_identity_tracks_the_current_draft_without_duplicate_names() {
+    let profile = Profile {
+        host: "lab.example".into(),
+        username: "audit".into(),
+        port: 2200,
+        identity_file: "C:/keys/read only".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        profile.subtitle(),
+        "audit@lab.example:2200 • C:/keys/read only"
+    );
+    let mut draft = Draft {
+        label: "Lab".into(),
+        username: "audit".into(),
+        port: "2200".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        draft.editing_summary("lab.example").as_deref(),
+        Some("Lab · audit@lab.example:2200")
+    );
+    draft.port = "2222".into();
+    assert_eq!(
+        draft.editing_summary("lab.example").as_deref(),
+        Some("Lab · audit@lab.example:2222")
+    );
+    assert_eq!(draft.editing_summary("").as_deref(), Some("Lab"));
+    draft.label = "audit@lab.example:2222".into();
+    assert_eq!(
+        draft.editing_summary("lab.example").as_deref(),
+        Some("audit@lab.example:2222")
+    );
+    assert_eq!(Draft::default().editing_summary(""), None);
+}

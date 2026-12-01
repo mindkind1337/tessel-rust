@@ -3107,6 +3107,14 @@ fn render_ssh_form(
                 )),
         )
         .child(copy::form_desc(editing, french));
+    if editing && let Some(identity) = s.ssh_profile_draft.editing_summary(&s.new_ssh_alias) {
+        dialog = dialog.child(
+            div()
+                .text_size(px(12.))
+                .text_color(tokens.text_dim)
+                .child(format!("{} {identity}", copy::editing_prefix_label(french))),
+        );
+    }
     let mut left_field = None;
     for target in [
         FocusInputTarget::SshProfile(Field::Label),
@@ -3314,13 +3322,26 @@ fn render_ssh_page(
                 .justify_between()
                 .child(
                     div()
-                        .font_family(mono_font_family())
-                        .text_size(px(11.5))
-                        .text_color(tokens.text_strong)
-                        .child(SharedString::from(format!(
-                            "{} : {}",
-                            host.display_label(), host.folder
-                        ))),
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(div()
+                            .text_size(px(13.))
+                            .text_color(tokens.text_strong)
+                            .child(SharedString::from(host.display_label().to_owned())))
+                        .when_some(host.profile.as_deref(), |row, profile| {
+                            row.child(div()
+                                .text_size(px(12.))
+                                .text_color(tokens.text_dim)
+                                .child(profile.subtitle()))
+                        })
+                        .when(!host.folder.is_empty(), |row| {
+                            row.child(div()
+                                .text_size(px(12.))
+                                .text_color(tokens.text_dim)
+                                .child(SharedString::from(host.folder.clone())))
+                        }),
                 )
                 .child(
                     div()
