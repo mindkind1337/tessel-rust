@@ -221,6 +221,7 @@ pub mod terminal_exit;
 mod terminal_layout;
 mod terminal_limit;
 mod terminal_model;
+mod terminal_reset;
 #[cfg(windows)]
 pub mod tessel_sync;
 mod theme;

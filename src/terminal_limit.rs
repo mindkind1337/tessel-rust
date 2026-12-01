@@ -40,7 +40,13 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
     rules
 });
 
-pub fn observe(parser: &mut vt100::Parser) -> Option<String> {
+#[derive(Debug, PartialEq)]
+pub(crate) struct Observation {
+    pub label: String,
+    pub zone: Option<chrono_tz::Tz>,
+}
+
+pub fn observe(parser: &mut vt100::Parser) -> Option<Observation> {
     let offset = parser.screen().scrollback();
     parser.set_scrollback(0);
     let cols = parser.screen().size().1;
@@ -60,10 +66,23 @@ pub fn observe(parser: &mut vt100::Parser) -> Option<String> {
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ");
-            return Some(format!("{prefix}{when}"));
+            let suffix = text[m.get(0)?.end()..].trim_start();
+            let zone = suffix
+                .strip_prefix('(')
+                .and_then(|s| s.split_once(')'))
+                .map(|(zone, _)| zone)
+                .filter(|s| s.len() <= 46 && s.contains('/'))
+                .and_then(|s| s.parse().ok());
+            return Some(Observation {
+                label: format!("{prefix}{when}"),
+                zone,
+            });
         }
     }
-    Some(String::new())
+    Some(Observation {
+        label: String::new(),
+        zone: None,
+    })
 }
 
 #[cfg(test)]
@@ -94,7 +113,13 @@ mod tests {
         ] {
             let mut parser = vt100::Parser::new(30, 100, 100);
             parser.process(line.as_bytes());
-            assert_eq!(observe(&mut parser).as_deref(), expected, "{line}");
+            assert_eq!(
+                observe(&mut parser)
+                    .as_ref()
+                    .map(|seen| seen.label.as_str()),
+                expected,
+                "{line}"
+            );
         }
     }
     #[test]
@@ -110,6 +135,11 @@ mod tests {
         assert_eq!(parser.screen().scrollback(), offset);
         parser.set_scrollback(0);
         parser.process(b"Quota exceeded\r\n");
-        assert_eq!(observe(&mut parser).as_deref(), Some(""));
+        assert_eq!(
+            observe(&mut parser)
+                .as_ref()
+                .map(|seen| seen.label.as_str()),
+            Some("")
+        );
     }
 }

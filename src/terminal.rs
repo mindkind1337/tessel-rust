@@ -328,7 +328,9 @@ pub struct Terminal {
     model_screen_present: bool,
     output_revision: u64,
     limit_revision: Option<(u64, (u16, u16))>,
-    pub(crate) limit_reset: Option<String>,
+    limit_observation: Option<crate::terminal_limit::Observation>,
+    limit_deadline: Option<chrono::DateTime<chrono::Utc>>,
+    limit_visible: bool,
     last_output_at: Option<std::time::Instant>,
     size: (u16, u16),
     #[cfg(test)]
@@ -1099,18 +1101,43 @@ impl Terminal {
         self.viewport().select_text(selection.start, selection.end)
     }
 
+    pub(crate) fn limit_reset(&self) -> Option<&str> {
+        self.visible_limit_at(chrono::Utc::now())
+    }
+
+    fn visible_limit_at(&self, now: chrono::DateTime<chrono::Utc>) -> Option<&str> {
+        if self.exited || self.limit_deadline.is_some_and(|deadline| deadline <= now) {
+            return None;
+        }
+        self.limit_observation
+            .as_ref()
+            .map(|seen| seen.label.as_str())
+    }
+
     pub(crate) fn refresh_agent_limit(&mut self) -> bool {
-        if self.exited {
-            return self.limit_reset.take().is_some();
-        }
+        self.refresh_agent_limit_at(chrono::Utc::now())
+    }
+
+    fn refresh_agent_limit_at(&mut self, now: chrono::DateTime<chrono::Utc>) -> bool {
         let revision = (self.output_revision, self.parser.screen().size());
-        if self.limit_revision == Some(revision) {
-            return false;
+        let mut changed = false;
+        if !self.exited && self.limit_revision != Some(revision) {
+            self.limit_revision = Some(revision);
+            let next = crate::terminal_limit::observe(&mut self.parser);
+            // A footer repaint can temporarily omit the known reset. Preserve its original deadline.
+            let lost_reset = next.as_ref().is_some_and(|v| v.label.is_empty())
+                && self.limit_observation.is_some();
+            if !lost_reset && self.limit_observation != next {
+                self.limit_deadline = next
+                    .as_ref()
+                    .and_then(|seen| crate::terminal_reset::deadline(&seen.label, seen.zone, now));
+                self.limit_observation = next;
+                changed = true;
+            }
         }
-        self.limit_revision = Some(revision);
-        let next = crate::terminal_limit::observe(&mut self.parser);
-        let changed = self.limit_reset != next;
-        self.limit_reset = next;
+        let visible = self.visible_limit_at(now).is_some();
+        changed |= visible != self.limit_visible;
+        self.limit_visible = visible;
         changed
     }
 
@@ -1367,7 +1394,9 @@ impl Terminal {
             model_screen_present: false,
             output_revision: 0,
             limit_revision: None,
-            limit_reset: None,
+            limit_observation: None,
+            limit_deadline: None,
+            limit_visible: false,
             last_output_at: None,
             size: (30, 100),
             #[cfg(test)]
@@ -2692,6 +2721,53 @@ mod tests {
             assert_eq!(spaced.width, standard.width);
         }
         assert_eq!(TerminalCellMetrics::new(13., 1.).width, 7.6171875);
+    }
+
+    #[test]
+    fn terminal_reset_uses_the_zone_reported_on_the_live_screen() {
+        let now = "2026-10-19T14:30:00Z"
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .unwrap();
+        let mut terminal = super::Terminal::spawn().unwrap();
+        terminal.process_output(b"5-hour limit reached: resets 3pm (America/Toronto)");
+        assert!(terminal.refresh_agent_limit_at(now));
+        let deadline = "2026-10-19T19:00:00Z"
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .unwrap();
+        assert_eq!(terminal.limit_deadline, Some(deadline));
+        assert_eq!(terminal.visible_limit_at(deadline), None);
+        terminal.process_output(b"\x1b[2J\x1b[H5-hour limit reached");
+        terminal.refresh_agent_limit_at(deadline);
+        assert_eq!(terminal.visible_limit_at(deadline), None);
+    }
+
+    #[test]
+    fn terminal_reset_expires_without_output_and_rearms_only_after_clear() {
+        let now = "2026-10-19T14:30:00Z"
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .unwrap();
+        let minute = chrono::Duration::minutes(1);
+        let mut terminal = super::Terminal::spawn().unwrap();
+        terminal.process_output(b"Quota exceeded: try again in 2 minutes");
+        assert!(terminal.refresh_agent_limit_at(now));
+        terminal.process_output(b" ");
+        assert!(!terminal.refresh_agent_limit_at(now + minute));
+        assert_eq!(
+            terminal.visible_limit_at(now + minute),
+            Some("in 2 minutes")
+        );
+        assert!(terminal.refresh_agent_limit_at(now + minute * 2));
+        assert_eq!(terminal.visible_limit_at(now + minute * 2), None);
+        terminal.process_output(b" ");
+        assert!(!terminal.refresh_agent_limit_at(now + minute * 3));
+        terminal.process_output(b"\x1b[2J\x1b[H");
+        terminal.refresh_agent_limit_at(now + minute * 4);
+        terminal.process_output(b"Quota exceeded: try again in 2 minutes");
+        assert!(terminal.refresh_agent_limit_at(now + minute * 5));
+        assert_eq!(
+            terminal.visible_limit_at(now + minute * 6),
+            Some("in 2 minutes")
+        );
     }
 
     #[test]

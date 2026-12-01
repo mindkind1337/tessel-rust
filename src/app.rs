@@ -9087,7 +9087,7 @@ impl Tessel {
                         session.project == project && matches!(&session.launch, Launch::Agent(_))
                     })
                     .filter_map(|session| {
-                        let reset = session.terminal.as_ref()?.limit_reset.as_deref()?;
+                        let reset = session.terminal.as_ref()?.limit_reset()?;
                         Some((session.id, crate::chat::task_limit_label(reset, french)))
                     }),
             )

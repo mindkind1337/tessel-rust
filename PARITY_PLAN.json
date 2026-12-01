@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "87cca4b",
+  "last_verified_rust_commit": "378eb62",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -224,6 +224,13 @@
       "completed": "Un terminal d’agent qui affiche une limite de quota reconnue peut céder sa carte à une conversation native disponible. Le suivi lit les dix dernières lignes de l’écran actif et conserve la position de défilement. Treize parcours de fichiers distants portent l’inventaire à 130 scénarios dans onze domaines.",
       "validation": "Les tests Rust couvrent les messages de quota, quatre formats de reprise, les lignes périmées, le défilement et le transfert depuis un terminal simulant Gemini vers Codex.",
       "remaining": "Restent la prise en compte des hooks du fournisseur, les règles personnalisées, l’expiration à heure fixe des avis du terminal et la validation en session fournisseur réelle."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b588",
+      "completed": "Les cartes de terminal retirent leur avis à l’heure annoncée même si l’écran reste immobile. Une ligne repeinte conserve son échéance. Treize parcours Git et dix parcours de distribution et de mise à jour portent l’inventaire à 153 scénarios dans treize domaines.",
+      "validation": "Les échéances de référence ont été produites avec la fonction Vue, notamment pour les changements d’heure et d’année. Le test de terminal contrôle le retrait à échéance puis le retour d’une nouvelle limite après effacement.",
+      "remaining": "Comparer le comportement avec les hooks des agents, les règles personnalisées et une session réelle. La comparaison Git dans les deux interfaces reste ouverte."
     }
   ],
   "domains": [
@@ -1623,6 +1630,213 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/REMOTE_FILES.md"
+    },
+    {
+      "id": "P11-01",
+      "domain": "P11",
+      "scenario": "Ouvrir le panneau Git depuis un sous-dossier.",
+      "acceptance": "Comparer la branche, les fichiers indexés, modifiés et nouveaux, puis le message hors dépôt.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-02",
+      "domain": "P11",
+      "scenario": "Indexer et désindexer des chemins.",
+      "acceptance": "Vérifier les espaces, crochets, suppressions et la désindexation avant le premier commit.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-03",
+      "domain": "P11",
+      "scenario": "Annuler une modification locale.",
+      "acceptance": "Vérifier la restauration du fichier suivi depuis l’index et la mise à la corbeille du fichier non suivi.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-04",
+      "domain": "P11",
+      "scenario": "Créer un commit depuis le panneau.",
+      "acceptance": "Comparer son contenu et le message, puis les refus si le message ou l’index est vide.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-05",
+      "domain": "P11",
+      "scenario": "Comparer les deux versions d’un fichier.",
+      "acceptance": "Vérifier les côtés du diff pour les fichiers indexés, modifiés, renommés, supprimés et binaires.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-06",
+      "domain": "P11",
+      "scenario": "Publier une branche, pousser et récupérer des changements.",
+      "acceptance": "Vérifier la création du suivi distant et les actions disponibles sans remote ou en HEAD détachée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-07",
+      "domain": "P11",
+      "scenario": "Modifier et valider dans une copie de travail.",
+      "acceptance": "Comparer les changements, l’index et le commit avec ceux de la copie principale qui doit rester intacte.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-08",
+      "domain": "P11",
+      "scenario": "Comparer le travail courant avec la branche de référence.",
+      "acceptance": "Vérifier les commits en avance et les totaux incluant les fichiers indexés, modifiés et non suivis.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-09",
+      "domain": "P11",
+      "scenario": "Basculer entre liste et arborescence des changements.",
+      "acceptance": "Comparer le tri, les dossiers compacts et repliés, les compteurs et la priorité des conflits.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-10",
+      "domain": "P11",
+      "scenario": "Agir sur les modifications d’un dossier.",
+      "acceptance": "Comparer les actions groupées, les raisons de désactivation et le refus de supprimer un fichier en conflit.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-11",
+      "domain": "P11",
+      "scenario": "Annoter une sélection dans un diff.",
+      "acceptance": "Vérifier les limites de ligne au clavier, l’édition et la suppression des notes, ainsi que leur isolation par dépôt.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-12",
+      "domain": "P11",
+      "scenario": "Parcourir le graphe des commits puis ouvrir un fichier.",
+      "acceptance": "Comparer les branches aux fusions, les repères HEAD et les onglets distincts pour deux révisions du même fichier.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P11-13",
+      "domain": "P11",
+      "scenario": "Afficher les copies de travail sur un hôte distant.",
+      "acceptance": "Comparer l’ordre, les états verrouillé et détaché, et le comportement hors connexion.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/GIT.md"
+    },
+    {
+      "id": "P19-01",
+      "domain": "P19",
+      "scenario": "Installer Tessel sur Windows x64 dans le dossier de son choix.",
+      "acceptance": "Comparer l’assistant par utilisateur, le nom du produit, l’icône et les raccourcis Bureau et menu Démarrer.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-02",
+      "domain": "P19",
+      "scenario": "Désinstaller puis réinstaller sur le même compte.",
+      "acceptance": "Vérifier que la désinstallation conserve les données utilisateur et que la réinstallation les retrouve.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-03",
+      "domain": "P19",
+      "scenario": "Démarrer une copie distribuée sur un poste de test.",
+      "acceptance": "Vérifier la présence des ressources de terminal et de l’hôte, la disponibilité de la CLI et l’ouverture d’un PTY depuis l’application installée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-04",
+      "domain": "P19",
+      "scenario": "Vérifier les mises à jour dans une version installée ou de développement.",
+      "acceptance": "Comparer la disponibilité de la vérification et la persistance de la date de dernière réponse dans les états successifs.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-05",
+      "domain": "P19",
+      "scenario": "Suivre un téléchargement de mise à jour.",
+      "acceptance": "Comparer le numéro de version, la progression et l’apparition du bouton de redémarrage une fois le téléchargement terminé.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-06",
+      "domain": "P19",
+      "scenario": "Masquer un téléchargement puis une mise à jour prête.",
+      "acceptance": "Vérifier quand la carte revient et la mémorisation du choix pour cette version.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-07",
+      "domain": "P19",
+      "scenario": "Lire les notes de version et reporter l’installation.",
+      "acceptance": "Comparer listes et liens, rendu sûr du HTML, ouverture du lien de publication et disponibilité de Fermer pendant l’installation.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-08",
+      "domain": "P19",
+      "scenario": "Vérifier les nouveaux commits dans une copie de développement.",
+      "acceptance": "Comparer le nombre de commits, le build, la liste des changements et le résultat sans réseau ou sans branche suivie.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-09",
+      "domain": "P19",
+      "scenario": "Mettre à jour une copie de développement modifiée.",
+      "acceptance": "Comparer une avance rapide propre, une modification locale sans conflit et le refus lorsque les deux versions touchent le même fichier.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P19-10",
+      "domain": "P19",
+      "scenario": "Déterminer si un redémarrage de développement est nécessaire.",
+      "acceptance": "Comparer une modification à chaud de l’interface, une modification du processus principal et les changements déjà présents au lancement.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PACKAGING_UPDATE.md"
     }
   ],
   "visual_checkpoint": {

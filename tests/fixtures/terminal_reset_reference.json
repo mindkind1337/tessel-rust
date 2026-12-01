@@ -1,0 +1,128 @@
+[
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "3pm",
+    "expected": 1792436400000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "9am",
+    "expected": 1792501200000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "8:47 PM",
+    "expected": 1792457220000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "11 a.m.",
+    "expected": 1792422000000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "Oct 17, 11pm",
+    "expected": 1792292400000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "in 2 days 3 hours",
+    "expected": 1792603800000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "in 1 hr, 5 mins",
+    "expected": 1792424100000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "in 90 days",
+    "expected": null
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "2026-10-19T15:13:21Z",
+    "expected": 1792422801000
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "1999-01-01T00:00:00Z",
+    "expected": null
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "99:99",
+    "expected": null
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "25",
+    "expected": null
+  },
+  {
+    "now": "2026-10-19T14:30:00Z",
+    "zone": "America/Toronto",
+    "label": "",
+    "expected": null
+  },
+  {
+    "now": "2026-12-30T12:00:00Z",
+    "zone": "America/Toronto",
+    "label": "Jan 2, 9am",
+    "expected": 1798898400000
+  },
+  {
+    "now": "2026-11-01T04:30:00Z",
+    "zone": "America/Toronto",
+    "label": "1:30am",
+    "expected": 1793511000000
+  },
+  {
+    "now": "2026-11-01T04:30:00Z",
+    "zone": "America/Toronto",
+    "label": "2am",
+    "expected": 1793516400000
+  },
+  {
+    "now": "2026-03-08T05:30:00Z",
+    "zone": "America/Toronto",
+    "label": "2:30am",
+    "expected": 1772951400000
+  },
+  {
+    "now": "2026-03-08T05:30:00Z",
+    "zone": "America/Toronto",
+    "label": "3am",
+    "expected": 1772953200000
+  },
+  {
+    "now": "2026-10-19T10:30:45Z",
+    "zone": "Asia/Kathmandu",
+    "label": "4:15pm",
+    "expected": 1792405800000
+  },
+  {
+    "now": "2026-10-19T10:30:45Z",
+    "zone": "Asia/Kathmandu",
+    "label": "Oct 21, 9am",
+    "expected": 1792552500000
+  },
+  {
+    "now": "2026-10-19T05:30:00Z",
+    "zone": "Australia/Adelaide",
+    "label": "9pm",
+    "expected": 1792405800000
+  }
+]

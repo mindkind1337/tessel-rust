@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 192/236 (81.4 %) |
-| Domaines avec un premier inventaire de scénarios | 11/20 (55 %) |
+| Cartes clôturées dans le tableau de Hopper | 195/239 (81.6 %) |
+| Domaines avec un premier inventaire de scénarios | 13/20 (65 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Un terminal d’agent qui affiche une limite de quota reconnue peut céder sa carte à une conversation native disponible. Le suivi lit les dix dernières lignes de l’écran actif et conserve la position de défilement. Treize parcours de fichiers distants portent l’inventaire à 130 scénarios dans onze domaines.
+Les cartes de terminal retirent leur avis à l’heure annoncée même si l’écran reste immobile. Une ligne repeinte conserve son échéance. Treize parcours Git et dix parcours de distribution et de mise à jour portent l’inventaire à 153 scénarios dans treize domaines.
 
-Les tests Rust couvrent les messages de quota, quatre formats de reprise, les lignes périmées, le défilement et le transfert depuis un terminal simulant Gemini vers Codex.
+Les échéances de référence ont été produites avec la fonction Vue, notamment pour les changements d’heure et d’année. Le test de terminal contrôle le retrait à échéance puis le retour d’une nouvelle limite après effacement.
 
 ## Travail ouvert
 
@@ -81,7 +81,7 @@ Les tests Rust couvrent les messages de quota, quatre formats de reprise, les li
 
 ## Scénarios et critères restants
 
-[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Distribution et mises à jour](docs/parity/PACKAGING_UPDATE.md) · [Contrôle de version Git](docs/parity/GIT.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
@@ -97,7 +97,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 13 | 0 | 0/13 (0%) | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
-| Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
+| Git | 13 | 0 | 0/13 (0%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
@@ -105,7 +105,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Credentials | 0 | — | À inventorier | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 0 | — | À inventorier | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 0 | — | À inventorier | Match existing service contracts; token isolation and consent |
-| Packaging/update | 0 | — | À inventorier | Native installer, integrity verification, safe restart, CI artifacts |
+| Packaging/update | 10 | 0 | 0/10 (0%) | Native installer, integrity verification, safe restart, CI artifacts |
 | Localization/accessibility | 0 | — | À inventorier | EN/FR; keyboard navigation; screen reader acceptance |
 
 ## Suivi par scénario
@@ -242,5 +242,28 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P09-11](docs/parity/REMOTE_FILES.md) | Consulter les fichiers pendant une opération d’agent sur le même hôte. | À confirmer | À vérifier |
 | [P09-12](docs/parity/REMOTE_FILES.md) | Télécharger depuis un projet SSH partagé en tant qu’invité. | À confirmer | À vérifier |
 | [P09-13](docs/parity/REMOTE_FILES.md) | Rechercher et sauvegarder un fichier distant en tant qu’invité. | À confirmer | À vérifier |
+| [P11-01](docs/parity/GIT.md) | Ouvrir le panneau Git depuis un sous-dossier. | À confirmer | À vérifier |
+| [P11-02](docs/parity/GIT.md) | Indexer et désindexer des chemins. | À confirmer | À vérifier |
+| [P11-03](docs/parity/GIT.md) | Annuler une modification locale. | À confirmer | À vérifier |
+| [P11-04](docs/parity/GIT.md) | Créer un commit depuis le panneau. | À confirmer | À vérifier |
+| [P11-05](docs/parity/GIT.md) | Comparer les deux versions d’un fichier. | À confirmer | À vérifier |
+| [P11-06](docs/parity/GIT.md) | Publier une branche, pousser et récupérer des changements. | À confirmer | À vérifier |
+| [P11-07](docs/parity/GIT.md) | Modifier et valider dans une copie de travail. | À confirmer | À vérifier |
+| [P11-08](docs/parity/GIT.md) | Comparer le travail courant avec la branche de référence. | À confirmer | À vérifier |
+| [P11-09](docs/parity/GIT.md) | Basculer entre liste et arborescence des changements. | À confirmer | À vérifier |
+| [P11-10](docs/parity/GIT.md) | Agir sur les modifications d’un dossier. | À confirmer | À vérifier |
+| [P11-11](docs/parity/GIT.md) | Annoter une sélection dans un diff. | À confirmer | À vérifier |
+| [P11-12](docs/parity/GIT.md) | Parcourir le graphe des commits puis ouvrir un fichier. | À confirmer | À vérifier |
+| [P11-13](docs/parity/GIT.md) | Afficher les copies de travail sur un hôte distant. | À confirmer | À vérifier |
+| [P19-01](docs/parity/PACKAGING_UPDATE.md) | Installer Tessel sur Windows x64 dans le dossier de son choix. | À confirmer | À vérifier |
+| [P19-02](docs/parity/PACKAGING_UPDATE.md) | Désinstaller puis réinstaller sur le même compte. | À confirmer | À vérifier |
+| [P19-03](docs/parity/PACKAGING_UPDATE.md) | Démarrer une copie distribuée sur un poste de test. | À confirmer | À vérifier |
+| [P19-04](docs/parity/PACKAGING_UPDATE.md) | Vérifier les mises à jour dans une version installée ou de développement. | À confirmer | À vérifier |
+| [P19-05](docs/parity/PACKAGING_UPDATE.md) | Suivre un téléchargement de mise à jour. | À confirmer | À vérifier |
+| [P19-06](docs/parity/PACKAGING_UPDATE.md) | Masquer un téléchargement puis une mise à jour prête. | À confirmer | À vérifier |
+| [P19-07](docs/parity/PACKAGING_UPDATE.md) | Lire les notes de version et reporter l’installation. | À confirmer | À vérifier |
+| [P19-08](docs/parity/PACKAGING_UPDATE.md) | Vérifier les nouveaux commits dans une copie de développement. | À confirmer | À vérifier |
+| [P19-09](docs/parity/PACKAGING_UPDATE.md) | Mettre à jour une copie de développement modifiée. | À confirmer | À vérifier |
+| [P19-10](docs/parity/PACKAGING_UPDATE.md) | Déterminer si un redémarrage de développement est nécessaire. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.
