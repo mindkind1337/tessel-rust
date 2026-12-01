@@ -4792,6 +4792,8 @@ impl Tessel {
             && matches!(
                 extension.as_str(),
                 "md" | "markdown"
+                    | "mmd"
+                    | "mermaid"
                     | "html"
                     | "htm"
                     | "csv"

@@ -5,7 +5,7 @@
     "To do": 6,
     "Doing": 24,
     "Review": 17,
-    "Done": 241
+    "Done": 242
   },
   "open": [
     {
@@ -155,8 +155,8 @@
     },
     {
       "state": "Doing",
-      "id": "task-250-652142",
-      "title": "Comparer le rendu Mermaid clair et sombre et les erreurs de syntaxe (P15-12)"
+      "id": "task-253-142215",
+      "title": "Comparer le Markdown Vue et Rust, liens, images, Mermaid et documents volumineux (P15-11)"
     },
     {
       "state": "Review",

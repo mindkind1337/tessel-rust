@@ -1049,7 +1049,7 @@ impl Document {
                 && !md_source_only
                 && matches!(
                     extension.as_str(),
-                    "html" | "htm" | "md" | "markdown" | "csv" | "tsv"
+                    "html" | "htm" | "md" | "markdown" | "mmd" | "mermaid" | "csv" | "tsv"
                 ),
             preview: None,
             image: None,

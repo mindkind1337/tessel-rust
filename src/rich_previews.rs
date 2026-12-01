@@ -249,9 +249,8 @@ fn parse_flowchart_body<'a>(
             continue;
         }
         if let Some((lhs, edge_style, directed, edge_label, rhs)) = split_flow_edge(line) {
-            let Some(from_id) = upsert_node(lhs, &mut node_order, &mut node_map) else {
-                continue;
-            };
+            let from_id = upsert_node(lhs, &mut node_order, &mut node_map)
+                .ok_or("Expected a node before the flowchart arrow")?;
             // Support chained edges `A --> B --> C`
             let mut prev_id = from_id;
             let mut cur_style = edge_style;
@@ -275,15 +274,15 @@ fn parse_flowchart_body<'a>(
                     cur_lbl = next_lbl;
                     rem = tail;
                 } else {
-                    if let Some(to_id) = upsert_node(rem, &mut node_order, &mut node_map) {
-                        edges.push(FlowEdge {
-                            from: prev_id,
-                            to: to_id,
-                            label: cur_lbl,
-                            style: cur_style,
-                            directed: cur_dir,
-                        });
-                    }
+                    let to_id = upsert_node(rem, &mut node_order, &mut node_map)
+                        .ok_or("Expected a node after the flowchart arrow")?;
+                    edges.push(FlowEdge {
+                        from: prev_id,
+                        to: to_id,
+                        label: cur_lbl,
+                        style: cur_style,
+                        directed: cur_dir,
+                    });
                     break;
                 }
             }
@@ -376,7 +375,7 @@ fn split_flow_edge(line: &str) -> Option<(&str, FlowEdgeStyle, bool, Option<Stri
             b'"' => in_quotes = !in_quotes,
             b'[' | b'(' | b'{' if !in_quotes => depth += 1,
             b']' | b')' | b'}' if !in_quotes => depth = (depth - 1).max(0),
-            _ if !in_quotes && depth == 0 => {
+            b'-' | b'=' if !in_quotes && depth == 0 => {
                 let tail = &line[i..];
                 for (pat, style, directed) in [
                     ("-.->", FlowEdgeStyle::Dotted, true),
@@ -502,8 +501,32 @@ fn parse_sequence_body<'a>(lines: impl Iterator<Item = &'a str>) -> Result<Merma
     })
 }
 
+pub fn mermaid_node_fill(dark: bool) -> egui::Color32 {
+    if dark {
+        egui::Color32::from_rgb(31, 32, 32)
+    } else {
+        egui::Color32::from_rgb(236, 236, 255)
+    }
+}
+
+pub fn mermaid_error(error: &str) -> String {
+    if crate::i18n::is_french() {
+        format!("Erreur de diagramme : {error}")
+    } else {
+        format!("Diagram error: {error}")
+    }
+}
+
 pub fn show_mermaid_block(ui: &mut egui::Ui, source: &str) {
-    let palette = crate::theme::active(ui.ctx()).spec().ui;
+    let mut palette = crate::theme::active(ui.ctx()).spec().ui;
+    let dark = ui.visuals().dark_mode;
+    palette.surface_2 = mermaid_node_fill(dark);
+    if !dark {
+        palette.surface = ui.visuals().panel_fill;
+        palette.text = ui.visuals().text_color();
+        palette.text_strong = ui.visuals().strong_text_color();
+        palette.text_dim = ui.visuals().weak_text_color();
+    }
     egui::Frame::NONE
         .fill(palette.surface)
         .stroke(egui::Stroke::new(1.0_f32, palette.border))
@@ -517,11 +540,8 @@ pub fn show_mermaid_block(ui: &mut egui::Ui, source: &str) {
                         paint_mermaid_diagram(ui, &diagram, &palette);
                     });
             }
-            Err(_) => {
-                ui.small(
-                    egui::RichText::new("Mermaid diagram (source fallback)")
-                        .color(palette.text_dim),
-                );
+            Err(error) => {
+                ui.colored_label(palette.danger, mermaid_error(&error));
                 ui.add_space(4.0_f32);
                 ui.label(
                     egui::RichText::new(source)
@@ -1623,6 +1643,20 @@ mod tests {
         assert!(jl.is_jsonl);
         assert_eq!(jl.total_records, 2);
         assert_eq!(jl.invalid_lines, 1);
+    }
+
+    #[test]
+    fn mermaid_unicode_identifiers_and_incomplete_arrow() {
+        let MermaidDiagram::Flowchart { nodes, edges, .. } =
+            parse_mermaid_diagram("flowchart LR\n  Entrée[Entrée] --> Sortie[Sortie]").unwrap()
+        else {
+            panic!("flowchart expected")
+        };
+        assert_eq!(nodes[0].label, "Entrée");
+        assert_eq!(nodes[1].label, "Sortie");
+        assert_eq!(edges[0].from, "Entrée");
+        assert_eq!(edges[0].to, "Sortie");
+        assert!(parse_mermaid_diagram("flowchart LR\n A -->").is_err());
     }
 
     #[test]

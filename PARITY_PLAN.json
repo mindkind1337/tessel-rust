@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "5237254",
+  "last_verified_rust_commit": "c324f24",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-250-652142",
-    "area": "Diagrammes Mermaid",
-    "status": "Comparer un fichier de diagramme en thèmes clair et sombre, puis sa version invalide. Le lecteur actuel ne reconnaît pas encore les extensions .mmd et .mermaid dans les onglets de documents."
+    "card": "task-253-142215",
+    "area": "Aperçu Markdown",
+    "status": "Comparer les liens, les images locales, les blocs Mermaid et les seuils de taille du document (P15-11)."
   },
   "reports": [
     {
@@ -455,6 +455,13 @@
       "completed": "Les aperçus HTML Windows en Compatibilité partagent désormais WebView2, les décisions de confiance et les commandes de navigation avec GPUI.",
       "validation": "Brouillon, feuille de style, texte brut, lien relatif, rechargement, accord puis retrait de confiance et ouverture dans le navigateur comparés sur des documents synthétiques. Le changement de mode libère la vue enfant.",
       "remaining": "Le premier écart du parcours Mermaid concerne les fichiers .mmd et .mermaid."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b625",
+      "completed": "Les onglets .mmd et .mermaid affichent un diagramme dans les deux interfaces Rust. Une flèche incomplète affiche une erreur et les identifiants accentués sont acceptés.",
+      "validation": "Diagramme à deux nœuds comparé en clair et sombre dans Chromium. Cinq tests Rust couvrent les deux interfaces, les libellés et les erreurs.",
+      "remaining": "Comparer les images et les liens dans un document Markdown. La couverture des familles Mermaid supplémentaires reste incomplète."
     }
   ],
   "domains": [
@@ -1358,9 +1365,15 @@
       "domain": "P15",
       "scenario": "Ouvrir un diagramme Mermaid valide puis un diagramme invalide.",
       "acceptance": "Vérifier le rendu en thème clair et sombre et la présence d’un message pour une syntaxe invalide.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_mermaid_view.mjs",
+        "src/app.rs::compatibility_mermaid_documents_render_theme_colors_and_show_invalid_syntax",
+        "src/gpui_ui/tests.rs::standalone_mermaid_tabs_render_nodes_or_syntax_errors"
+      ]
     },
     {
       "id": "P15-13",

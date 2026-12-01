@@ -2921,6 +2921,40 @@ fn delimited_preview_keeps_header_and_5000_data_rows_with_full_source() {
     }
 }
 
+#[cfg(feature = "visual-test")]
+#[gpui::test]
+fn standalone_mermaid_tabs_render_nodes_or_syntax_errors(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let good = dir.path().join("flow.MMD");
+    let bad = dir.path().join("incomplete.mermaid");
+    std::fs::write(&good, "flowchart LR\n Entrée[Entrée] --> Sortie[Sortie]").unwrap();
+    std::fs::write(&bad, "flowchart LR\n A -->").unwrap();
+    let window = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(dir.path().into()));
+        root.app
+            .apply_gpui_action(GpuiAction::OpenDocumentPath(good));
+        root
+    });
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let left = visual.debug_bounds("mermaid-node-Entrée").unwrap();
+    let right = visual.debug_bounds("mermaid-node-Sortie").unwrap();
+    assert!(left.center().x < right.center().x);
+    window
+        .update(cx, |root, _, cx| {
+            root.app
+                .apply_gpui_action(GpuiAction::OpenDocumentPath(bad));
+            cx.notify();
+        })
+        .unwrap();
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    assert!(visual.debug_bounds("mermaid-error").is_some());
+    assert!(visual.debug_bounds("mermaid-node-Entrée").is_none());
+}
+
 #[test]
 fn gpui_document_editor_rich_previews_and_mermaid_layouts_work_end_to_end() {
     let temp = tempfile::tempdir().expect("tempdir");

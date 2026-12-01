@@ -8429,6 +8429,8 @@ impl Tessel {
                     | "htm"
                     | "md"
                     | "markdown"
+                    | "mmd"
+                    | "mermaid"
                     | "csv"
                     | "tsv"
                     | "json"
@@ -8633,6 +8635,12 @@ impl Tessel {
                 crate::rich_previews::show_sheet_grid(ui, &d.path, sheet);
             } else if matches!(extension.as_str(), "json" | "jsonc" | "jsonl" | "ndjson") {
                 crate::rich_previews::show_json_preview(ui, &d.path, &d.text, &extension);
+            } else if matches!(extension.as_str(), "mmd" | "mermaid") {
+                egui::ScrollArea::vertical()
+                    .id_salt(("diagram", d.instance_id()))
+                    .show(ui, |ui| {
+                        crate::rich_previews::show_mermaid_block(ui, &d.text);
+                    });
             } else if matches!(extension.as_str(), "md" | "markdown") {
                 match crate::rich_previews::classify_markdown_size(d.text.len()) {
                     crate::rich_previews::MarkdownSizeDecision::SourceOnly { byte_len } => {
@@ -18223,6 +18231,75 @@ $lock.Dispose()
         assert_eq!(
             app.documents[0].text,
             r#"{"first":"😀",replacement,"last":3}"#
+        );
+    }
+
+    #[test]
+    fn compatibility_mermaid_documents_render_theme_colors_and_show_invalid_syntax() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("diagram.mermaid");
+        std::fs::write(&path, "flowchart LR\n  Entrée[Entrée] --> Sortie[Sortie]").unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let doc = Document::open(dir.path(), &path).unwrap();
+        assert!(doc.preview_mode);
+        app.documents = vec![doc];
+        app.active_document = 0;
+        app.view = View::Files;
+        let ctx = egui::Context::default();
+        let frame = |app: &mut Tessel| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(960., 640.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| app.editor(ui));
+                },
+            )
+        };
+        for dark in [true, false] {
+            crate::theme::apply(&ctx, dark, None);
+            let output = frame(&mut app);
+            for label in ["Entrée", "Sortie"] {
+                assert!(
+                    output
+                        .shapes
+                        .iter()
+                        .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==label))
+                );
+            }
+            let fill = if dark {
+                egui::Color32::from_rgb(31, 32, 32)
+            } else {
+                egui::Color32::from_rgb(236, 236, 255)
+            };
+            assert!(
+                output
+                    .shapes
+                    .iter()
+                    .filter(|s| matches!(&s.shape,egui::Shape::Rect(rect) if rect.fill==fill))
+                    .count()
+                    >= 2
+            );
+        }
+        app.documents[0].text = "flowchart LR\n A -->".into();
+        let output = frame(&mut app);
+        let error =
+            crate::rich_previews::mermaid_error("Expected a node after the flowchart arrow");
+        assert!(
+            output
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()==error))
+        );
+        assert!(
+            !output
+                .shapes
+                .iter()
+                .any(|s| matches!(&s.shape,egui::Shape::Text(t) if t.galley.text()=="Entrée"))
         );
     }
 

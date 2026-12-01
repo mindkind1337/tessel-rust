@@ -481,8 +481,20 @@ pub(crate) fn render_document_editor_stage(
             super::sheet_view::render(sheet.clone(), french, tokens, cx).into_any_element()
         } else if let Some(json_prev) = &doc.json_preview {
             render_json_tree_stage(json_prev, french, tokens).into_any_element()
+        } else if matches!(doc.extension.as_str(), "mmd" | "mermaid") {
+            div()
+                .id(("mermaid-viewport", doc.instance_id))
+                .size_full()
+                .overflow_scroll()
+                .p(px(16.))
+                .child(render_mermaid_diagram_card(
+                    &doc.text,
+                    snapshot.dark,
+                    tokens,
+                ))
+                .into_any_element()
         } else if matches!(doc.extension.as_str(), "md" | "markdown") {
-            render_markdown_stage(doc, french, tokens, cx).into_any_element()
+            render_markdown_stage(doc, french, snapshot.dark, tokens, cx).into_any_element()
         } else {
             let readable = render_readable_html_stage(doc, tokens, cx).into_any_element();
             #[cfg(windows)]
@@ -1252,6 +1264,7 @@ fn render_code_or_diff_surface(
 fn render_markdown_stage(
     doc: &GpuiActiveDocumentSummary,
     french: bool,
+    dark: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
@@ -1389,7 +1402,7 @@ fn render_markdown_stage(
                 }
             }
             MarkdownSegment::Mermaid(src) => {
-                page = page.child(render_mermaid_diagram_card(&src, tokens));
+                page = page.child(render_mermaid_diagram_card(&src, dark, tokens));
             }
         }
     }
@@ -1397,7 +1410,11 @@ fn render_markdown_stage(
     page.into_any_element()
 }
 
-fn render_mermaid_diagram_card(source: &str, tokens: &GpuiThemeTokens) -> gpui::AnyElement {
+fn render_mermaid_diagram_card(
+    source: &str,
+    dark: bool,
+    tokens: &GpuiThemeTokens,
+) -> gpui::AnyElement {
     match parse_mermaid_diagram(source) {
         Ok(MermaidDiagram::Flowchart {
             direction,
@@ -1440,13 +1457,19 @@ fn render_mermaid_diagram_card(source: &str, tokens: &GpuiThemeTokens) -> gpui::
             for node in &geom.nodes {
                 container = container.child(
                     div()
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("mermaid-node-{id}")
+                        })
                         .absolute()
                         .left(px(node.x))
                         .top(px(node.y))
                         .w(px(node.w))
                         .h(px(node.h))
                         .rounded(px(6.0))
-                        .bg(tokens.surface_2)
+                        .bg(egui_color_to_gpui(crate::rich_previews::mermaid_node_fill(
+                            dark,
+                        )))
                         .border_1()
                         .border_color(tokens.accent)
                         .flex()
@@ -1455,7 +1478,11 @@ fn render_mermaid_diagram_card(source: &str, tokens: &GpuiThemeTokens) -> gpui::
                         .px(px(6.0))
                         .text_size(px(11.5))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(tokens.text_strong)
+                        .text_color(if dark {
+                            gpui::rgb(0xeeeeee)
+                        } else {
+                            gpui::rgb(0x333333)
+                        })
                         .truncate()
                         .child(SharedString::from(node.label.clone())),
                 );
@@ -1545,7 +1572,8 @@ fn render_mermaid_diagram_card(source: &str, tokens: &GpuiThemeTokens) -> gpui::
             }
             container.into_any_element()
         }
-        Err(_) => div()
+        Err(error) => div()
+            .debug_selector(|| "mermaid-error".into())
             .p(px(10.0))
             .rounded(px(tokens.radius_px))
             .bg(tokens.surface)
@@ -1554,7 +1582,10 @@ fn render_mermaid_diagram_card(source: &str, tokens: &GpuiThemeTokens) -> gpui::
             .font_family(mono_font_family())
             .text_size(px(11.5))
             .text_color(tokens.text_dim)
-            .child(SharedString::from(source.to_owned()))
+            .child(SharedString::from(crate::rich_previews::mermaid_error(
+                &error,
+            )))
+            .child(div().child(SharedString::from(source.to_owned())))
             .into_any_element(),
     }
 }
