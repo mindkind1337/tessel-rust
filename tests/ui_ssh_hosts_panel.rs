@@ -1508,3 +1508,73 @@ fn compatibility_profile_pasted_endpoint_and_advanced_fields_reach_save() {
     };
     assert_eq!(replacement.profile.unwrap().jump_host, "bastion");
 }
+#[test]
+fn compatibility_endpoint_blur_and_submit_match_vue() {
+    for (input, expected) in [
+        ("ssh://deploy@server:2222", Some(("server", "deploy", 2222))),
+        ("ssh://me@[::1]:2200", Some(("::1", "me", 2200))),
+        ("server:65536", None),
+    ] {
+        let ctx = egui::Context::default();
+        let mut panel = SshHostsPanel::new();
+        panel.open_add();
+        let mut frame = |events| {
+            run_panel_frame(
+                &ctx,
+                Vec2::new(900.0, 1150.0),
+                events,
+                &mut panel,
+                SshHostsInput {
+                    hosts: &[],
+                    loaded: true,
+                    loading: false,
+                    load_error: None,
+                    notice: None,
+                    french: false,
+                    capabilities: SshHostsCapabilities::native_openssh(),
+                },
+            )
+        };
+        frame(vec![]);
+        frame(vec![egui::Event::Paste(input.into())]);
+        frame(key_press_release(Key::Tab, Modifiers::NONE));
+        let (_, painted) = frame(vec![]);
+        if let Some((host, user, port)) = expected {
+            for value in [host, user, &port.to_string()] {
+                assert!(
+                    find_painted_text_rect(&painted, value).is_some(),
+                    "Missing field {value} after Tab for {input}"
+                );
+            }
+        }
+        let (action, _) = frame(key_press_release(Key::Enter, Modifiers::NONE));
+        match expected {
+            Some((host, user, port)) => {
+                let Some(SshHostsAction::Save { replacement, .. }) = action else {
+                    panic!("Missing save for {input}");
+                };
+                let profile = replacement.profile.unwrap();
+                assert_eq!(
+                    profile.argv().unwrap(),
+                    ["-p", &port.to_string(), "-l", user, "--", host]
+                );
+                assert_eq!(
+                    (
+                        profile.host.as_str(),
+                        profile.username.as_str(),
+                        profile.port
+                    ),
+                    (host, user, port)
+                );
+            }
+            None => {
+                assert!(action.is_none());
+                let (_, shapes) = frame(vec![]);
+                assert!(
+                    find_painted_text_rect(&shapes, "Port must be an integer from 1 to 65535.")
+                        .is_some()
+                );
+            }
+        }
+    }
+}

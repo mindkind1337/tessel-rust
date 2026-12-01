@@ -40,6 +40,20 @@ fn project_drop_target(
     }))
 }
 
+// The compact summary is only shown for two or more visible sessions.
+fn session_count_label(count: usize, agents: usize, french: bool) -> String {
+    let noun = if agents == count {
+        "agents"
+    } else if agents == 0 {
+        if french { "terminaux" } else { "terminals" }
+    } else if french {
+        "panneaux"
+    } else {
+        "panes"
+    };
+    format!("{count} {noun}")
+}
+
 fn initial_workspace_button(
     name: &str,
     snapshot: &GpuiWorkspaceSnapshot,
@@ -50,6 +64,7 @@ fn initial_workspace_button(
     let active = !snapshot.projects.iter().any(|p| p.active);
     div()
         .id("gpui-initial-workspace")
+        .debug_selector(|| "gpui-initial-workspace".to_owned())
         .flex()
         .items_center()
         .gap(px(6.0))
@@ -58,7 +73,17 @@ fn initial_workspace_button(
         .rounded(px(tokens.radius_px))
         .when(active, |s| s.bg(tokens.accent_soft))
         .hover(|s| s.bg(tokens.surface_2))
-        .child(GpuiIcon::Folder.render(14.0, tokens.text_dim))
+        .when(rail, |d| {
+            d.child(GpuiIcon::Folder.render(14.0, tokens.text_dim))
+        })
+        .when(!rail, |d| {
+            d.child(div().w(px(8.0)).h(px(8.0)).rounded(px(4.0)).bg(if active {
+                tokens.ok_green
+            } else {
+                tokens.text_dim
+            }))
+        })
+        .text_size(px(13.0))
         .when(!rail, |s| s.child(SharedString::from(name.to_owned())))
         .on_click(cx.listener(|this, _, _, cx| {
             this.dispatch_action(GpuiAction::Project(ProjectAction::SelectProject(None)), cx)
@@ -314,28 +339,66 @@ pub(crate) fn render_left_sidebar_expanded(
         }
     }
 
-    if let Some(name) = &snapshot.sidebar.initial_workspace_name {
-        let chevron = if snapshot.sidebar.initial_workspace_collapsed {
-            GpuiIcon::ChevronRight
-        } else {
-            GpuiIcon::ChevronDown
-        };
+    let sessions = &snapshot.sidebar.orphan_sessions;
+    let initial = snapshot.sidebar.initial_workspace_name.as_deref();
+    let show_summary = initial.is_some() && sessions.len() > 1;
+    if let Some(name) = initial {
         scroll = scroll.child(
             div()
+                .id("gpui-initial-workspace-group")
+                .debug_selector(|| "gpui-initial-workspace-group".to_owned())
                 .flex()
                 .items_center()
-                .justify_between()
-                .child(initial_workspace_button(name, snapshot, false, tokens, cx))
+                .gap(px(7.0))
+                .px(px(8.0))
+                .hover(|s| s.bg(tokens.surface_2))
+                .child(GpuiIcon::Folder.render(14.0, tokens.text_dim))
                 .child(
                     div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(13.0))
+                        .child(SharedString::from(name.to_owned())),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.dispatch_action(GpuiAction::ToggleInitialWorkspaceGroup, cx)
+                })),
+        );
+        if !snapshot.sidebar.initial_workspace_group_collapsed {
+            scroll = scroll.child(
+                div()
+                    .pl(px(15.0))
+                    .child(initial_workspace_button(name, snapshot, false, tokens, cx)),
+            );
+        }
+        if show_summary && !snapshot.sidebar.initial_workspace_group_collapsed {
+            let chevron = if snapshot.sidebar.initial_workspace_collapsed {
+                GpuiIcon::ChevronRight
+            } else {
+                GpuiIcon::ChevronDown
+            };
+            let agents = sessions.iter().filter(|s| s.is_agent).count();
+            scroll = scroll.child(
+                div().pl(px(30.0)).child(
+                    div()
                         .id("gpui-initial-workspace-collapse")
+                        .debug_selector(|| "gpui-initial-workspace-collapse".to_owned())
+                        .w_full()
                         .px(px(6.0))
-                        .child(chevron.render(14.0, tokens.text_dim))
+                        .py(px(3.0))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .text_size(px(11.0))
+                        .text_color(tokens.text_dim)
+                        .hover(|s| s.bg(tokens.surface_2))
+                        .child(session_count_label(sessions.len(), agents, french))
+                        .child(chevron.render(12.0, tokens.text_dim))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.dispatch_action(GpuiAction::ToggleInitialWorkspace, cx)
                         })),
                 ),
-        );
+            );
+        }
     } else if !snapshot.sidebar.orphan_sessions.is_empty() {
         scroll = scroll.child(
             div()
@@ -351,16 +414,19 @@ pub(crate) fn render_left_sidebar_expanded(
                 }),
         );
     }
-    if !snapshot.sidebar.initial_workspace_collapsed {
-        for sess in &snapshot.sidebar.orphan_sessions {
-            scroll = scroll.child(render_session_row(
+    if (initial.is_none() || !snapshot.sidebar.initial_workspace_group_collapsed)
+        && (!show_summary || !snapshot.sidebar.initial_workspace_collapsed)
+    {
+        for sess in sessions {
+            let row = render_session_row(
                 sess,
                 prefs.compact_rows,
                 prefs.hide_agent_task_line,
                 french,
                 tokens,
                 cx,
-            ));
+            );
+            scroll = scroll.child(div().when(initial.is_some(), |d| d.pl(px(28.0))).child(row));
         }
     }
 
@@ -959,6 +1025,7 @@ fn render_session_row(
 
     let mut row = div()
         .id(("gpui-sidebar-sess", sid))
+        .debug_selector(move || format!("gpui-sidebar-sess-{sid}"))
         .w_full()
         .px(px(6.0))
         .py(px(if compact { 3.0 } else { 4.5 }))
@@ -1318,4 +1385,17 @@ fn render_tiny_text_btn(
         }))
         .child(label)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod summary_tests {
+    use super::session_count_label;
+    #[test]
+    fn compact_summary_identifies_visible_session_kinds() {
+        assert_eq!(session_count_label(6, 0, true), "6 terminaux");
+        assert_eq!(session_count_label(2, 0, false), "2 terminals");
+        assert_eq!(session_count_label(3, 3, true), "3 agents");
+        assert_eq!(session_count_label(3, 1, true), "3 panneaux");
+        assert_eq!(session_count_label(3, 2, false), "3 panes");
+    }
 }

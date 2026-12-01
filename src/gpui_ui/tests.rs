@@ -3559,3 +3559,107 @@ fn pane_drop_header_swaps_native_grid_tiles(cx: &mut gpui::TestAppContext) {
     assert_eq!(tiles[0].rect_px.height, tiles[1].rect_px.height);
     assert!(tiles[0].rect_px.width < tiles[1].rect_px.width);
 }
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn initial_workspace_group_and_summary_fold_independently(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx);
+        root.app.state.initial_workspace_name = Some("Workspace 1".into());
+        root.dispatch(GpuiAction::LayoutMenu(Some(720.)), cx);
+        root.dispatch(
+            GpuiAction::ChooseLayout(crate::layout_broadcast_ui::LayoutMenuAction::ApplyPreset(
+                crate::pane_grid::GridPreset::OneByTwo,
+            )),
+            cx,
+        );
+        root
+    });
+    let summary = "gpui-initial-workspace-collapse";
+    let group = "gpui-initial-workspace-group";
+    for (button, show_workspace, show_session) in [
+        (summary, true, false),
+        (group, false, false),
+        (group, true, false),
+        (summary, true, true),
+    ] {
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual.debug_bounds(button).unwrap().center();
+        visual.simulate_click(point, Default::default());
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert_eq!(
+            visual.debug_bounds("gpui-initial-workspace").is_some(),
+            show_workspace
+        );
+        assert_eq!(
+            visual.debug_bounds("gpui-sidebar-sess-1").is_some(),
+            show_session
+        );
+    }
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn ssh_pasted_endpoint_blur_and_submit_match_vue(cx: &mut gpui::TestAppContext) {
+    for (raw, expected) in [
+        ("ssh://deploy@server:2222", Some(("server", "deploy", 2222))),
+        ("ssh://me@[::1]:2200", Some(("::1", "me", 2200))),
+        ("server:65536", None),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let view = cx.add_window(|_, cx| {
+            let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx);
+            root.dispatch(GpuiAction::SetLanguage { french: false }, cx);
+            root.dispatch(GpuiAction::OpenSettingsPage("ssh".into()), cx);
+            root
+        });
+        cx.simulate_window_resize(view.into(), gpui::size(gpui::px(1280.), gpui::px(800.)));
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let add = visual.debug_bounds("gpui-ssh-open-add").unwrap().center();
+        visual.simulate_click(add, Default::default());
+        cx.update(|app| app.write_to_clipboard(gpui::ClipboardItem::new_string(raw.into())));
+        cx.simulate_keystrokes(view.into(), "ctrl-v tab");
+        view.update(cx, |root, _, _| {
+            if let Some((host, user, port)) = expected {
+                assert_eq!(root.app.gpui_extra.new_ssh_alias, host);
+                assert_eq!(root.app.gpui_extra.ssh_profile_draft.username, user);
+                assert_eq!(root.app.gpui_extra.ssh_profile_draft.port, port.to_string());
+            } else {
+                assert_eq!(root.app.gpui_extra.new_ssh_alias, raw);
+            }
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let save = visual.debug_bounds("gpui-ssh-add").unwrap().center();
+        visual.simulate_click(save, Default::default());
+        view.update(cx, |root, _, _| {
+            if let Some((host, user, port)) = expected {
+                let disk: crate::workspace::Workspace = serde_json::from_slice(
+                    &std::fs::read(dir.path().join("workspace.json")).unwrap(),
+                )
+                .unwrap();
+                let args = disk.hosts[0].connection_args().unwrap();
+                assert_eq!(args, ["-p", &port.to_string(), "-l", user, "--", host]);
+            } else {
+                assert!(root.app.state.hosts.is_empty());
+                assert!(root.app.ssh_form_visible());
+                let snapshot = root.app.gpui_snapshot(1280., 800., 4.);
+                assert!(
+                    snapshot
+                        .settings
+                        .unwrap()
+                        .ssh_notice
+                        .unwrap()
+                        .0
+                        .contains("65535")
+                );
+            }
+        })
+        .unwrap();
+    }
+}

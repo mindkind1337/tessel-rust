@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 216/261 (82.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 219/263 (83.3 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
+| Parcours inventoriés avec parité vérifiée | 9/203 (4.4%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les six terminaux du premier lancement figurent sous Espace de travail 1. Le panneau des projets et le raccourci de navigation permettent de revenir à cet espace après avoir ouvert un dossier.
+Dans le premier espace GPUI, le dossier, l’espace sélectionnable et le compteur de sessions occupent trois lignes comme dans Vue. Le dossier et la liste peuvent se replier séparément. Le compteur distingue les terminaux, les agents et les listes mixtes. Le parcours de collage d’une destination SSH est validé dans les deux interfaces Rust.
 
-Le test de régression ouvre un dossier, revient aux six terminaux, replie et déplie la liste, puis vérifie la restauration du profil. Le contrôle Windows de b601 a franchi la lecture des clés SSH de GitHub.
+Les 14 tests Vue de workspaceSidebar.spec.js passent sur la référence recompilée. Le test de fenêtre Rust clique sur les deux commandes de repli et vérifie quelles lignes restent visibles. Le test de restauration vérifie que le repli du dossier survit à la fermeture du profil. Pour SSH-03, Vue et Rust acceptent les deux destinations et refusent le port 65536. Le ZIP b599 de GitHub a passé la vérification de son empreinte et le test Windows.
 
 ## Travail ouvert
 
-45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -62,7 +62,6 @@ Le test de régression ouvre un dossier, revient aux six terminaux, replie et d�
 | task-106-358546 | Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue | En cours |
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
-| task-200-381267 | Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -96,7 +95,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
 | Layout | 9 | 1 | 1/9 (11%) | Persistent grid; project switching retains sessions |
 | Agent terminals | 9 | 0 | 0/9 (0%) | Detect installed CLIs; project cwd; no invented provider flags |
-| SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
+| SSH | 13 | 1 | 1/13 (8%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 13 | 0 | 0/13 (0%) | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
 | Git | 13 | 2 | 2/13 (15%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
@@ -116,7 +115,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 |---|---|---|---|
 | [SSH-01](docs/parity/SSH.md) | Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure. | À confirmer | À vérifier |
 | [SSH-02](docs/parity/SSH.md) | Add a manual host. Inspect defaults before typing. | À confirmer | À vérifier |
-| [SSH-03](docs/parity/SSH.md) | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | À confirmer | À vérifier |
+| [SSH-03](docs/parity/SSH.md) | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | Oui | Oui |
 | [SSH-04](docs/parity/SSH.md) | Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field. | À confirmer | À vérifier |
 | [SSH-05](docs/parity/SSH.md) | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | À confirmer | À vérifier |
 | [SSH-06](docs/parity/SSH.md) | Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store. | À confirmer | À vérifier |

@@ -62,3 +62,9 @@ La référence Vue a ensuite été recompilée depuis le commit `36f02bab` dans 
 ![Panneau gauche de Vue compilé depuis 36f02bab](captures/2026-12-01/vue-pinned-sidebar.png)
 
 ![Six terminaux dans le premier espace GPUI b602](captures/2026-12-01/gpui-initial-workspace.png)
+
+En b603, GPUI affiche le dossier, l’espace actif puis « 6 terminaux ». Le compteur replie sa liste. Le dossier replie tout le groupe et conserve ce choix à la réouverture. Sur le même cadrage que Vue, le titre du dossier apparaît à la même hauteur. Les lignes de terminaux sont plus espacées dans GPUI et les commandes visibles et les couleurs diffèrent encore.
+
+![Dossier, espace et compteur de sessions dans GPUI b603](captures/2026-12-01/gpui-initial-workspace-summary.png)
+
+Le [ZIP GitHub b599](https://github.com/mindkind1337/tessel-rust/actions/runs/46632863557) a également passé la vérification du SHA-256 et le test Windows sur bureau isolé (ouverture, réduction, restauration et fermeture). Empreinte de l’archive vérifiée : `493c8a351d6fdea01d7576ac8f44636218dbc2af03b03a6b91b6d719ce081913`.

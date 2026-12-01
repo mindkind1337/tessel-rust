@@ -6,7 +6,7 @@ Audited on November 30, 2026 against Vue `36f02bab` and published Rust `3c21800`
 | --- | --- | --- |
 | SSH-01 | Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure. | Compare all four visible states and enabled actions in both renderers. Compare Add/Edit dialog transitions and retry after a failed listing. |
 | SSH-02 | Add a manual host. Inspect defaults before typing. | Vue uses port 22, persistence enabled and daemon disabled. Rust daemon defaults enabled. Record the intentional product difference until resolved. |
-| SSH-03 | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | The Rust model has reference vectors. GPUI selects structured parsing only if a profile or option exists. Verify field values on blur, error feedback, actual destination and saved record when every optional field is blank. |
+| SSH-03 | Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address. | Verified in b603. The reference and both Rust forms expand valid endpoints on blur and reject an invalid port on submission. See the comparison below. |
 | SSH-04 | Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field. | GPUI has a save/restore test. Compatibility at b565 exposes alias/folder and session switches. Capture actual keyboard/pointer input, both locales, collapsed and expanded views and small windows. |
 | SSH-05 | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | Rust checks alias replacement and removed-alias retention. Compare import of a stanza with HostName/User/Port/IdentityFile to the resolved values actually shown. Verify explicit import restores a removed alias exactly once. |
 | SSH-06 | Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store. | Vue main add appends validated records up to 500. Rust rejects duplicate connection/folder pairs and permits 1000 entries. Verify through each Settings entry point and reconcile the differences. |
@@ -43,3 +43,17 @@ The native GPUI capture used an empty isolated profile, --renderer gpui and --ss
 | ![Native empty host list](captures/2026-12-01/gpui-ssh-list-b574.png) | ![Native Add SSH host dialog](captures/2026-12-01/gpui-ssh-add-b574.png) |
 
 The empty state now offers Import and Add target. Add and Edit open a centered dialog. A click outside closes a pristine draft and keeps a modified draft open. Keyboard tests exercise forward and reverse focus traversal and Escape. The native dialog also includes the remote folder field. Populated lists, errors, icons and spacing still need comparison against Vue.
+
+### SSH-03 — Coller une destination et quitter le champ
+
+Le formulaire Vue recompilé depuis `36f02bab` a reçu les trois saisies suivantes dans le champ hôte, avec les autres champs vides. Après perte du focus puis soumission, son gestionnaire a produit les résultats ci-dessous. Les contrôles Rust utilisent les mêmes entrées dans les fenêtres GPUI et Compatibility.
+
+| Saisie | Hôte après Tab | Utilisateur | Port | Enregistrement attendu |
+|---|---|---|---|---|
+| `ssh://deploy@server:2222` | `server` | `deploy` | 2222 | Hôte et options transmis séparément à OpenSSH |
+| `ssh://me@[::1]:2200` | `::1` | `me` | 2200 | Adresse IPv6 sans crochets transmise à OpenSSH |
+| `server:65536` | `server:65536` | vide | — | Erreur de port visible, aucune cible ajoutée |
+
+Le test GPUI colle depuis le presse-papiers de test, simule Tab, clique sur Enregistrer et relit les arguments de connexion depuis le profil écrit sur disque. Le test Compatibility colle dans le champ, vérifie les valeurs affichées après Tab, soumet avec Entrée et inspecte la cible produite par le formulaire. Le test porte sur la destination choisie par l’application. Les connexions à un serveur et les reconnexions relèvent des scénarios SSH-09 à SSH-12.
+
+Pour reproduire le contrôle Vue, copier [le test du formulaire](../../tests/fixtures/vue_ssh_endpoint_form.spec.js) dans `src/renderer/src/__tests__/` d’un clone isolé de la référence, puis le lancer avec Vitest.

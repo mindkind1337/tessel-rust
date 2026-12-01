@@ -337,6 +337,7 @@ pub(crate) struct GpuiSidebarSnapshot {
     pub collapsed_groups: BTreeSet<String>,
     pub initial_workspace_name: Option<String>,
     pub initial_workspace_collapsed: bool,
+    pub initial_workspace_group_collapsed: bool,
     pub orphan_sessions: Vec<GpuiSessionSidebarRow>,
 }
 
@@ -936,6 +937,7 @@ pub(crate) enum GpuiAction {
     ToggleRightFullscreen,
     SelectProject(u64),
     ToggleInitialWorkspace,
+    ToggleInitialWorkspaceGroup,
     AddProjectPath(PathBuf),
     PromptPickProjectFolder,
     OpenAddProjectDialog,
@@ -4565,6 +4567,7 @@ impl Tessel {
             collapsed_groups: self.state.collapsed_project_groups.clone(),
             initial_workspace_name: self.state.initial_workspace_name.clone(),
             initial_workspace_collapsed: self.project_panel.is_global_collapsed(),
+            initial_workspace_group_collapsed: self.state.initial_workspace_group_collapsed,
             orphan_sessions,
         };
         let side_panels = self.build_side_panels_snapshot(french);
@@ -6281,6 +6284,11 @@ impl Tessel {
                     self.state.panels.right_open = true;
                 }
                 self.right_fullscreen = !self.right_fullscreen;
+            }
+            GpuiAction::ToggleInitialWorkspaceGroup => {
+                self.state.initial_workspace_group_collapsed =
+                    !self.state.initial_workspace_group_collapsed;
+                self.save();
             }
             GpuiAction::ToggleInitialWorkspace => self.project_panel.toggle_global_collapsed(),
             GpuiAction::SelectProject(id) => self.select_workspace_project(id),
@@ -9830,6 +9838,8 @@ mod panel_snapshot_tests {
         let mut app = Tessel::new_for_gpui_in_dir(Some(state.clone()), false, || {});
         app.open_first_workspace();
         let name = app.state.initial_workspace_name.clone().unwrap();
+        app.apply_gpui_action(GpuiAction::ToggleInitialWorkspaceGroup);
+        assert!(app.state.initial_workspace_group_collapsed);
         let panes: Vec<_> = app.sessions.iter().map(|s| s.id).collect();
         assert_eq!(panes.len(), 6);
         app.apply_gpui_action(GpuiAction::ToggleInitialWorkspace);
@@ -9860,6 +9870,7 @@ mod panel_snapshot_tests {
         drop(app);
         let app = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
         assert_eq!(app.state.initial_workspace_name, Some(name));
+        assert!(app.state.initial_workspace_group_collapsed);
         assert!(app.state.active().is_none());
         assert_eq!(
             app.sessions.iter().filter(|s| s.project.is_none()).count(),

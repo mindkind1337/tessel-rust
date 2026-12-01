@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
     "To do": 6,
-    "Doing": 22,
+    "Doing": 21,
     "Review": 17,
-    "Done": 216
+    "Done": 219
   },
   "open": [
     {
@@ -142,11 +142,6 @@
       "state": "Doing",
       "id": "task-163-448570",
       "title": "Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14)"
-    },
-    {
-      "state": "Doing",
-      "id": "task-200-381267",
-      "title": "Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions"
     },
     {
       "state": "Review",
