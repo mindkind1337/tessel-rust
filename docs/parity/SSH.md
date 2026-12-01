@@ -88,6 +88,8 @@ OpenSSH Windows se connecte à un serveur OpenSSH temporaire dans WSL, avec une 
 
 Pour rejouer le parcours Windows avec WSL et sshd disponibles, lancer `cargo test --locked --all-features -j 2 --bin tessel-rust ssh_settings_delivers_real_openssh -- --ignored --test-threads=1`. Le test de concurrence fait partie de la suite ordinaire.
 
+La restauration des paramètres pendant un test SSH abandonne le résultat de l’ancien espace et permet de retester immédiatement le même profil. Le test de régression restaure une sauvegarde pendant une réponse différée et vérifie le résultat du nouveau test.
+
 ### SSH-11 — Perte du transport dans un terminal actif
 
 Le banc d’essai utilise Windows OpenSSH, un serveur WSL temporaire et le terminal Rust. Avec tmux, le shell passe dans un sous-dossier contenant un espace. Le test supprime le dossier de lancement initial puis coupe le relais SSH. Après reconnexion, il vérifie le PID de la fenêtre tmux, le PID rapporté par le shell, le répertoire courant et une ligne affichée avant la coupure. Sans persistance, le shell reçoit un nouveau PID, revient dans son dossier de lancement et la recherche locale retrouve une ligne sortie de l’écran. Le contrôle depuis l’exécutable Windows empaqueté reste à faire.

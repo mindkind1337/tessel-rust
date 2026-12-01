@@ -9429,6 +9429,7 @@ impl Tessel {
         let (sender, receiver) = mpsc::channel();
         self.sender = sender;
         self.receiver = receiver;
+        self.host_tests.clear();
         self.tasks_board.reset();
         self.tasks_board_project = None;
         self.gpui_extra.task_board = Default::default();

@@ -12468,6 +12468,39 @@ mod panel_snapshot_tests {
     }
 
     #[test]
+    fn restoring_settings_allows_an_inflight_ssh_profile_to_be_tested_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().into()), false, || {});
+        let host = crate::workspace::Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        app.state.hosts.push(host.clone());
+        let restored = app.state.clone();
+        let (release, pending) = std::sync::mpsc::channel();
+        app.start_ssh_test(host.clone(), move |_| pending.recv().unwrap());
+        assert!(app.host_tests.contains(host.identity().as_ref()));
+
+        app.restore_settings(restored, &eframe::egui::Context::default())
+            .unwrap();
+        assert!(app.host_tests.is_empty());
+        release
+            .send(Err(crate::ssh_connection_test::Failure::Detail(
+                "old result".into(),
+            )))
+            .unwrap();
+        app.start_ssh_test(host, |_| Ok(()));
+        assert_eq!(app.host_tests.len(), 1);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !app.host_tests.is_empty() {
+            app.poll();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        assert!(!app.host_notice.as_ref().unwrap().1);
+    }
+
+    #[test]
     fn ssh_settings_structured_fields_save_restore_and_preserve_failed_edits() {
         use crate::ssh_profile::Field;
         let dir = tempfile::tempdir().unwrap();

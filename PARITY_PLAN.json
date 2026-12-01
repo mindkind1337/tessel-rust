@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "b81025d",
+  "last_verified_rust_commit": "64c195c",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -350,6 +350,13 @@
       "completed": "Un terminal SSH persistant peut retrouver son shell après la disparition du dossier de départ du profil. Le nouveau shell d’un profil sans persistance repart dans le dossier configuré.",
       "validation": "Une coupure réelle du transport local relie Windows OpenSSH à un serveur WSL isolé. Les tests vérifient le PID du shell, le dossier courant et la sortie du terminal avec et sans tmux. Huit répétitions consécutives du test persistant ont également vérifié la première commande. Les 38 tests Vue de référence couvrent notamment la création et le rattachement tmux ainsi que la reprise après déconnexion.",
       "remaining": "SSH-11 reste ouvert pour reproduire la coupure depuis l’application Windows empaquetée."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b610",
+      "completed": "Restaurer les paramètres libère les tests SSH en cours. Le même profil peut immédiatement lancer un nouveau test.",
+      "validation": "Le test de régression lance une vérification, restaure les paramètres, puis fait arriver une erreur de l’ancien test et un succès du nouveau. Le paquet GitHub b607 a aussi été ouvert, réduit, restauré et fermé sur un bureau Windows isolé après vérification des sommes SHA-256.",
+      "remaining": "Le test de démarrage du paquet ne couvre pas une coupure de transport. SSH-11 reste ouvert pour le parcours complet depuis le bureau empaqueté."
     }
   ],
   "domains": [
