@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 30 novembre",
   "counts": {
     "To do": 5,
-    "Doing": 18,
+    "Doing": 17,
     "Review": 17,
-    "Done": 158
+    "Done": 160
   },
   "open": [
     {
@@ -117,11 +117,6 @@
       "state": "Doing",
       "id": "task-93-856985",
       "title": "Produire la première comparaison du shell sur profils isolés"
-    },
-    {
-      "state": "Doing",
-      "id": "task-94-851268",
-      "title": "Publier le suivi GitHub des tâches et indicateurs de conversion"
     },
     {
       "state": "Review",

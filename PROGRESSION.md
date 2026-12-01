@@ -4,8 +4,8 @@ Suivi du 2026-11-30 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 158/198 (79.8 %) |
-| Domaines avec un premier inventaire de scénarios | 2/20 (10 %) |
+| Cartes clôturées dans le tableau de Hopper | 160/199 (80.4 %) |
+| Domaines avec un premier inventaire de scénarios | 3/20 (15 %) |
 | Comparaisons visuelles appariées au premier point de contrôle | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
 
@@ -23,13 +23,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le formulaire SSH Compatibility enregistre les six champs. Dans les deux interfaces, une adresse SSH collée avec un port explicite est prise en compte. Le suivi couvre 26 scénarios SSH et projets.
+Les formulaires SSH répartissent une adresse collée entre hôte, utilisateur et port en quittant le champ. Cinq scénarios de téléchargement sont ajoutés au suivi.
 
-10 tests du panneau Compatibility et 11 tests des réglages SSH réussis. Clippy strict sur toutes les cibles et fonctionnalités, formatage et tests du rapport réussis.
+Test clavier GPUI sur Tab, 7 tests du modèle SSH, 10 tests Compatibility et Clippy strict réussis.
 
 ## Travail ouvert
 
-40 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+39 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -55,7 +55,6 @@ Le formulaire SSH Compatibility enregistre les six champs. Dans les deux interfa
 | task-12-685389 | M3 — Auditer les 20 domaines et établir les scénarios de parité complets (cible 30 novembre) | En cours |
 | task-13-672313 | M4 — Comparaisons visuelles et runtime Vue/Rust : shell, réglages, Files, terminal, navigateur (cible 2 décembre) | En cours |
 | task-93-856985 | Produire la première comparaison du shell sur profils isolés | En cours |
-| task-94-851268 | Publier le suivi GitHub des tâches et indicateurs de conversion | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -76,7 +75,7 @@ Le formulaire SSH Compatibility enregistre les six champs. Dans les deux interfa
 
 ## Scénarios et critères restants
 
-[Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 | Domaine | Critère à couvrir |
 |---|---|

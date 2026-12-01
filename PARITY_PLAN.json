@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "3bb7ed7",
+  "last_verified_rust_commit": "3546e16",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,7 +66,7 @@
   "current_work": {
     "card": "task-3-19649",
     "area": "SSH",
-    "status": "Hopper assure seul la suite. Les formulaires SSH GPUI et Compatibility passent les tests ciblés. Restent la comparaison visuelle, le comportement au changement de focus et la validation sur serveur."
+    "status": "Hopper poursuit seul. 31 scénarios inventoriés dans trois domaines. Prochain point visuel : comparer le shell sur deux profils synthétiques."
   },
   "reports": [
     {
@@ -89,6 +89,13 @@
       "completed": "Le formulaire SSH Compatibility enregistre les six champs. Dans les deux interfaces, une adresse SSH collée avec un port explicite est prise en compte. Le suivi couvre 26 scénarios SSH et projets.",
       "validation": "10 tests du panneau Compatibility et 11 tests des réglages SSH réussis. Clippy strict sur toutes les cibles et fonctionnalités, formatage et tests du rapport réussis.",
       "remaining": "18 domaines attendent leur premier inventaire détaillé. Les cinq comparaisons visuelles appariées restent à réaliser."
+    },
+    {
+      "date": "2026-11-30",
+      "build": "b568 (3546e16)",
+      "completed": "Les formulaires SSH répartissent une adresse collée entre hôte, utilisateur et port en quittant le champ. Cinq scénarios de téléchargement sont ajoutés au suivi.",
+      "validation": "Test clavier GPUI sur Tab, 7 tests du modèle SSH, 10 tests Compatibility et Clippy strict réussis.",
+      "remaining": "Première comparaison visuelle appariée à produire. 17 domaines attendent leur premier inventaire."
     }
   ],
   "domains": [
@@ -547,6 +554,51 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P14-DL-01",
+      "domain": "P14",
+      "scenario": "Téléchargement manuel dans un onglet propriétaire",
+      "acceptance": "Comparer le dialogue de destination et les octets du PDF direct, authentifié et blob dans un profil de test.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DOWNLOADS.md"
+    },
+    {
+      "id": "P14-DL-02",
+      "domain": "P14",
+      "scenario": "Téléchargement depuis un onglet contrôlé par un agent",
+      "acceptance": "Vérifier l’absence de dialogue, le dossier par défaut, le nom demandé et le chemin retourné à l’agent.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DOWNLOADS.md"
+    },
+    {
+      "id": "P14-DL-03",
+      "domain": "P14",
+      "scenario": "Deux téléchargements simultanés avec le même nom",
+      "acceptance": "Créer un fichier entre la sélection et la fin du transfert, puis vérifier son contenu et le nom du nouveau fichier.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DOWNLOADS.md"
+    },
+    {
+      "id": "P14-DL-04",
+      "domain": "P14",
+      "scenario": "Progression, annulation et interruption",
+      "acceptance": "Vérifier les compteurs et états de chaque onglet, puis la visibilité de l’erreur et le nettoyage des fichiers partiels.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DOWNLOADS.md"
+    },
+    {
+      "id": "P14-DL-05",
+      "domain": "P14",
+      "scenario": "Changement de projet pendant un transfert",
+      "acceptance": "Changer de projet durant un transfert lent puis vérifier le dossier final, les droits d’accès et les notifications du projet initial.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DOWNLOADS.md"
     }
   ]
 }

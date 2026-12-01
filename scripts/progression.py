@@ -31,7 +31,7 @@ lines += ["", "## Dernière livraison", "", plan["reports"][-1]["completed"], ""
 for row in board["open"]:
     lines.append(f"| {row['id']} | {row['title']} | {states[row['state']]} |")
 lines += ["", "## Scénarios et critères restants", "",
-          "[Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · "
+          "[Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · "
           "[Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)", "",
           "| Domaine | Critère à couvrir |", "|---|---|"]
 for d in plan["domains"]:
