@@ -1028,7 +1028,57 @@ impl RemotePanel {
             if !doc.preview_error.is_empty() {
                 ui.colored_label(egui::Color32::LIGHT_RED, &doc.preview_error);
             }
-            if let Some(preview) = &mut doc.preview {
+            if doc.text.is_some() && control::is_html(&doc.path) {
+                ui.add_enabled_ui(!busy, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .selectable_label(
+                                doc.html_page.is_none() && doc.html_plain.is_none(),
+                                tr("Source"),
+                            )
+                            .clicked()
+                        {
+                            doc.set_plain(false);
+                        }
+                        #[cfg(windows)]
+                        if ui
+                            .selectable_label(doc.html_page.is_some(), tr("Preview"))
+                            .clicked()
+                            && doc.html_page.is_none()
+                        {
+                            doc.show_html_page();
+                        }
+                        if ui
+                            .selectable_label(doc.html_plain.is_some(), tr("Plain text"))
+                            .clicked()
+                            && doc.html_plain.is_none()
+                        {
+                            doc.set_plain(true);
+                        }
+                    })
+                });
+            }
+            if let Some((id, fallback)) = &doc.html_page {
+                #[cfg(windows)]
+                crate::app::compat_html::present(ui, *id);
+                #[cfg(not(windows))]
+                let _ = id;
+                egui::ScrollArea::vertical()
+                    .id_salt(("remote-html-page", &doc.path))
+                    .show(ui, |ui| ui.label(fallback.as_ref()));
+            } else if let Some(plain) = &doc.html_plain {
+                let mut text = plain.as_ref();
+                egui::ScrollArea::vertical()
+                    .id_salt(("remote-html-plain", &doc.path))
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::multiline(&mut text)
+                                .id_salt(("remote-html-text", &doc.path))
+                                .desired_width(f32::INFINITY)
+                                .frame(false),
+                        );
+                    });
+            } else if let Some(preview) = &mut doc.preview {
                 if let Some(source) = &preview.playback {
                     source.show(ui);
                 } else if let Some(office) = &mut preview.office {
@@ -1100,6 +1150,64 @@ impl RemotePanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(all(windows, feature = "visual-test"))]
+    #[test]
+    fn compatibility_remote_html_switches_the_same_draft_between_preview_plain_and_source() {
+        let mut panel = RemotePanel::text_fixture_with("index.HTML", "<p>disk</p>");
+        let draft = "<p>Draft<br>line</p>";
+        panel.document.as_mut().unwrap().text = Some(draft.into());
+        let ctx = egui::Context::default();
+        let frame = |panel: &mut RemotePanel, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1200., 1000.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| panel.show(ui, &[], 14));
+                },
+            )
+        };
+        for label in ["Preview", "Plain text", "Source"] {
+            let pos = frame(&mut panel, vec![])
+                .shapes
+                .into_iter()
+                .find_map(|s| match s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == tr(label) => {
+                        Some(t.visual_bounding_rect().center())
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("missing {label}"));
+            for pressed in [true, false] {
+                frame(
+                    &mut panel,
+                    vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: Default::default(),
+                        },
+                    ],
+                );
+            }
+            let doc = panel.document.as_ref().unwrap();
+            assert_eq!(doc.html_page.is_some(), label == "Preview");
+            assert_eq!(
+                doc.html_plain.as_deref(),
+                (label == "Plain text").then_some("Draft\nline")
+            );
+            assert_eq!(doc.text.as_deref(), Some(draft));
+            assert_eq!(doc.original, b"<p>disk</p>");
+        }
+    }
+
     #[test]
     fn removing_a_saved_target_only_drops_its_own_files_connection() {
         let host = Host {

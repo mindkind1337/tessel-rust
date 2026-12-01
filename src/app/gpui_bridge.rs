@@ -2706,6 +2706,50 @@ impl Tessel {
         }
     }
     #[cfg(windows)]
+    pub(super) fn html_preview_toolbar(&self) -> Option<HtmlPreviewToolbar> {
+        self.active_html_folder().and_then(|(id, folder)| {
+            let (page_path, reload, open) = match &folder {
+                crate::browser::html_trust::Folder::Local(root) => {
+                    let doc = self.documents.get(self.active_document)?;
+                    let path = dunce::simplified(&doc.path)
+                        .strip_prefix(dunce::simplified(root))
+                        .ok()?;
+                    (
+                        format!("/{}", path.to_string_lossy().replace('\\', "/")),
+                        GpuiAction::ReloadHtmlPreview(id),
+                        GpuiAction::OpenHtmlInBrowser(id),
+                    )
+                }
+                crate::browser::html_trust::Folder::Ssh { host, root } => {
+                    let (_, _, path, _) = self.remote.active_html_page(id)?;
+                    let relative = crate::remote::preview_relative(root, path)?;
+                    (
+                        format!("/{relative}"),
+                        GpuiAction::Remote(crate::remote_panel::control::Command::HtmlPage {
+                            host: host.clone(),
+                            path: path.into(),
+                        }),
+                        GpuiAction::OpenRemoteHtmlInBrowser {
+                            host: host.clone(),
+                            path: path.into(),
+                        },
+                    )
+                }
+            };
+            Some(HtmlPreviewToolbar {
+                id,
+                page_path,
+                reload,
+                open,
+                decision: if self.editor_page.reconsider == Some(id) {
+                    None
+                } else {
+                    self.html_trust.decision(&folder)
+                },
+            })
+        })
+    }
+    #[cfg(windows)]
     pub(crate) fn sync_html_page(
         &mut self,
         window: &impl wry::raw_window_handle::HasWindowHandle,
@@ -4604,45 +4648,7 @@ impl Tessel {
 
         GpuiWorkspaceSnapshot {
             #[cfg(windows)]
-            html_toolbar: self.active_html_folder().and_then(|(id, folder)| {
-                let (page_path, reload, open) = match &folder {
-                    crate::browser::html_trust::Folder::Local(root) => {
-                        let doc = self.documents.get(self.active_document)?;
-                        let path = doc.path.strip_prefix(root).ok()?;
-                        (
-                            format!("/{}", path.to_string_lossy().replace('\\', "/")),
-                            GpuiAction::ReloadHtmlPreview(id),
-                            GpuiAction::OpenHtmlInBrowser(id),
-                        )
-                    }
-                    crate::browser::html_trust::Folder::Ssh { host, root } => {
-                        let (_, _, path, _) = self.remote.active_html_page(id)?;
-                        let relative = crate::remote::preview_relative(root, path)?;
-                        (
-                            format!("/{relative}"),
-                            GpuiAction::Remote(crate::remote_panel::control::Command::HtmlPage {
-                                host: host.clone(),
-                                path: path.into(),
-                            }),
-                            GpuiAction::OpenRemoteHtmlInBrowser {
-                                host: host.clone(),
-                                path: path.into(),
-                            },
-                        )
-                    }
-                };
-                Some(HtmlPreviewToolbar {
-                    id,
-                    page_path,
-                    reload,
-                    open,
-                    decision: if self.editor_page.reconsider == Some(id) {
-                        None
-                    } else {
-                        self.html_trust.decision(&folder)
-                    },
-                })
-            }),
+            html_toolbar: self.html_preview_toolbar(),
             #[cfg(windows)]
             held_html_link: self.editor_page.external_prompt(),
             theme,
@@ -6952,11 +6958,11 @@ impl Tessel {
                     && doc.diff_title.is_none()
                     && !doc.media
                 {
-                    let scripts = doc.tools.html_root.as_ref().is_some_and(|root| {
-                        self.html_trust
-                            .decision(&crate::browser::html_trust::Folder::Local(root.clone()))
-                            == Some(true)
-                    });
+                    let root = doc.tools.html_root.as_ref().unwrap_or(&doc.root);
+                    let scripts = self
+                        .html_trust
+                        .decision(&crate::browser::html_trust::Folder::Local(root.clone()))
+                        == Some(true);
                     match self.browser.open_project_page(doc, scripts) {
                         Ok(()) => {
                             self.show_agent_browser = false;

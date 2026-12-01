@@ -5,7 +5,7 @@
     "To do": 6,
     "Doing": 24,
     "Review": 17,
-    "Done": 240
+    "Done": 241
   },
   "open": [
     {
@@ -155,8 +155,8 @@
     },
     {
       "state": "Doing",
-      "id": "task-243-239477",
-      "title": "Comparer le parcours HTML source, texte, aperçu et liens du projet (P15-10)"
+      "id": "task-250-652142",
+      "title": "Comparer le rendu Mermaid clair et sombre et les erreurs de syntaxe (P15-12)"
     },
     {
       "state": "Review",

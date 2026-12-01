@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "7faced5",
+  "last_verified_rust_commit": "5237254",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-243-239477",
-    "area": "Aperçu HTML",
-    "status": "Texte brut local vérifié dans les deux interfaces. Le mode Compatibilité doit encore afficher la page stylée et raccorder les commandes de confiance et de navigation."
+    "card": "task-250-652142",
+    "area": "Diagrammes Mermaid",
+    "status": "Comparer un fichier de diagramme en thèmes clair et sombre, puis sa version invalide. Le lecteur actuel ne reconnaît pas encore les extensions .mmd et .mermaid dans les onglets de documents."
   },
   "reports": [
     {
@@ -448,6 +448,13 @@
       "completed": "Le mode Compatibilité offre les commandes Source, Aperçu lisible et Texte brut pour les fichiers HTML locaux, y compris les brouillons.",
       "validation": "Comparaison Chromium, sélection et copie du texte dans egui, retour au brouillon et deux tests WebView2 exécutés sur Windows.",
       "remaining": "Le rendu de la page stylée et sa barre de confiance restent à intégrer dans la fenêtre Compatibilité."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b624",
+      "completed": "Les aperçus HTML Windows en Compatibilité partagent désormais WebView2, les décisions de confiance et les commandes de navigation avec GPUI.",
+      "validation": "Brouillon, feuille de style, texte brut, lien relatif, rechargement, accord puis retrait de confiance et ouverture dans le navigateur comparés sur des documents synthétiques. Le changement de mode libère la vue enfant.",
+      "remaining": "Le premier écart du parcours Mermaid concerne les fichiers .mmd et .mermaid."
     }
   ],
   "domains": [
@@ -1324,8 +1331,8 @@
       "domain": "P15",
       "scenario": "Afficher un fichier HTML en texte et en aperçu, puis suivre un lien.",
       "acceptance": "Comparer le texte lisible, la navigation, les commandes du navigateur et la décision de confiance du dossier sur un exemple synthétique.",
-      "implementation_complete": false,
-      "parity_verified": false,
+      "implementation_complete": true,
+      "parity_verified": true,
       "source": "docs/parity/DOCUMENTS.md",
       "current_acceptance_artifacts": [
         "docs/parity/DOCUMENTS.md",
@@ -1333,7 +1340,8 @@
         "src/app.rs::compatibility_html_plain_view_copies_the_draft_and_preserves_source",
         "src/gpui_ui/tests.rs::html_plain_mode_displays_selectable_body_and_switches_back_to_source",
         "src/gpui_ui/tests.rs::html_folder_trust_controls_cover_decline_reconsider_grant_and_revoke",
-        "src/browser/project_page.rs::hidden_browser_renders_unsaved_project_html_local_css_and_image"
+        "src/browser/project_page.rs::hidden_browser_renders_unsaved_project_html_local_css_and_image",
+        "src/app/compat_html.rs::compatibility_html_editor_presents_draft_navigates_and_releases_the_child"
       ]
     },
     {

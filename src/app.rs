@@ -2,6 +2,8 @@
 mod browser_layout;
 #[cfg(windows)]
 mod browser_tabs;
+#[cfg(windows)]
+pub(crate) mod compat_html;
 mod notification_inbox;
 use crate::i18n::tr;
 use crate::{
@@ -8708,6 +8710,10 @@ impl Tessel {
                     }
                 }
             } else {
+                #[cfg(windows)]
+                if d.supports_html_views() {
+                    compat_html::present(ui, d.instance_id());
+                }
                 ui.small(tr(
                     "Native readable view · scripts, CSS and external resources are not loaded",
                 ));
@@ -16141,6 +16147,8 @@ impl eframe::App for Tessel {
                 ui.disable();
             }
             self.center_tabs(ui);
+            #[cfg(windows)]
+            self.compat_html_toolbar(ui);
             match self.view {
                 View::Work => self.work(ui),
                 #[cfg(windows)]
@@ -16572,6 +16580,11 @@ impl eframe::App for Tessel {
                 && !self.status_bar.has_open_popover()
                 && !self.finder.is_open()
                 && !egui::Popup::is_any_open(ctx);
+            self.sync_compat_html(
+                ctx,
+                frame,
+                pages_unblocked && !self.right_fullscreen && !self.floating.ui.is_open(),
+            );
             let reclaim_parent_focus = (!had_floating_keyboard && self.floating.ui.has_keyboard())
                 || ctx.input(|i| i.pointer.any_pressed());
             let browser_unblocked =

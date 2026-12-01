@@ -1,4 +1,4 @@
-//! Isolated, script-restricted HTML child view hosted inside the GPUI document tab.
+//! Isolated, script-restricted HTML child view hosted inside the native document tab in both interfaces.
 use super::project_page::Pages;
 use crate::{app::gpui_bridge::GpuiAction, files::Document};
 use std::{
@@ -57,6 +57,15 @@ pub(crate) struct EditorPage {
     pending: Rc<RefCell<Option<LinkGesture>>>,
 }
 impl EditorPage {
+    #[cfg(test)]
+    pub(crate) fn test_view(&self) -> Option<&WebView> {
+        self.view.as_ref()
+    }
+    #[cfg(test)]
+    pub(crate) fn test_hidden(&self) -> bool {
+        self.hidden
+    }
+
     pub(crate) fn new(browser: &super::Browser) -> Self {
         Self {
             pages: browser.project_pages.for_editor(),

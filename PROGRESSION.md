@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 240/287 (83.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 241/288 (83.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 22/203 (10.8%) |
+| Parcours inventoriés avec parité vérifiée | 23/203 (11.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le mode Compatibilité offre les commandes Source, Aperçu lisible et Texte brut pour les fichiers HTML locaux, y compris les brouillons.
+Les aperçus HTML Windows en Compatibilité partagent désormais WebView2, les décisions de confiance et les commandes de navigation avec GPUI.
 
-Comparaison Chromium, sélection et copie du texte dans egui, retour au brouillon et deux tests WebView2 exécutés sur Windows.
+Brouillon, feuille de style, texte brut, lien relatif, rechargement, accord puis retrait de confiance et ouverture dans le navigateur comparés sur des documents synthétiques. Le changement de mode libère la vue enfant.
 
 ## Travail ouvert
 
@@ -64,7 +64,7 @@ Comparaison Chromium, sélection et copie du texte dans egui, retour au brouillo
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
 | task-240-595984 | Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09) | En cours |
-| task-243-239477 | Comparer le parcours HTML source, texte, aperçu et liens du projet (P15-10) | En cours |
+| task-250-652142 | Comparer le rendu Mermaid clair et sombre et les erreurs de syntaxe (P15-12) | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -105,7 +105,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
-| Documents | 13 | 8 | 8/13 (62%) | HTML trust, PDF, images, Markdown, office documents |
+| Documents | 13 | 9 | 9/13 (69%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
@@ -177,7 +177,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P15-07](docs/parity/DOCUMENTS.md) | Ouvrir des classeurs XLSX et ODS avec plusieurs feuilles et des lignes répétées. | Oui | Oui |
 | [P15-08](docs/parity/DOCUMENTS.md) | Lire un fichier audio et une vidéo en local puis sur SSH. | À confirmer | À vérifier |
 | [P15-09](docs/parity/DOCUMENTS.md) | Ouvrir une image dans la visionneuse et revenir au document. | À confirmer | À vérifier |
-| [P15-10](docs/parity/DOCUMENTS.md) | Afficher un fichier HTML en texte et en aperçu, puis suivre un lien. | À confirmer | À vérifier |
+| [P15-10](docs/parity/DOCUMENTS.md) | Afficher un fichier HTML en texte et en aperçu, puis suivre un lien. | Oui | Oui |
 | [P15-11](docs/parity/DOCUMENTS.md) | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | À confirmer | À vérifier |
 | [P15-12](docs/parity/DOCUMENTS.md) | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | À confirmer | À vérifier |
 | [P15-13](docs/parity/DOCUMENTS.md) | Prévisualiser un CSV et un TSV de grande taille. | Oui | Oui |

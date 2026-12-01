@@ -26,7 +26,7 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 - Local and SSH PDF toolbars highlight Fit width and apply zoom to the document that displayed the controls. The viewer shows reading and error messages inside the viewport. Compatibility mode shows localized PDF errors with the technical detail on hover. A page that fails to render is marked individually while other pages stay available.
 - Following a local document link pins the source tab and opens the target in a pinned tab. The index stays available when you preview another file.
 - In either renderer, choose **Plain text** for a local HTML file to select and copy its readable text, including unsaved edits. **Source** returns to the same draft.
-- In GPUI, local and SSH HTML previews show the project-relative page path with controls to reload, open in the browser, and manage folder trust.
+- On Windows, GPUI and Compatibility display local and SSH HTML drafts as styled project pages. The toolbar shows the project-relative path and controls to reload, open in the embedded browser, and manage folder trust. Switching to source or plain text closes the embedded preview.
 
 - Switching HTML editor tabs keeps recent drafts available to links in the same project preview. Opening that page in the owner browser preserves its address and linked drafts, including subsequent preview updates.
 
