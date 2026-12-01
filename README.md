@@ -299,7 +299,7 @@ The workspace opens with a 280 px project sidebar and a 330 px tools panel. The 
 
 ### Windows distribution
 
-- An optimized portable Windows x64 ZIP can be built with `./scripts/package-windows.ps1` from a clean committed checkout. The script builds with two compiler jobs, runs the original-PDF and Office worker acceptance checks, writes commit/build metadata and SHA-256 checksums, and extracts the ZIP to verify the executable bytes.
+- An optimized portable Windows x64 ZIP can be built with `./scripts/package-windows.ps1` from a clean committed checkout. The script builds with two compiler jobs, honors Cargo’s configured output directory, and verifies both executable checksums after extraction. From the extracted folder it runs the PDF and Office worker checks and launches the GPUI desktop with an empty profile. The desktop check uses Python 3 and a separate Windows desktop to minimize, restore, and close the window with Alt+F4. The ZIP is published in the package directory after those checks pass.
 - GitHub Actions runs formatting, tests and strict Clippy before packaging. This is an unsigned portable development build, not an installer or published product release. Windows, WebView2 Runtime, Git/OpenSSH and agent CLI requirements still apply.
 
 ## Run and verify

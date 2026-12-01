@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "1f65532",
+  "last_verified_rust_commit": "b7f1d01",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -2043,6 +2043,11 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/APP_LIFECYCLE.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/APP_LIFECYCLE.md",
+        "scripts/test-windows-desktop.py",
+        "scripts/package-windows.ps1"
+      ],
       "reference_path": "src/main/index.js"
     },
     {

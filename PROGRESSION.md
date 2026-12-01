@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 207/251 (82.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 208/253 (82.2 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -31,7 +31,7 @@ Les trois suites de référence Vue totalisent 66 tests. Les contrôles Rust cou
 
 ## Travail ouvert
 
-44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -79,6 +79,7 @@ Les trois suites de référence Vue totalisent 66 tests. Les contrôles Rust cou
 | task-18-961268 | Aligner les icônes et accents des agents sur les cartes, puis vérifier la présentation native et les métadonnées invitées | En revue |
 | task-39-835876 | Nouvelle tâche : traiter TASK_COMPLETE et envoyer la demande de revue à l’agent choisi | En revue |
 | task-1-140526 | Rust : filtrer les variables privées de la session parente avant les lancements natifs et terminaux | En revue |
+| task-193-452287 | Vérifier le paquet Windows et le démarrage avec profil vierge (P01-01) | En revue |
 
 ## Scénarios et critères restants
 

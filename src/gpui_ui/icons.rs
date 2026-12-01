@@ -4,8 +4,18 @@
 use super::theme::GpuiThemeTokens;
 use gpui::{IntoElement, ParentElement, Rgba, Styled, Svg, div, px, svg};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum GpuiIcon {
+macro_rules! define_icons {
+    ($($icon:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum GpuiIcon { $($icon),+ }
+
+        impl GpuiIcon {
+            pub const ALL: &'static [Self] = &[$(Self::$icon),+];
+        }
+    };
+}
+
+define_icons! {
     LayoutDashboard,
     Files,
     ListChecks,
@@ -70,70 +80,6 @@ pub enum GpuiIcon {
 }
 
 impl GpuiIcon {
-    pub const ALL: &'static [Self] = &[
-        Self::LayoutDashboard,
-        Self::Files,
-        Self::ListChecks,
-        Self::ReceiptText,
-        Self::MessagesSquare,
-        Self::SessionHistory,
-        Self::SidebarLeft,
-        Self::SidebarRight,
-        Self::Terminal,
-        Self::Plus,
-        Self::Sparkles,
-        Self::Search,
-        Self::Radio,
-        Self::LayoutGrid,
-        Self::Columns,
-        Self::Rows,
-        Self::PanelBottom,
-        Self::Share2,
-        Self::Bell,
-        Self::Activity,
-        Self::Settings,
-        Self::Folder,
-        Self::GitBranch,
-        Self::FileCode,
-        Self::FileDiff,
-        Self::Globe,
-        Self::Volume2,
-        Self::VolumeX,
-        Self::Maximize2,
-        Self::Minimize2,
-        Self::Close,
-        Self::Check,
-        Self::ChevronRight,
-        Self::ChevronDown,
-        Self::Cpu,
-        Self::Server,
-        Self::Coffee,
-        Self::Github,
-        Self::HelpCircle,
-        Self::Gauge,
-        Self::Moon,
-        Self::RotateCw,
-        Self::CopyPath,
-        Self::ExternalLink,
-        Self::ShieldCheck,
-        Self::ShieldAlert,
-        Self::RefreshCw,
-        Self::Trash2,
-        Self::Play,
-        Self::Eye,
-        Self::Lock,
-        Self::Users,
-        Self::Send,
-        Self::ArrowLeft,
-        Self::ArrowRight,
-        Self::Loader,
-        Self::Camera,
-        Self::WinMinimize,
-        Self::WinMaximize,
-        Self::WinRestore,
-        Self::WinClose,
-    ];
-
     #[must_use]
     pub const fn svg_bytes(self) -> &'static [u8] {
         match self {

@@ -4,8 +4,8 @@
   "counts": {
     "To do": 6,
     "Doing": 21,
-    "Review": 17,
-    "Done": 207
+    "Review": 18,
+    "Done": 208
   },
   "open": [
     {
@@ -227,6 +227,11 @@
       "state": "Review",
       "id": "task-1-140526",
       "title": "Rust : filtrer les variables privées de la session parente avant les lancements natifs et terminaux"
+    },
+    {
+      "state": "Review",
+      "id": "task-193-452287",
+      "title": "Vérifier le paquet Windows et le démarrage avec profil vierge (P01-01)"
     }
   ]
 }
