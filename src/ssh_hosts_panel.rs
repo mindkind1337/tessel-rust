@@ -26,8 +26,7 @@ use eframe::egui::{
 use crate::icons::{self, Icon};
 use crate::ssh_profile::{Draft, Field};
 
-/// Maximum number of saved SSH host entries (`workspace::Workspace::validate`).
-pub const MAX_SSH_HOSTS: usize = 1000;
+pub use crate::ssh_profile::MAX_SAVED_HOSTS as MAX_SSH_HOSTS;
 
 /// Maximum UTF-8 byte length of an SSH host alias or `user@host` (`workspace::validate_host`).
 pub const MAX_SSH_ALIAS_BYTES: usize = 253;
@@ -211,7 +210,6 @@ pub enum SshHostValidationError {
     FolderTooLong,
     FolderControlChar,
     FolderParentTraversal,
-    DuplicateTarget,
     TooManyTargets,
 }
 
@@ -293,13 +291,6 @@ impl SshHostValidationError {
                     "Le dossier distant ne peut pas contenir de segment « .. ».".to_owned()
                 } else {
                     "Remote folder cannot contain '..' parent-directory segments.".to_owned()
-                }
-            }
-            Self::DuplicateTarget => {
-                if french {
-                    "Cette cible SSH (même hôte et même dossier) existe déjà.".to_owned()
-                } else {
-                    "This SSH target (same host and folder) already exists.".to_owned()
                 }
             }
             Self::TooManyTargets => {
@@ -390,9 +381,7 @@ pub fn validate_remote_folder(folder: &str) -> Result<(), SshHostValidationError
 
 /// Cleans and validates `(alias_raw, folder_raw)` against `existing` and `editing_index`.
 ///
-/// - Rejects `> MAX_SSH_HOSTS` (`1000`), while allowing in-place edits when `existing.len() == 1000`.
-/// - Rejects exact `(alias, folder)` duplicates across other indices, while allowing the same
-///   `alias` with a different `folder` and allowing saving an edited entry unchanged.
+/// Existing entries remain editable when the list reaches the limit for additions.
 pub fn validate_ssh_host_draft(
     alias_raw: &str,
     folder_raw: &str,
@@ -404,20 +393,8 @@ pub fn validate_ssh_host_draft(
     validate_ssh_alias(&alias)?;
     validate_remote_folder(&folder)?;
 
-    if existing.len() > MAX_SSH_HOSTS
-        || (editing_index.is_none() && existing.len() >= MAX_SSH_HOSTS)
-    {
+    if editing_index.is_none() && existing.len() >= MAX_SSH_HOSTS {
         return Err(SshHostValidationError::TooManyTargets);
-    }
-
-    let is_duplicate = existing.iter().enumerate().any(|(idx, item)| {
-        Some(idx) != editing_index
-            && item.profile.is_none()
-            && clean_ssh_alias(&item.alias) == alias
-            && clean_remote_folder(&item.folder) == folder
-    });
-    if is_duplicate {
-        return Err(SshHostValidationError::DuplicateTarget);
     }
 
     Ok(SshHostSpec::new(alias, folder))
@@ -1596,18 +1573,9 @@ impl SshHostsPanel {
                         }
                     };
                 let folder = clean_remote_folder(&form.folder);
-                let duplicate = existing.iter().enumerate().any(|(i, h)| {
-                    Some(i) != editing_index
-                        && h.folder == folder
-                        && h.profile
-                            .as_ref()
-                            .is_some_and(|p| p.argv() == profile.argv())
-                });
                 validate_remote_folder(&folder).and_then(|()| {
                     if editing_index.is_none() && existing.len() >= MAX_SSH_HOSTS {
                         Err(SshHostValidationError::TooManyTargets)
-                    } else if duplicate {
-                        Err(SshHostValidationError::DuplicateTarget)
                     } else {
                         let mut host = SshHostSpec::new(profile.config_host.clone(), folder);
                         host.profile = Some(Box::new(profile));

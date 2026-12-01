@@ -2,7 +2,7 @@
 use crate::ssh_profile::{Profile, Source};
 use crate::workspace::{Host, Result, Store, Workspace};
 
-pub const MAX_HOSTS: usize = 1000;
+use crate::ssh_profile::MAX_SAVED_HOSTS as MAX_HOSTS;
 
 pub fn persist(
     state: &mut Workspace,
@@ -63,6 +63,9 @@ pub fn sync_config(
             }
             continue;
         }
+        if next.hosts.len() >= MAX_HOSTS {
+            break;
+        }
         save(
             &mut next.hosts,
             None,
@@ -122,13 +125,6 @@ pub fn save(
         }
         None
     };
-    if hosts.iter().enumerate().any(|(i, host)| {
-        Some(i) != index
-            && host.connection_key() == replacement.connection_key()
-            && host.folder == replacement.folder
-    }) {
-        return Err("This SSH host and folder already exist.".into());
-    }
     if let Some(index) = index {
         let old = &hosts[index];
         replacement.target_id = Some(
@@ -338,17 +334,23 @@ mod tests {
     }
 
     #[test]
-    fn create_edit_remove_are_snapshot_checked_and_do_not_duplicate_metadata() {
+    fn duplicate_targets_keep_distinct_ids_through_edit_and_remove() {
         let mut hosts = Vec::new();
         let first = host("fixture", "/srv/app");
         assert!(save(&mut hosts, None, first.clone()).unwrap());
         let first = hosts[0].clone();
-        assert!(save(&mut hosts, None, first.clone()).is_err());
+        assert!(save(&mut hosts, None, first.clone()).unwrap());
+        let copy = hosts[1].clone();
+        assert!(!first.same_target(&copy));
+        remove(&mut hosts, 1, &copy).unwrap();
         assert!(!save(&mut hosts, Some((0, &first)), first.clone()).unwrap());
         let second = host("fixture", "/srv/other");
         assert!(save(&mut hosts, None, second.clone()).unwrap());
         let second = hosts[1].clone();
-        assert!(save(&mut hosts, Some((0, &first)), second.clone()).is_err());
+        assert!(save(&mut hosts, Some((0, &first)), second.clone()).unwrap());
+        assert_eq!(hosts[0].target_id, first.target_id);
+        assert!(!hosts[0].same_target(&second));
+        let first = hosts[0].clone();
         assert!(save(&mut hosts, Some((1, &first)), host("wrong", "")).is_err());
         assert!(remove(&mut hosts, 1, &first).is_err());
         assert!(save(&mut hosts, Some((0, &first)), host("edited", "/srv/app")).unwrap());
@@ -361,6 +363,29 @@ mod tests {
             ("edited", "/srv/app")
         );
         assert!(remove(&mut hosts, usize::MAX, &second).is_err());
+    }
+
+    #[test]
+    fn ssh_import_fills_the_last_slot_and_older_oversize_lists_stay_editable() {
+        let dir = tempfile::tempdir().unwrap();
+        let (store, mut state) = Store::open(dir.path()).unwrap();
+        state.hosts = (0..499).map(|i| host(&format!("host-{i}"), "")).collect();
+        let aliases = [imported("last"), imported("extra")];
+        assert_eq!(sync_config(&mut state, &store, &aliases, true).unwrap(), 1);
+        assert_eq!(state.hosts.len(), 500);
+        assert_eq!(state.hosts[499].alias, "last");
+        state.hosts.push(host("legacy", ""));
+        store.save(&state).unwrap();
+        drop(store);
+        let (store, mut reopened) = Store::open(dir.path()).unwrap();
+        let original = reopened.hosts[500].clone();
+        persist(&mut reopened, &store, |hosts| {
+            save(hosts, Some((500, &original)), host("renamed", ""))
+        })
+        .unwrap();
+        assert_eq!(reopened.hosts.len(), 501);
+        assert_eq!(reopened.hosts[500].alias, "renamed");
+        assert!(save(&mut reopened.hosts, None, host("another", "")).is_err());
     }
 
     #[test]

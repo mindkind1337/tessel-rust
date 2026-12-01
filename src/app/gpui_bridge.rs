@@ -12538,24 +12538,53 @@ mod panel_snapshot_tests {
         assert_eq!(app.state.hosts.len(), 1);
         assert!(app.state.hosts[0].folder.is_empty());
         assert!(app.gpui_extra.new_ssh_alias.is_empty());
-        for (alias, folder) in [("lab", ""), ("other", "../outside")] {
-            app.apply_gpui_action(set(alias, folder));
-            app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
-            assert_eq!(app.state.hosts.len(), 1);
-            assert_eq!(app.gpui_extra.new_ssh_folder, folder);
-            assert_eq!(app.gpui_extra.new_ssh_alias, alias);
-            assert!(matches!(app.host_notice, Some((_, true))));
-        }
+        app.apply_gpui_action(set("lab", ""));
+        app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
+        assert_eq!(app.state.hosts.len(), 2);
+        assert!(!app.state.hosts[0].same_target(&app.state.hosts[1]));
+        app.apply_gpui_action(set("other", "../outside"));
+        app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
+        assert_eq!(app.gpui_extra.new_ssh_folder, "../outside");
+        assert_eq!(app.gpui_extra.new_ssh_alias, "other");
+        assert!(matches!(app.host_notice, Some((_, true))));
         app.store = None;
         app.apply_gpui_action(set("second", "/srv"));
         app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
-        assert_eq!(app.state.hosts.len(), 1);
+        assert_eq!(app.state.hosts.len(), 2);
         assert_eq!(app.gpui_extra.new_ssh_alias, "second");
         drop(app);
         let restored = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
-        assert_eq!(restored.state.hosts.len(), 1);
+        assert_eq!(restored.state.hosts.len(), 2);
         assert_eq!(restored.state.hosts[0].alias, "lab");
         assert!(restored.state.hosts[0].folder.is_empty());
+    }
+
+    #[test]
+    fn ssh_settings_adds_the_500th_duplicate_and_keeps_the_501st_draft() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("state");
+        let mut app = Tessel::new_for_gpui_in_dir(Some(state.clone()), false, || {});
+        app.state.hosts = (0..499)
+            .map(|i| crate::workspace::Host {
+                alias: format!("host-{i}"),
+                ..Default::default()
+            })
+            .collect();
+        for alias in ["host-0", "extra"] {
+            app.apply_gpui_action(GpuiAction::SetSshDraft {
+                alias: alias.into(),
+                folder: String::new(),
+            });
+            app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
+            assert_eq!(app.state.hosts.len(), 500);
+        }
+        assert_eq!(app.gpui_extra.new_ssh_alias, "extra");
+        assert!(matches!(app.host_notice, Some((_, true))));
+        drop(app);
+        let restored = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
+        assert_eq!(restored.state.hosts.len(), 500);
+        assert_eq!(restored.state.hosts[499].alias, "host-0");
+        assert!(!restored.state.hosts[499].same_target(&restored.state.hosts[0]));
     }
 
     #[test]

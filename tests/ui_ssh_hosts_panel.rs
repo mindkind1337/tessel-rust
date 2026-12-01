@@ -255,14 +255,14 @@ fn pure_validation_matches_workspace_launch_and_sftp_invariants() {
         Err(SshHostValidationError::FolderTooLong)
     );
 
-    // Duplicate & 1000-host capacity rules.
+    // Duplicate targets are allowed and additions stop at 500.
     let existing = vec![
         SshHostSpec::new("prod", "/srv/a"),
         SshHostSpec::new("staging", ""),
     ];
     assert_eq!(
         validate_ssh_host_draft("prod", "/srv/a", &existing, None),
-        Err(SshHostValidationError::DuplicateTarget)
+        Ok(SshHostSpec::new("prod", "/srv/a"))
     );
     // Same alias with different remote folder is allowed.
     assert_eq!(
@@ -274,12 +274,13 @@ fn pure_validation_matches_workspace_launch_and_sftp_invariants() {
         validate_ssh_host_draft("prod", "/srv/a", &existing, Some(0)),
         Ok(SshHostSpec::new("prod", "/srv/a"))
     );
-    // Editing index 1 into index 0's `(alias, folder)` is rejected as duplicate.
+    // Editing index 1 into index 0's `(alias, folder)` retains the edited entry.
     assert_eq!(
         validate_ssh_host_draft("prod", "/srv/a", &existing, Some(1)),
-        Err(SshHostValidationError::DuplicateTarget)
+        Ok(SshHostSpec::new("prod", "/srv/a"))
     );
 
+    assert_eq!(MAX_SSH_HOSTS, 500);
     let full: Vec<SshHostSpec> = (0..MAX_SSH_HOSTS)
         .map(|i| SshHostSpec::new(format!("host-{i}"), ""))
         .collect();
@@ -1691,6 +1692,46 @@ fn editing_an_imported_alias_preserves_or_replaces_its_destination() {
         } else {
             assert_eq!(profile.source, ssh_profile::Source::SshConfig);
             assert_eq!(profile.argv().unwrap(), ["--", "lab"]);
+        }
+    }
+}
+
+#[test]
+fn compatibility_submits_the_500th_target_and_displays_the_limit_on_the_next() {
+    for count in [499, 500] {
+        let rows: Vec<_> = (0..count)
+            .map(|i| SshHostRow::new(SshHostSpec::new(format!("host-{i}"), "")))
+            .collect();
+        let ctx = egui::Context::default();
+        let mut panel = SshHostsPanel::new();
+        panel.open_add();
+        let mut frame = |events| {
+            run_panel_frame(
+                &ctx,
+                Vec2::new(1000., 900.),
+                events,
+                &mut panel,
+                SshHostsInput {
+                    hosts: &rows,
+                    loaded: true,
+                    loading: false,
+                    load_error: None,
+                    notice: None,
+                    french: false,
+                    capabilities: SshHostsCapabilities::native_openssh(),
+                },
+            )
+        };
+        frame(vec![]);
+        frame(vec![egui::Event::Text("host-0".into())]);
+        let (action, _) = frame(key_press_release(Key::Enter, Modifiers::NONE));
+        if count == 499 {
+            assert!(
+                matches!(action, Some(SshHostsAction::Save { original: None, replacement }) if replacement.alias == "host-0")
+            );
+        } else {
+            assert_eq!(action, None);
+            assert!(has_painted_text(&frame(vec![]).1, "Too many SSH targets."));
         }
     }
 }

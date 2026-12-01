@@ -1,5 +1,5 @@
 #[path = "../src/ssh_profile.rs"]
-mod ssh_profile;
+pub mod ssh_profile;
 
 use ssh_profile::{Draft, Error, Profile, Source};
 
