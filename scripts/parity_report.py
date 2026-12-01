@@ -15,17 +15,17 @@ def progress(plan):
         assert not row["parity_verified"] or (
             row["implementation_complete"] and row.get("current_acceptance_artifacts")
         ), "Certification requires current acceptance evidence"
-    if not plan["baseline_complete"]:
-        return None
     scenarios = plan.get("scenarios", [])
-    assert scenarios, "Missing scenario inventory"
     assert len({s["id"] for s in scenarios}) == len(scenarios), "Duplicate scenario"
-    assert {s["domain"] for s in scenarios} == ids, "Inventory must cover every domain"
     for scenario in scenarios:
         assert scenario["domain"] in ids
         assert not scenario["parity_verified"] or (
             scenario["implementation_complete"] and scenario.get("current_acceptance_artifacts")
         ), "Verified scenarios require implementation and current evidence"
+    if not plan["baseline_complete"]:
+        return None
+    assert scenarios, "Missing scenario inventory"
+    assert {s["domain"] for s in scenarios} == ids, "Inventory must cover every domain"
     return {
         "total": len(scenarios),
         "implemented": sum(s["implementation_complete"] for s in scenarios),

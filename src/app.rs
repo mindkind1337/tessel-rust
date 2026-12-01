@@ -89,6 +89,13 @@ struct Session {
     error: String,
 }
 impl Session {
+    fn terminal_running(&self) -> bool {
+        self.loading.is_some()
+            || self.restarting.is_some()
+            || self.profile_migration.is_some()
+            || self.terminal.as_ref().is_some_and(|t| !t.exited())
+    }
+
     fn ssh_terminal_alias(&self) -> Option<&str> {
         match &self.launch {
             Launch::Ssh(host) if self.native_host.is_none() => Some(&host.target.alias),
@@ -3504,16 +3511,24 @@ impl Tessel {
         self.save();
         Some(id)
     }
+    fn running_sessions_require_confirm(&self) -> bool {
+        self.state.general_prefs.confirm_quit_running
+            && (self
+                .sessions
+                .iter()
+                .any(|s| s.terminal_running() || s.ssh_retry.pending())
+                || self.floating.busy()
+                || self.chats.iter().any(crate::chat::Chat::busy)
+                || self.claude_chats.iter().any(crate::claude::Chat::busy)
+                || self.share.hosting())
+    }
+
     fn session_is_running_agent(&self, id: u64) -> bool {
         let Some(sess) = self.sessions.iter().find(|s| s.id == id) else {
             return false;
         };
         match &sess.launch {
-            Launch::Agent(_) => {
-                (sess.loading.is_some() || sess.profile_migration.is_some())
-                    || sess.restarting.is_some()
-                    || sess.terminal.as_ref().is_some_and(|t| !t.exited())
-            }
+            Launch::Agent(_) => sess.terminal_running(),
             Launch::CodexChat => self.chats.iter().any(|c| c.pane == id && c.busy()),
             Launch::ClaudeChat => self.claude_chats.iter().any(|c| c.pane == id && c.busy()),
             _ => false,
@@ -15388,16 +15403,10 @@ impl eframe::App for Tessel {
         }) {
             self.close_session(id);
         }
-        let running_sessions_require_confirm = self.state.general_prefs.confirm_quit_running
-            && (!self.sessions.is_empty()
-                || self.floating.busy()
-                || self.chats.iter().any(crate::chat::Chat::busy)
-                || self.claude_chats.iter().any(crate::claude::Chat::busy)
-                || self.share.hosting());
         if ctx.input(|i| i.viewport().close_requested())
             && !self.allow_exit
             && (self.documents.iter().any(Document::dirty)
-                || running_sessions_require_confirm
+                || self.running_sessions_require_confirm()
                 || self.remote.needs_close_confirmation()
                 || self.account_busy()
                 || self.model_discovery.as_ref().is_some_and(|d| d.active())
@@ -16979,6 +16988,42 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quit_confirmation_tracks_running_terminals_and_skips_sleeping_and_exited_panes() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        let project = app.state.add_project(temp.path()).unwrap();
+        let id = app
+            .new_session_with_history(Some(project), Launch::Shell, None, false, None, None)
+            .unwrap();
+        assert!(app.running_sessions_require_confirm());
+        app.state.general_prefs.confirm_quit_running = false;
+        assert!(!app.running_sessions_require_confirm());
+        app.state.general_prefs.confirm_quit_running = true;
+        app.put_session_to_sleep(id);
+        assert!(app.sessions.iter().any(|s| s.id == id));
+        assert!(!app.running_sessions_require_confirm());
+        #[cfg(windows)]
+        let mut cmd = portable_pty::CommandBuilder::new("cmd.exe");
+        #[cfg(windows)]
+        cmd.args(["/d", "/c", "exit 0"]);
+        #[cfg(not(windows))]
+        let cmd = portable_pty::CommandBuilder::new("true");
+        let mut terminal = Terminal::spawn_command(cmd).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !terminal.exited() {
+            terminal.poll();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        app.sessions
+            .iter_mut()
+            .find(|s| s.id == id)
+            .unwrap()
+            .terminal = Some(terminal);
+        assert!(!app.running_sessions_require_confirm());
+    }
 
     #[test]
     fn compatibility_copy_lines_moves_selection_and_restores_it_on_undo() {

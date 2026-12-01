@@ -18,6 +18,14 @@ class ProgressTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             progress(self.plan)
 
+    def test_partial_inventory_still_requires_unique_scoped_rows_and_evidence(self):
+        row = {"id": "A1", "domain": "A", "implementation_complete": False, "parity_verified": False}
+        for invalid in ([row, row], [dict(row, domain="B")], [dict(row, parity_verified=True)]):
+            with self.subTest(scenarios=invalid):
+                self.plan["scenarios"] = invalid
+                with self.assertRaises(AssertionError):
+                    progress(self.plan)
+
     def test_only_evidence_backed_scenarios_count(self):
         self.plan["baseline_complete"] = True
         self.plan["scenarios"] = [

@@ -4,8 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 199/243 (81.9 %) |
-| Domaines avec un premier inventaire de scénarios | 15/20 (75 %) |
+| Cartes clôturées dans le tableau de Hopper | 201/245 (82.0 %) |
+| Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
+| Parcours inventoriés avec parité vérifiée | 2/203 (1.0%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le champ d’adresse GPUI central et latéral reprend le globe, la taille du texte et les coins arrondis de Vue. Le navigateur dispose maintenant d’une comparaison à taille égale. Dix parcours d’interface et huit de langue et d’accessibilité portent l’inventaire à 171 scénarios dans quinze domaines.
+La confirmation de fermeture de Compatibility tient compte de l’activité réelle des terminaux. Les cinq derniers domaines disposent d’un inventaire initial, soit 203 scénarios dans les vingt domaines.
 
-Le serveur local vérifie le rendu de la page dans WebView2. La comparaison assemble la capture du cadre GPUI et celle du contenu enregistrée par le bouton caméra aux coordonnées mesurées du contrôle natif. Les deux panneaux comparés mesurent 660 × 1370 pixels.
+Le test de fermeture couvre le démarrage, la désactivation de la préférence, la mise en veille et la sortie réelle du processus. Les nouvelles références de scénarios ont été vérifiées au commit Vue épinglé. Sept suites Vue ont réussi (172 tests). Le traitement unique des requêtes d’équipe a également été comparé aux trois suites Rust du relais, du courtier et des autorisations (23 tests).
 
 ## Travail ouvert
 
@@ -81,13 +82,13 @@ Le serveur local vérifie le rendu de la page dans WebView2. La comparaison asse
 
 ## Scénarios et critères restants
 
-[Langue et accessibilité](docs/parity/LOCALIZATION_ACCESSIBILITY.md) · [Interface de l’application](docs/parity/APPLICATION_UI.md) · [Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Distribution et mises à jour](docs/parity/PACKAGING_UPDATE.md) · [Contrôle de version Git](docs/parity/GIT.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Cycle de vie de l’application](docs/parity/APP_LIFECYCLE.md) · [Outils des agents](docs/parity/AGENT_TOOLS.md) · [Identifiants et autorisations](docs/parity/CREDENTIAL_ACCESS.md) · [Partage en direct](docs/parity/LIVE_SHARE.md) · [Comptes, connecteurs et synchronisation](docs/parity/CONNECTORS_SYNC.md) · [Langue et accessibilité](docs/parity/LOCALIZATION_ACCESSIBILITY.md) · [Interface de l’application](docs/parity/APPLICATION_UI.md) · [Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Distribution et mises à jour](docs/parity/PACKAGING_UPDATE.md) · [Contrôle de version Git](docs/parity/GIT.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
 | Domaine | Scénarios inventoriés | Implémentations confirmées | Comparaisons validées | Critère à couvrir |
 |---|---:|---:|---:|---|
-| Native application | 0 | — | À inventorier | Rust GUI and backend; no Electron/Vue runtime |
+| Native application | 6 | 0 | 0/6 (0%) | Rust GUI and backend; no Electron/Vue runtime |
 | Exact UI parity | 10 | 0 | 0/10 (0%) | Same chrome, project sidebar, pane grids/tabs, side panels, menus, themes, shortcuts and behavior as Tessel |
 | Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
@@ -99,12 +100,12 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
 | Git | 13 | 0 | 0/13 (0%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
-| Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
+| Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
 | Documents | 13 | 0 | 0/13 (0%) | HTML trust, PDF, images, Markdown, office documents |
-| Credentials | 0 | — | À inventorier | OS-protected storage; explicit agent opt-in; never available to guests |
-| Live Share | 0 | — | À inventorier | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
-| Connectors/account/sync | 0 | — | À inventorier | Match existing service contracts; token isolation and consent |
+| Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
+| Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
+| Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
 | Packaging/update | 10 | 0 | 0/10 (0%) | Native installer, integrity verification, safe restart, CI artifacts |
 | Localization/accessibility | 8 | 0 | 0/8 (0%) | EN/FR; keyboard navigation; screen reader acceptance |
 
@@ -283,5 +284,37 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P20-06](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Lire une heure de reprise de quota selon les paramètres régionaux. | À confirmer | À vérifier |
 | [P20-07](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Parcourir une liste de sélection au clavier et avec les technologies d’assistance. | À confirmer | À vérifier |
 | [P20-08](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Activer la réduction des animations. | À confirmer | À vérifier |
+| [P01-01](docs/parity/APP_LIFECYCLE.md) | Démarrer une version distribuée avec un profil vierge. | À confirmer | À vérifier |
+| [P01-02](docs/parity/APP_LIFECYCLE.md) | Minimiser la fenêtre, puis la restaurer. | À confirmer | À vérifier |
+| [P01-03](docs/parity/APP_LIFECYCLE.md) | Quitter avec des terminaux actifs, arrêtés ou endormis. | À confirmer | À vérifier |
+| [P01-04](docs/parity/APP_LIFECYCLE.md) | Annuler la fermeture avec la case de mémorisation cochée. | À confirmer | À vérifier |
+| [P01-05](docs/parity/APP_LIFECYCLE.md) | Confirmer la fermeture et mémoriser ce choix. | À confirmer | À vérifier |
+| [P01-06](docs/parity/APP_LIFECYCLE.md) | Suivre les ressources après le redémarrage du processus de fenêtre. | À confirmer | À vérifier |
+| [P13-01](docs/parity/AGENT_TOOLS.md) | Activer les outils pour un agent. | À confirmer | À vérifier |
+| [P13-02](docs/parity/AGENT_TOOLS.md) | Exécuter une opération d’équipe authentifiée. | Oui | Oui |
+| [P13-03](docs/parity/AGENT_TOOLS.md) | Lire simultanément la boîte de réception. | À confirmer | À vérifier |
+| [P13-04](docs/parity/AGENT_TOOLS.md) | Démarrer, lire, arrêter et libérer un agent de travail. | À confirmer | À vérifier |
+| [P13-05](docs/parity/AGENT_TOOLS.md) | Autoriser puis arrêter le pilotage du navigateur. | À confirmer | À vérifier |
+| [P13-06](docs/parity/AGENT_TOOLS.md) | Lancer un outil dont les arguments contiennent des espaces. | À confirmer | À vérifier |
+| [P16-01](docs/parity/CREDENTIAL_ACCESS.md) | Importer un CSV de test et rouvrir le coffre. | À confirmer | À vérifier |
+| [P16-02](docs/parity/CREDENTIAL_ACCESS.md) | Chercher un compte enregistré. | À confirmer | À vérifier |
+| [P16-03](docs/parity/CREDENTIAL_ACCESS.md) | Autoriser un agent pour un compte précis. | À confirmer | À vérifier |
+| [P16-04](docs/parity/CREDENTIAL_ACCESS.md) | Utiliser le coffre pendant un partage. | À confirmer | À vérifier |
+| [P16-05](docs/parity/CREDENTIAL_ACCESS.md) | Ouvrir un coffre de test endommagé. | À confirmer | À vérifier |
+| [P16-06](docs/parity/CREDENTIAL_ACCESS.md) | Supprimer un compte depuis la liste. | À confirmer | À vérifier |
+| [P17-01](docs/parity/LIVE_SHARE.md) | Inviter deux personnes à des projets distincts. | À confirmer | À vérifier |
+| [P17-02](docs/parity/LIVE_SHARE.md) | Révoquer une invitation ou atteindre sa limite. | À confirmer | À vérifier |
+| [P17-03](docs/parity/LIVE_SHARE.md) | Accorder puis retirer la saisie dans le terminal. | À confirmer | À vérifier |
+| [P17-04](docs/parity/LIVE_SHARE.md) | Parcourir les fichiers distants depuis une session invitée. | À confirmer | À vérifier |
+| [P17-05](docs/parity/LIVE_SHARE.md) | Vérifier le périmètre des opérations invitées. | À confirmer | À vérifier |
+| [P17-06](docs/parity/LIVE_SHARE.md) | Rejoindre le partage après un redémarrage. | À confirmer | À vérifier |
+| [P17-07](docs/parity/LIVE_SHARE.md) | Coller un fichier dans le terminal partagé. | À confirmer | À vérifier |
+| [P18-01](docs/parity/CONNECTORS_SYNC.md) | Se connecter au compte Tessel depuis les réglages. | À confirmer | À vérifier |
+| [P18-02](docs/parity/CONNECTORS_SYNC.md) | Perdre la connexion réseau pendant une session. | À confirmer | À vérifier |
+| [P18-03](docs/parity/CONNECTORS_SYNC.md) | Annuler une connexion en cours et revenir aux réglages. | À confirmer | À vérifier |
+| [P18-04](docs/parity/CONNECTORS_SYNC.md) | Ouvrir GitHub dans un projet. | À confirmer | À vérifier |
+| [P18-05](docs/parity/CONNECTORS_SYNC.md) | Connecter Linear et consulter ses tickets. | À confirmer | À vérifier |
+| [P18-06](docs/parity/CONNECTORS_SYNC.md) | Activer la synchronisation des réglages. | À confirmer | À vérifier |
+| [P18-07](docs/parity/CONNECTORS_SYNC.md) | Restaurer une copie synchronisée de test. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

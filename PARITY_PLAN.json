@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "34fb556",
+  "last_verified_rust_commit": "8540abf",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -45,7 +45,7 @@
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389",
-      "checkpoint": "Au 1er décembre, 117 scénarios sont inventoriés dans 10 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
+      "checkpoint": "Au 1er décembre, les 20 domaines ont un premier inventaire (203 scénarios). Le rapprochement exhaustif des fonctionnalités sources, des dépendances et des preuves Rust reste ouvert."
     },
     {
       "id": "M4",
@@ -54,7 +54,7 @@
       "name": "First comparable visual/runtime acceptance report",
       "exit": "Synthetic matched captures for shell, settings, Files, terminal and browser; list all differences and remediation tasks.",
       "card": "task-13-672313",
-      "checkpoint": "Quatre écrans comparés à taille égale. Le navigateur attend encore sa paire, et les écarts documentés restent à corriger."
+      "checkpoint": "Cinq écrans comparés à taille égale. Le navigateur combine la capture de la barre et celle de WebView2 à sa position mesurée. La validation de la composition à l’écran et le suivi des écarts restent ouverts."
     },
     {
       "id": "M5",
@@ -238,6 +238,13 @@
       "completed": "Le champ d’adresse GPUI central et latéral reprend le globe, la taille du texte et les coins arrondis de Vue. Le navigateur dispose maintenant d’une comparaison à taille égale. Dix parcours d’interface et huit de langue et d’accessibilité portent l’inventaire à 171 scénarios dans quinze domaines.",
       "validation": "Le serveur local vérifie le rendu de la page dans WebView2. La comparaison assemble la capture du cadre GPUI et celle du contenu enregistrée par le bouton caméra aux coordonnées mesurées du contrôle natif. Les deux panneaux comparés mesurent 660 × 1370 pixels.",
       "remaining": "La disposition des boutons, le rendu de la page et les états des permissions du navigateur présentent encore des écarts ou demandent une comparaison. La composition finale du bureau Windows reste à vérifier séparément."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b590",
+      "completed": "La confirmation de fermeture de Compatibility tient compte de l’activité réelle des terminaux. Les cinq derniers domaines disposent d’un inventaire initial, soit 203 scénarios dans les vingt domaines.",
+      "validation": "Le test de fermeture couvre le démarrage, la désactivation de la préférence, la mise en veille et la sortie réelle du processus. Les nouvelles références de scénarios ont été vérifiées au commit Vue épinglé. Sept suites Vue ont réussi (172 tests). Le traitement unique des requêtes d’équipe a également été comparé aux trois suites Rust du relais, du courtier et des autorisations (23 tests).",
+      "remaining": "Comparer le texte et les choix de fermeture dans les deux interfaces. Le jalon d’inventaire exhaustif demande encore de rapprocher chaque fonctionnalité Vue des scénarios et de vérifier les parcours Rust."
     }
   ],
   "domains": [
@@ -2006,6 +2013,332 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P01-01",
+      "domain": "P01",
+      "scenario": "Démarrer une version distribuée avec un profil vierge.",
+      "acceptance": "Comparer la première fenêtre et les ressources disponibles, puis vérifier que le bureau et son processus principal démarrent depuis le binaire Rust sans Electron.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APP_LIFECYCLE.md",
+      "reference_path": "src/main/index.js"
+    },
+    {
+      "id": "P01-02",
+      "domain": "P01",
+      "scenario": "Minimiser la fenêtre, puis la restaurer.",
+      "acceptance": "Comparer les notifications de visibilité et l’état initial lorsque l’application démarre déjà masquée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APP_LIFECYCLE.md",
+      "reference_path": "src/renderer/src/__tests__/windowVisibility.spec.js"
+    },
+    {
+      "id": "P01-03",
+      "domain": "P01",
+      "scenario": "Quitter avec des terminaux actifs, arrêtés ou endormis.",
+      "acceptance": "Comparer les sessions comptées et la demande de confirmation. Répéter avec un agent natif, un éditeur et un navigateur.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APP_LIFECYCLE.md",
+      "reference_path": "src/renderer/src/__tests__/quitConfirm.spec.js"
+    },
+    {
+      "id": "P01-04",
+      "domain": "P01",
+      "scenario": "Annuler la fermeture avec la case de mémorisation cochée.",
+      "acceptance": "Vérifier que la fenêtre reste ouverte et que la prochaine fermeture demande encore confirmation.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APP_LIFECYCLE.md",
+      "reference_path": "src/renderer/src/__tests__/quitConfirm.spec.js"
+    },
+    {
+      "id": "P01-05",
+      "domain": "P01",
+      "scenario": "Confirmer la fermeture et mémoriser ce choix.",
+      "acceptance": "Comparer la préférence après relance, le texte au singulier et au pluriel en français et en anglais.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APP_LIFECYCLE.md",
+      "reference_path": "src/renderer/src/__tests__/quitConfirm.spec.js"
+    },
+    {
+      "id": "P01-06",
+      "domain": "P01",
+      "scenario": "Suivre les ressources après le redémarrage du processus de fenêtre.",
+      "acceptance": "Comparer le seuil des alertes, leur temporisation, le projet identifié et la remise à zéro du suivi.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APP_LIFECYCLE.md",
+      "reference_path": "src/main/__tests__/windowMemoryWatch.spec.js"
+    },
+    {
+      "id": "P13-01",
+      "domain": "P13",
+      "scenario": "Activer les outils pour un agent.",
+      "acceptance": "Vérifier la conservation des réglages existants, la sauvegarde initiale et une deuxième installation sans changement.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TOOLS.md",
+      "reference_path": "src/main/__tests__/teamInstall.spec.js"
+    },
+    {
+      "id": "P13-02",
+      "domain": "P13",
+      "scenario": "Exécuter une opération d’équipe authentifiée.",
+      "acceptance": "Vérifier qu’une opération valide est traitée une fois et que les requêtes invalides sont refusées.",
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/AGENT_TOOLS.md",
+      "reference_path": "src/main/__tests__/teamAuth.spec.js",
+      "current_acceptance_artifacts": [
+        "docs/parity/AGENT_TOOLS.md",
+        "src/team_mcp_auth.rs",
+        "src/team_mcp_broker.rs",
+        "src/teams_relay.rs"
+      ]
+    },
+    {
+      "id": "P13-03",
+      "domain": "P13",
+      "scenario": "Lire simultanément la boîte de réception.",
+      "acceptance": "Comparer les identifiants remis aux deux lecteurs et vérifier que les messages suivants restent accessibles.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TOOLS.md",
+      "reference_path": "src/main/__tests__/teamInboxRace.spec.js"
+    },
+    {
+      "id": "P13-04",
+      "domain": "P13",
+      "scenario": "Démarrer, lire, arrêter et libérer un agent de travail.",
+      "acceptance": "Comparer le résultat transmis au responsable, les arguments refusés et le comportement hors équipe.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TOOLS.md",
+      "reference_path": "src/main/__tests__/teamWorkers.spec.js"
+    },
+    {
+      "id": "P13-05",
+      "domain": "P13",
+      "scenario": "Autoriser puis arrêter le pilotage du navigateur.",
+      "acceptance": "Vérifier le périmètre de la page et la révocation de la destination de téléchargement au clic sur Arrêter.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TOOLS.md",
+      "reference_path": "src/main/__tests__/agentBrowser.spec.js"
+    },
+    {
+      "id": "P13-06",
+      "domain": "P13",
+      "scenario": "Lancer un outil dont les arguments contiennent des espaces.",
+      "acceptance": "Comparer arguments vides, guillemets et chemins Windows, puis le résultat et le code de sortie du processus.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TOOLS.md",
+      "reference_path": "src/main/__tests__/agentTools.spec.js"
+    },
+    {
+      "id": "P16-01",
+      "domain": "P16",
+      "scenario": "Importer un CSV de test et rouvrir le coffre.",
+      "acceptance": "Comparer les champs entre guillemets, le stockage protégé et les données visibles dans la liste. Utiliser uniquement des comptes fictifs.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CREDENTIAL_ACCESS.md",
+      "reference_path": "src/main/__tests__/browserPasswords.spec.js"
+    },
+    {
+      "id": "P16-02",
+      "domain": "P16",
+      "scenario": "Chercher un compte enregistré.",
+      "acceptance": "Comparer la recherche par site et nom d’utilisateur, le total, le résultat vide et le chargement d’une longue liste.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CREDENTIAL_ACCESS.md",
+      "reference_path": "src/renderer/src/__tests__/browserPasswords.spec.js"
+    },
+    {
+      "id": "P16-03",
+      "domain": "P16",
+      "scenario": "Autoriser un agent pour un compte précis.",
+      "acceptance": "Comparer l’état initial, le consentement par compte et la vérification de l’origine exacte du site.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CREDENTIAL_ACCESS.md",
+      "reference_path": "src/main/__tests__/browserPasswords.spec.js"
+    },
+    {
+      "id": "P16-04",
+      "domain": "P16",
+      "scenario": "Utiliser le coffre pendant un partage.",
+      "acceptance": "Comparer la page privée de l’hôte, la page partagée et l’onglet invité, avec et sans demande d’un agent.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CREDENTIAL_ACCESS.md",
+      "reference_path": "src/main/__tests__/browserPasswords.spec.js"
+    },
+    {
+      "id": "P16-05",
+      "domain": "P16",
+      "scenario": "Ouvrir un coffre de test endommagé.",
+      "acceptance": "Vérifier le refus de l’opération et la confidentialité de l’erreur affichée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CREDENTIAL_ACCESS.md",
+      "reference_path": "src/main/__tests__/browserPasswords.spec.js"
+    },
+    {
+      "id": "P16-06",
+      "domain": "P16",
+      "scenario": "Supprimer un compte depuis la liste.",
+      "acceptance": "Vérifier la confirmation, son annulation et la suppression après acceptation.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CREDENTIAL_ACCESS.md",
+      "reference_path": "src/renderer/src/__tests__/browserPasswords.spec.js"
+    },
+    {
+      "id": "P17-01",
+      "domain": "P17",
+      "scenario": "Inviter deux personnes à des projets distincts.",
+      "acceptance": "Comparer le projet présélectionné et les ressources visibles pour chaque personne.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/main/__tests__/liveShareInvites.spec.js"
+    },
+    {
+      "id": "P17-02",
+      "domain": "P17",
+      "scenario": "Révoquer une invitation ou atteindre sa limite.",
+      "acceptance": "Comparer expiration, nombre d’utilisations, connexions déjà ouvertes et comportement des autres invitations.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/main/__tests__/liveShareInvites.spec.js"
+    },
+    {
+      "id": "P17-03",
+      "domain": "P17",
+      "scenario": "Accorder puis retirer la saisie dans le terminal.",
+      "acceptance": "Comparer le mode observateur, les entrées autorisées et le code de vérification des deux participants.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/main/__tests__/liveShareSession.spec.js"
+    },
+    {
+      "id": "P17-04",
+      "domain": "P17",
+      "scenario": "Parcourir les fichiers distants depuis une session invitée.",
+      "acceptance": "Comparer dossiers masqués, liens, fichiers ignorés et indicateurs de lecture seule.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/main/__tests__/liveShareRemoteFiles.spec.js"
+    },
+    {
+      "id": "P17-05",
+      "domain": "P17",
+      "scenario": "Vérifier le périmètre des opérations invitées.",
+      "acceptance": "Comparer les droits requis, les chemins relatifs renvoyés et les messages de refus pour un autre projet.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/main/__tests__/liveShareRequests.spec.js"
+    },
+    {
+      "id": "P17-06",
+      "domain": "P17",
+      "scenario": "Rejoindre le partage après un redémarrage.",
+      "acceptance": "Comparer reconnexion de l’invité, réutilisation de l’invitation et reprise lorsque le tunnel doit être recréé.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/main/__tests__/liveShareRestart.spec.js"
+    },
+    {
+      "id": "P17-07",
+      "domain": "P17",
+      "scenario": "Coller un fichier dans le terminal partagé.",
+      "acceptance": "Comparer la livraison dans le volet prévu, le refus après révocation et le retour dans les actions récentes.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LIVE_SHARE.md",
+      "reference_path": "src/renderer/src/__tests__/liveSharePaste.spec.js"
+    },
+    {
+      "id": "P18-01",
+      "domain": "P18",
+      "scenario": "Se connecter au compte Tessel depuis les réglages.",
+      "acceptance": "Comparer le retour du navigateur externe et la remise unique de la session au bon processus.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/main/__tests__/tesselAccount.spec.js"
+    },
+    {
+      "id": "P18-02",
+      "domain": "P18",
+      "scenario": "Perdre la connexion réseau pendant une session.",
+      "acceptance": "Vérifier que le compte reste connecté hors ligne et comparer le traitement d’un refus d’authentification du serveur.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/main/__tests__/tesselAccount.spec.js"
+    },
+    {
+      "id": "P18-03",
+      "domain": "P18",
+      "scenario": "Annuler une connexion en cours et revenir aux réglages.",
+      "acceptance": "Comparer l’état du formulaire, la reprise si la demande est encore en attente et l’arrêt du suivi quand la page ferme.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/renderer/src/__tests__/settingsTesselAccount.spec.js"
+    },
+    {
+      "id": "P18-04",
+      "domain": "P18",
+      "scenario": "Ouvrir GitHub dans un projet.",
+      "acceptance": "Comparer l’état de connexion, les demandes de fusion du dépôt, leurs filtres et le détail des vérifications.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/main/__tests__/githubService.spec.js"
+    },
+    {
+      "id": "P18-05",
+      "domain": "P18",
+      "scenario": "Connecter Linear et consulter ses tickets.",
+      "acceptance": "Comparer les filtres, le cache et la conservation de la connexion précédente après une erreur.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/main/__tests__/linearService.spec.js"
+    },
+    {
+      "id": "P18-06",
+      "domain": "P18",
+      "scenario": "Activer la synchronisation des réglages.",
+      "acceptance": "Comparer la confirmation de la phrase, le cas hors ligne et le cas où le stockage sécurisé est indisponible.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/renderer/src/__tests__/settingsTesselSync.spec.js"
+    },
+    {
+      "id": "P18-07",
+      "domain": "P18",
+      "scenario": "Restaurer une copie synchronisée de test.",
+      "acceptance": "Comparer la vérification du compte et du format, et le refus d’une copie altérée sans remplacer les réglages locaux.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/CONNECTORS_SYNC.md",
+      "reference_path": "src/main/__tests__/settingsSync.spec.js"
     }
   ],
   "visual_checkpoint": {
