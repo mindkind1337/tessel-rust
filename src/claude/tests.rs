@@ -511,3 +511,240 @@ fn claude_gallery_egui_opens_tool_thumbnail_by_click() {
     }
     assert_eq!(chat.gallery.viewer.unwrap().chip.label, "image.png");
 }
+
+#[test]
+fn resumed_claude_history_pages_preserve_images_profile_and_live_boundary() {
+    use std::io::Write;
+    let id = "12345678-1234-4234-8234-123456789abc";
+    let data = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("account/projects/test");
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join(format!("{id}.jsonl"));
+    let mut file = std::fs::File::create(&path).unwrap();
+    let mut write = |record: Value| writeln!(file, "{record}").unwrap();
+    write(
+        json!({"type":"user","message":{"content":[{"type":"text","text":"first image"},{"type":"image","source":{"type":"base64","media_type":"image/gif","data":data}}]}}),
+    );
+    for n in 0..65 {
+        write(
+            json!({"type":"assistant","sessionId":id,"message":{"content":[{"type":"text","text":format!("reply {n}")}]}}),
+        );
+    }
+    write(
+        json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"read","content":"tool caption"}]},"toolUseResult":{"type":"image","file":{"type":"image/gif","base64":data}}}),
+    );
+    write(json!({"type":"assistant","isSidechain":true,"message":{"content":"hidden sidechain"}}));
+    write(json!({"type":"user","isMeta":true,"message":{"content":"hidden metadata"}}));
+    write(json!({"type":"user","sessionId":"wrong","message":{"content":"foreign"}}));
+    write(json!({"type":"user","message":"malformed"}));
+    drop(file);
+    let profile = crate::session_profile::NativeLaunch::new(
+        "claude",
+        crate::session_profile::Binding::Default,
+        tmp.path().join("account"),
+        None,
+    )
+    .unwrap();
+    let other = crate::session_profile::NativeLaunch::new(
+        "claude",
+        crate::session_profile::Binding::Default,
+        tmp.path().join("other"),
+        None,
+    )
+    .unwrap();
+    assert!(other.open_claude_history(tmp.path(), id).is_err());
+    let mut chat = Chat::new(1, tmp.path().into(), Some(id.into()));
+    chat.history_reader = Some(
+        history::Reader::new(
+            profile.open_claude_history(tmp.path(), id).unwrap(),
+            id.into(),
+        )
+        .unwrap(),
+    );
+    let duplicate = tmp.path().join("account/projects/duplicate");
+    std::fs::create_dir(&duplicate).unwrap();
+    std::fs::write(duplicate.join(format!("{id}.jsonl")), "different project").unwrap();
+    assert!(profile.open_claude_history(tmp.path(), id).is_err());
+    let preferred = profile
+        .open_claude_history(std::path::Path::new("test"), id)
+        .unwrap();
+    assert!(preferred.metadata().unwrap().len() > 100);
+    let mut append = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+    writeln!(
+        append,
+        "{}",
+        json!({"type":"assistant","message":{"content":"live duplicate"}})
+    )
+    .unwrap();
+    chat.push("Claude", "live");
+    let until = Instant::now() + Duration::from_secs(8);
+    chat.load_older();
+    loop {
+        chat.poll();
+        if chat.history_page.is_none() {
+            break;
+        }
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let first = chat.gpui_snapshot();
+    assert!(first.can_load_older);
+    assert_eq!(first.messages.len(), 41);
+    let tool_id = first.images[&39][0].id;
+    chat.load_older();
+    loop {
+        chat.poll();
+        if chat.history_page.is_none() {
+            break;
+        }
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let all = chat.gpui_snapshot();
+    assert_eq!(all.messages.len(), 68);
+    assert!(!all.can_load_older);
+    assert_eq!(all.messages[0].1, "first image");
+    for n in 0..65 {
+        assert_eq!(all.messages[1 + n].1, format!("reply {n}"));
+    }
+    assert_eq!(all.messages[66].1, "tool caption");
+    assert_eq!(all.messages[67].1, "live");
+    assert_eq!(all.images[&66][0].id, tool_id);
+    assert!(all.images[&0][0].available);
+    chat.gallery
+        .apply(crate::chat::images::Action::Open(tool_id));
+    loop {
+        chat.poll();
+        if let Some(doc) = chat.gallery.document(tool_id) {
+            use base64::Engine;
+            assert_eq!(
+                std::fs::read(doc.unwrap().path.as_path()).unwrap(),
+                base64::engine::general_purpose::STANDARD
+                    .decode(data)
+                    .unwrap()
+            );
+            break;
+        }
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    chat.gpui_new_conversation();
+    assert!(chat.gpui_snapshot().messages.is_empty());
+    assert!(chat.gpui_snapshot().images.is_empty());
+}
+
+#[test]
+fn resumed_claude_history_joins_split_replies_across_pages() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("split.jsonl");
+    let mut out = std::fs::File::create(&path).unwrap();
+    for i in 0..45 {
+        let text = if i == 3 {
+            "a".repeat(70000)
+        } else {
+            format!("part{i}")
+        };
+        writeln!(out,"{}",json!({"type":"assistant","message":{"id":"split","content":[{"type":"text","text":text}]}})).unwrap();
+    }
+    drop(out);
+    let mut chat = Chat::new(1, dir.path().into(), None);
+    chat.history_reader =
+        Some(history::Reader::new(std::fs::File::open(path).unwrap(), "test".into()).unwrap());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while chat.history_reader.is_some() {
+        chat.load_older();
+        while chat.history_page.is_some() {
+            chat.poll();
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    assert_eq!(chat.earlier.len(), 1);
+    let text = &chat.earlier[0].1;
+    assert!(text.starts_with("part0\n\npart1\n\npart2\n\n"));
+    assert!(text.contains(&"a".repeat(70000)));
+    assert!(text.ends_with("part43\n\npart44"));
+}
+
+#[test]
+fn resumed_claude_history_connects_through_the_normal_cli_handshake() {
+    use std::process::Command;
+    const ID: &str = "12345678-1234-4234-8234-123456789abc";
+    const CHILD: &str = "TESSEL_TEST_CLAUDE_HISTORY_PEER_DIR";
+    let exe_name = format!("claude{}", std::env::consts::EXE_SUFFIX);
+    if let Some(folder) = std::env::var_os(CHILD) {
+        let folder = PathBuf::from(folder);
+        assert_eq!(transport::executable().unwrap(), folder.join(exe_name));
+        let account = folder.join("account");
+        let project = account.join("projects/synthetic");
+        std::fs::create_dir_all(&project).unwrap();
+        let data = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+        let record = json!({"type":"user","sessionId":ID,"message":{"content":[{"type":"text","text":"saved prompt"},{"type":"image","source":{"type":"base64","media_type":"image/gif","data":data}}]}});
+        std::fs::write(project.join(format!("{ID}.jsonl")), record.to_string()).unwrap();
+        let mut chat = Chat::new(7, folder, Some(ID.to_owned()));
+        chat.profile = Some(
+            crate::session_profile::NativeLaunch::new(
+                "claude",
+                crate::session_profile::Binding::Default,
+                account,
+                None,
+            )
+            .unwrap(),
+        );
+        chat.require_profile = true;
+        chat.gpui_connect();
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            chat.poll();
+            let view = chat.gpui_snapshot();
+            assert!(view.error.is_empty(), "{}", view.error);
+            if view.ready
+                && view
+                    .images
+                    .get(&0)
+                    .is_some_and(|v| v[0].thumbnail.is_some())
+            {
+                assert_eq!(
+                    view.messages,
+                    vec![("You".to_owned(), "saved prompt".to_owned())]
+                );
+                break;
+            }
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        chat.gpui_stop();
+        return;
+    }
+    // Give only the isolated test child the fake CLI on PATH.
+    let temp = tempfile::tempdir().unwrap();
+    let compiled = Command::new("rustc")
+        .arg("--edition=2024")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/claude_resume_peer.rs"
+        ))
+        .arg("-o")
+        .arg(temp.path().join(exe_name))
+        .status()
+        .unwrap();
+    assert!(compiled.success());
+    let run = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "claude::tests::resumed_claude_history_connects_through_the_normal_cli_handshake",
+            "--nocapture",
+        ])
+        .env(CHILD, temp.path())
+        .env("PATH", temp.path())
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+}

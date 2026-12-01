@@ -6738,6 +6738,8 @@ impl Tessel {
             GpuiAction::ChatLoadOlder(pane_id) => {
                 if let Some(c) = self.chats.iter_mut().find(|c| c.pane == pane_id) {
                     c.gpui_load_older();
+                } else if let Some(c) = self.claude_chats.iter_mut().find(|c| c.pane == pane_id) {
+                    c.load_older();
                 }
             }
             GpuiAction::ApplyNativeChatEdit {

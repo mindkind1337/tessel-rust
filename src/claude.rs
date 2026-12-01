@@ -7,6 +7,7 @@ use std::{
     path::PathBuf,
     time::{Duration, Instant},
 };
+mod history;
 mod questions;
 mod transport;
 const TEXT_LIMIT: usize = 128 * 1024;
@@ -17,6 +18,10 @@ struct Approval {
     tool: String,
     input: Value,
 }
+struct Connection {
+    transport: transport::Transport,
+    history: Option<Result<history::Reader, String>>,
+}
 pub struct Chat {
     pub(crate) profile: Option<crate::session_profile::NativeLaunch>,
     pub(crate) require_profile: bool,
@@ -26,7 +31,7 @@ pub struct Chat {
     pub saved_session: Option<String>,
     pub(crate) cwd: PathBuf,
     transport: Option<transport::Transport>,
-    connecting: Option<crate::native_connection::Pending<transport::Transport>>,
+    connecting: Option<crate::native_connection::Pending<Connection>>,
     session: String,
     resume: String,
     pub options: crate::native_chat_options::Options,
@@ -39,6 +44,11 @@ pub struct Chat {
     composer_id: u64,
     composer: String,
     first_row: usize,
+    earlier: VecDeque<(String, String)>,
+    history_reader: Option<history::Reader>,
+    history_page: Option<crate::native_connection::Pending<history::Page>>,
+    history_notice: String,
+    oldest_message_group: Option<String>,
     pub(crate) gallery: crate::chat::images::Gallery,
     transcript: VecDeque<(String, String)>,
     approvals: VecDeque<Approval>,
@@ -187,6 +197,11 @@ impl Chat {
             composer_id: crate::chat::next_input_id(),
             composer: String::new(),
             first_row: 0,
+            earlier: Default::default(),
+            history_reader: None,
+            history_page: None,
+            history_notice: String::new(),
+            oldest_message_group: None,
             gallery: Default::default(),
             transcript: VecDeque::new(),
             approvals: VecDeque::new(),
@@ -271,15 +286,24 @@ impl Chat {
             ready: self.ready,
             working: self.working(),
             can_interrupt: self.can_interrupt_from_composer(),
-            can_load_older: false,
+            can_load_older: self.history_reader.is_some(),
             status: self.status.clone(),
-            error: self.error.clone(),
+            error: [self.error.as_str(), self.history_notice.as_str()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n"),
             model: self.options.model.clone(),
             effort: self.options.effort.clone(),
             composer_id: self.composer_id,
             composer: self.composer.clone(),
-            messages: self.transcript.iter().cloned().collect(),
-            images: self.gallery.chips(0, self.first_row),
+            messages: self
+                .earlier
+                .iter()
+                .chain(&self.transcript)
+                .cloned()
+                .collect(),
+            images: self.gallery.chips(self.earlier.len(), self.first_row),
             image_viewer: self.gallery.viewer.clone(),
             approval,
             questions,
@@ -409,10 +433,76 @@ impl Chat {
             self.composer_id = crate::chat::next_input_id();
             self.saved_session = None;
             self.resume.clear();
-            self.transcript.clear();
-            self.gallery = Default::default();
-            self.first_row = 0;
+            self.clear_messages();
         }
+    }
+
+    fn clear_messages(&mut self) {
+        self.transcript.clear();
+        self.earlier.clear();
+        self.gallery = Default::default();
+        self.first_row = 0;
+        self.history_reader = None;
+        self.history_page = None;
+        self.history_notice.clear();
+        self.oldest_message_group = None;
+    }
+
+    pub(crate) fn load_older(&mut self) {
+        let Some(reader) = self.history_reader.take() else {
+            return;
+        };
+        match crate::native_connection::Pending::start(move || reader.page()) {
+            Ok(job) => self.history_page = Some(job),
+            Err(error) => self.history_notice = error,
+        }
+    }
+
+    fn poll_history(&mut self) -> bool {
+        let Some(result) = self
+            .history_page
+            .as_ref()
+            .and_then(crate::native_connection::Pending::poll)
+        else {
+            return false;
+        };
+        self.history_page = None;
+        match result {
+            Err(error) => self.history_notice = error,
+            Ok(page) => {
+                let mut bytes: usize = self.earlier.iter().map(|m| m.1.len()).sum();
+                for message in page.newest_first {
+                    bytes += message.text.len();
+                    if self.earlier.len() >= 2000 || bytes > 4 * 1024 * 1024 {
+                        self.history_notice = tr("Saved history display limit reached.").into();
+                        return true;
+                    }
+                    if message.group.is_some()
+                        && message.group == self.oldest_message_group
+                        && let Some((role, front)) = self.earlier.front_mut()
+                        && *role == message.role
+                    {
+                        let separator = if role == "Thinking" { "\n" } else { "\n\n" };
+                        *front = bounded(&format!("{}{separator}{front}", message.text));
+                        continue;
+                    }
+                    self.oldest_message_group = message.group;
+                    let mut text = message.text;
+                    let skipped = self.gallery.record_blocks(
+                        crate::chat::images::Row::History(self.earlier.len()),
+                        &message.images,
+                    );
+                    if skipped > 0 {
+                        text.push_str(&format!(" +{skipped} {}", tr("additional images")));
+                    }
+                    self.earlier.push_front((message.role.into(), text));
+                }
+                if page.reader.has_older() {
+                    self.history_reader = Some(page.reader);
+                }
+            }
+        }
+        true
     }
 
     pub(crate) fn can_interrupt_from_composer(&self) -> bool {
@@ -616,8 +706,12 @@ impl Chat {
                 {
                     profile.validate_resume("claude", &cwd, &session)?;
                 }
+                let history = profile.as_ref().filter(|_| resume).map(|p| {
+                    p.open_claude_history(&cwd, &session)
+                        .and_then(|file| history::Reader::new(file, session.clone()))
+                });
                 cancellation.check()?;
-                transport::Transport::start(
+                let transport = transport::Transport::start(
                     &cwd,
                     &session,
                     resume,
@@ -625,7 +719,8 @@ impl Chat {
                     &options.effort,
                     profile.as_ref(),
                     &cancellation,
-                )
+                )?;
+                Ok(Connection { transport, history })
             },
         )?);
         self.ready = false;
@@ -953,7 +1048,9 @@ impl Chat {
     }
     pub fn poll(&mut self) -> bool {
         let gallery_changed = self.gallery.poll();
-        let mut changed = gallery_changed | self.expire_usage_limit(chrono::Utc::now().timestamp());
+        let mut changed = self.poll_history()
+            | gallery_changed
+            | self.expire_usage_limit(chrono::Utc::now().timestamp());
         if let Some(result) = self
             .connecting
             .as_ref()
@@ -962,8 +1059,18 @@ impl Chat {
             changed = true;
             self.connecting = None;
             match result {
-                Ok(transport) => {
-                    self.transport = Some(transport);
+                Ok(connection) => {
+                    self.clear_messages();
+                    if let Some(history) = connection.history {
+                        match history {
+                            Ok(reader) => {
+                                self.history_reader = Some(reader);
+                                self.load_older();
+                            }
+                            Err(error) => self.history_notice = error,
+                        }
+                    }
+                    self.transport = Some(connection.transport);
                     self.initializing = Some(Instant::now());
                     if let Err(error) = self.send(json!({"type":"control_request","request_id":"tessel-init","request":{"subtype":"initialize"}})) { self.error = error; self.stop(); }
                 }
@@ -1059,11 +1166,7 @@ impl Chat {
                         self.error = e;
                     }
                     if ui.button(tr("New conversation")).clicked() {
-                        self.saved_session = None;
-                        self.resume.clear();
-                        self.transcript.clear();
-                        self.gallery = Default::default();
-                        self.first_row = 0;
+                        self.gpui_new_conversation();
                     }
                 },
             );
@@ -1125,7 +1228,13 @@ impl Chat {
                 }
             }
         }
-        let images = self.gallery.chips(0, self.first_row);
+        if !self.history_notice.is_empty() {
+            ui.label(&self.history_notice);
+        }
+        if self.history_reader.is_some() && ui.button(tr("Load older messages")).clicked() {
+            self.load_older();
+        }
+        let images = self.gallery.chips(self.earlier.len(), self.first_row);
         let mut action = None;
         let jump_id = ui.make_persistent_id(("jump-latest", self.composer_id));
         let scroll = egui::ScrollArea::vertical()
@@ -1133,7 +1242,7 @@ impl Chat {
             .stick_to_bottom(true)
             .max_height((ui.available_height() - 100.0).max(80.0))
             .show(ui, |ui| {
-                for (row, (role, text)) in self.transcript.iter().enumerate() {
+                for (row, (role, text)) in self.earlier.iter().chain(&self.transcript).enumerate() {
                     if let Some(chips) = images.get(&row)
                         && let Some(click) = crate::chat::images::show_chips(ui, chips)
                     {

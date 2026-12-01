@@ -5,6 +5,9 @@ import {pathToFileURL} from 'node:url'
 
 // The Vue build loads JSON through Vite. Give Node the same import type.
 registerHooks({
+  resolve(specifier, context, next) {
+    return next(specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier) ? specifier+'.js' : specifier,context)
+  },
   load(url, context, next) {
     return next(url, url.endsWith('.json') ? {...context, importAttributes: {type: 'json'}} : context)
   }
@@ -23,3 +26,20 @@ assert.equal(result.images[0].name, 'image.gif')
 assert.equal(result.images[0].dataUrl, 'data:image/gif;base64,' + data)
 assert.equal(result.imagesMore, 1)
 console.log('Claude tool result: original GIF, duplicate removed, one unsupported image counted.')
+
+const {claudeHistoryEvents, HISTORY_LIMITS} = await import(new URL('transcriptHistory.js', moduleUrl))
+const {resolveHistoryAttachments, ATTACHMENT_LIMITS} = await import(new URL('historyAttachments.js',moduleUrl))
+const lines = [
+  {type:'user',uuid:'first',message:{content:[{type:'text',text:'first image'},native]}},
+  {type:'assistant',message:{id:'answer',content:[{type:'text',text:'part one'}]}},
+  {type:'assistant',message:{id:'answer',content:[{type:'text',text:'part two'}]}},
+  {type:'assistant',message:{id:'read',content:[{type:'tool_use',id:'read',name:'Read',input:{}}]}},
+  {type:'user',message:{content:[{type:'tool_result',tool_use_id:'read',content:'tool caption'}]},toolUseResult:{type:'image',file:{type:'image/gif',base64:data}}},
+  {type:'user',isMeta:true,message:{content:'hidden metadata'}},
+  {type:'assistant',isSidechain:true,message:{content:'hidden sidechain'}}
+].map(line=>JSON.stringify(line))
+const history = resolveHistoryAttachments(claudeHistoryEvents(lines,{...HISTORY_LIMITS,attachments:ATTACHMENT_LIMITS}))
+assert.equal(history.filter(e=>e.images?.[0]?.dataUrl==='data:image/gif;base64,'+data).length,2)
+assert.ok(JSON.stringify(history).includes('part one\\n\\npart two'))
+assert.ok(!JSON.stringify(history).includes('hidden'))
+console.log('Claude history: original user and tool images, joined reply and hidden records verified.')

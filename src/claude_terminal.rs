@@ -45,6 +45,25 @@ pub fn root(
 }
 
 pub fn transcript_path(root: &Path, id: &str) -> Result<Option<PathBuf>, String> {
+    locate_transcript(root, id, None)
+}
+
+/// Prefer the recorded working folder when the same session was copied elsewhere.
+/// For a relocated workspace, only a unique match in this account is usable.
+pub(crate) fn history_path(root: &Path, cwd: &Path, id: &str) -> Result<Option<PathBuf>, String> {
+    let folder: String = cwd
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    locate_transcript(root, id, Some(&folder))
+}
+
+fn locate_transcript(
+    root: &Path,
+    id: &str,
+    preferred: Option<&str>,
+) -> Result<Option<PathBuf>, String> {
     if !crate::claude::valid_uuid(id) {
         return Err("Invalid terminal conversation identifier.".into());
     }
@@ -53,6 +72,8 @@ pub fn transcript_path(root: &Path, id: &str) -> Result<Option<PathBuf>, String>
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err("Cannot inspect the agent's conversation folder.".into()),
     };
+    let mut found = None;
+    let mut ambiguous = false;
     for (count, entry) in entries.enumerate() {
         if count >= 100_000 {
             return Err("Conversation folder exceeds the lookup limit.".into());
@@ -68,14 +89,21 @@ pub fn transcript_path(root: &Path, id: &str) -> Result<Option<PathBuf>, String>
         let candidate = entry.path().join(format!("{id}.jsonl"));
         match std::fs::symlink_metadata(&candidate) {
             Ok(meta) if meta.is_file() && !meta.file_type().is_symlink() => {
-                return Ok(Some(candidate));
+                if preferred.is_none_or(|name| entry.file_name().to_str() == Some(name)) {
+                    return Ok(Some(candidate));
+                }
+                ambiguous |= found.is_some();
+                found = Some(candidate);
             }
             Ok(_) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(_) => return Err("Cannot verify the saved agent conversation.".into()),
         }
     }
-    Ok(None)
+    if ambiguous {
+        return Err("More than one project contains the saved conversation.".into());
+    }
+    Ok(found)
 }
 
 pub fn exists(root: &Path, id: &str) -> Result<bool, String> {

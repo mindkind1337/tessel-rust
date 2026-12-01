@@ -300,7 +300,7 @@ impl Gallery {
         self.record_blocks(Row::Live(position), parts)
     }
 
-    fn record_blocks(&mut self, position: Row, parts: &[Value]) -> usize {
+    pub(crate) fn record_blocks(&mut self, position: Row, parts: &[Value]) -> usize {
         self.record_inline(
             position,
             parts.iter().filter(|p| p["type"] == "image").map(|part| {

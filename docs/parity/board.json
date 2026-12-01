@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 23,
     "Review": 17,
-    "Done": 247
+    "Done": 248
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-260-59363",
-      "title": "Restaurer les messages Claude et leurs pièces jointes depuis le transcript du profil et de la session choisis, avec pagination et tests de reprise"
+      "id": "task-261-770301",
+      "title": "Récupérer et afficher les images de chat référencées sur SSH avec le transport de l’hôte, puis vérifier leur ouverture et leur enregistrement"
     },
     {
       "state": "Doing",

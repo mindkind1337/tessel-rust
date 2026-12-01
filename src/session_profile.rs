@@ -227,6 +227,21 @@ impl NativeLaunch {
             data_dir,
         })
     }
+    pub(crate) fn open_claude_history(
+        &self,
+        cwd: &Path,
+        id: &str,
+    ) -> Result<std::fs::File, String> {
+        if self.agent != "claude" {
+            return Err("Invalid conversation provider.".into());
+        }
+        let path = crate::claude_terminal::history_path(&self.root, cwd, id)?
+            .ok_or("Saved conversation history is unavailable.")?;
+        #[cfg(windows)]
+        let path = dunce::simplified(&path).to_path_buf();
+        crate::local_regular_file::open(&path)
+            .ok_or_else(|| "Saved conversation history is unavailable.".into())
+    }
     pub fn validate_resume(&self, agent: &str, cwd: &Path, id: &str) -> Result<(), String> {
         if agent != self.agent || !cwd.is_dir() || !crate::claude::valid_uuid(id) {
             return Err("Invalid saved native conversation or working folder.".into());
