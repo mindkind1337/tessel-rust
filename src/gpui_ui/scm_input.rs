@@ -2,7 +2,7 @@
 use super::{FocusInputTarget, TesselGpuiRoot};
 use crate::{
     app::gpui_bridge::{GpuiAction, NativeScmScope},
-    git_result::Owner,
+    scm_drafts::Owner,
 };
 use gpui::{App, AppContext, Context, Entity, EntityInputHandler, Focusable, Subscription, Window};
 use gpui_ce_elements::editable_text::{EditableTextState, StringStorage, TextChanged};

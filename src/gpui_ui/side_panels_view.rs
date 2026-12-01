@@ -1839,7 +1839,7 @@ fn render_scm_changes_tab(
         .flex_col()
         .gap(px(6.0))
         .child(top_bar)
-        .when(!sp.scm_remote, |el| el.child(commit_row))
+        .child(commit_row)
         .child(changes_scroll)
         .when(!sp.scm_remote, |el| el.child(commits_dock))
         .into_any_element()

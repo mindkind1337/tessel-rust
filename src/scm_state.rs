@@ -10,6 +10,8 @@ use std::{
     thread,
 };
 
+type CommitResult = Result<String, String>;
+type RemoteCommit = (crate::scm_drafts::Owner, u64, Receiver<CommitResult>);
 type StatusResult = Result<ParsedGitStatus, String>;
 
 #[derive(Default)]
@@ -20,6 +22,7 @@ pub struct ScmState {
         Option<crate::workspace::Host>,
     )>,
     generation: u64,
+    commit: Option<RemoteCommit>,
     remote_pending: Option<(u64, Receiver<StatusResult>)>,
     pending: Option<(Owner, Receiver<StatusResult>)>,
     pub result: Option<StatusResult>,
@@ -129,7 +132,7 @@ impl ScmState {
     }
 
     pub fn busy(&self) -> bool {
-        self.pending.is_some() || self.remote_pending.is_some()
+        self.pending.is_some() || self.remote_pending.is_some() || self.commit.is_some()
     }
 
     pub fn refresh(&mut self) {
@@ -259,7 +262,7 @@ impl ScmState {
             .as_ref()
             .and_then(|r| r.as_ref().ok())
             .ok_or("Refresh Git status first.")?;
-        if self.busy() || self.owner.is_none() {
+        if self.busy() || (self.owner.is_none() && self.remote_source().is_none()) {
             return Err("Refresh Git status before committing.".into());
         }
         if status.entries.iter().any(|e| e.is_conflict()) {
@@ -342,6 +345,40 @@ impl ScmState {
             staged,
             untracked,
         ))
+    }
+
+    pub fn start_remote_commit(&mut self, message: String) -> Result<(), String> {
+        self.validate_commit()?;
+        let (generation, project, host) = self
+            .remote_source()
+            .ok_or("Select a connected SSH project.")?;
+        let owner = crate::scm_drafts::Owner::ssh(project);
+        let root = project.root.clone();
+        let host = host.clone();
+        let (tx, rx) = mpsc::channel();
+        self.commit = Some((owner, generation, rx));
+        thread::spawn(move || {
+            let _ = tx.send(crate::remote::project_status::commit(host, &root, &message));
+        });
+        Ok(())
+    }
+    pub fn poll_commit(&mut self) -> Option<(crate::scm_drafts::Owner, CommitResult)> {
+        let (owner, generation, rx) = self.commit.as_ref()?;
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => {
+                Err("Remote Git worker stopped. Check the repository before retrying.".into())
+            }
+        };
+        let current = *generation == self.generation;
+        let owner = owner.clone();
+        self.commit = None;
+        if current {
+            self.result = None;
+            self.refresh();
+        }
+        Some((owner, result))
     }
 
     pub fn change_remote_index(&mut self, paths: &[String], unstage: bool) -> Result<(), String> {

@@ -56,7 +56,7 @@ pub(crate) enum ExplorerCommand {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NativeScmScope {
-    pub owner: crate::git_result::Owner,
+    pub owner: crate::scm_drafts::Owner,
     pub id: u64,
 }
 
@@ -2388,7 +2388,7 @@ impl Tessel {
         let owner = self.gpui_scm_owner().unwrap();
         let (sender, receiver) = mpsc::channel();
         assert!(self.git_result.start(owner.clone(), receiver));
-        self.gpui_extra.scm_drafts.submitted(&owner);
+        self.gpui_extra.scm_drafts.submitted(&owner.into());
         self.commit_in_flight = true;
         sender
     }
@@ -2498,7 +2498,7 @@ impl Tessel {
         !self.git_result.busy() && self.scm_state.validate_commit().is_ok()
     }
     pub(crate) fn gpui_scm_busy(&self) -> bool {
-        self.gpui_scm_owner()
+        self.scm_draft_owner()
             .is_some_and(|owner| self.gpui_extra.scm_drafts.pending(&owner))
     }
     pub(crate) fn gpui_scm_input_ids(&self) -> Vec<u64> {
@@ -2511,8 +2511,15 @@ impl Tessel {
             root: p.path.clone(),
         })
     }
-    pub(crate) fn gpui_scm_draft(&self) -> Option<(crate::git_result::Owner, u64, &str)> {
-        let owner = self.gpui_scm_owner()?;
+    pub(super) fn scm_draft_owner(&self) -> Option<crate::scm_drafts::Owner> {
+        self.gpui_scm_owner().map(Into::into).or_else(|| {
+            self.state
+                .remote_project(self.state.active_project?)
+                .map(crate::scm_drafts::Owner::ssh)
+        })
+    }
+    pub(crate) fn gpui_scm_draft(&self) -> Option<(crate::scm_drafts::Owner, u64, &str)> {
+        let owner = self.scm_draft_owner()?;
         let (id, text) = self.gpui_extra.scm_drafts.input(&owner)?;
         Some((owner, id, text))
     }
@@ -8167,31 +8174,14 @@ impl Tessel {
                 }
             }
             GpuiAction::ScmSetCommitMessage(msg) => {
-                if let Some(owner) = self.gpui_scm_owner() {
+                if let Some(owner) = self.scm_draft_owner() {
                     self.gpui_extra.scm_drafts.set(&owner, msg);
                 }
             }
             GpuiAction::ScmCommit => {
                 self.sync_git_project();
-                let draft = self
-                    .gpui_scm_draft()
-                    .map(|(o, _, t)| (o, t.trim().to_owned()));
-                if let Some((owner, message)) = draft {
-                    if message.is_empty() {
-                        self.error = tr("Enter a commit message.").into();
-                    } else if !self.git_result.busy() {
-                        if let Err(err) = self.scm_state.validate_commit() {
-                            self.error = err;
-                        } else {
-                            self.git_start_work(move |root| {
-                                crate::git::commit_staged(&root, &message)
-                            });
-                            if self.git_result.pending_owner() == Some(&owner) {
-                                self.commit_in_flight = true;
-                                self.gpui_extra.scm_drafts.submitted(&owner);
-                            }
-                        }
-                    }
+                if let Some((_, _, text)) = self.gpui_scm_draft() {
+                    self.submit_scm_commit(text.to_owned());
                 } else {
                     self.error = tr("Select a project first.").into();
                 }

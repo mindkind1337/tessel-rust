@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 25,
     "Review": 17,
-    "Done": 255
+    "Done": 256
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-270-248679",
-      "title": "Créer un commit depuis le panneau Git SSH et conserver le brouillon de chaque projet si Git refuse"
+      "id": "task-271-539511",
+      "title": "Afficher les commits et leurs fichiers dans l’historique du panneau Changements SSH, y compris après un commit"
     },
     {
       "state": "Doing",

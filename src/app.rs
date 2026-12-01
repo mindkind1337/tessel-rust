@@ -2895,7 +2895,7 @@ impl Tessel {
             let was_commit = std::mem::take(&mut self.commit_in_flight);
             self.gpui_extra
                 .scm_drafts
-                .complete(&owner, completion.success);
+                .complete(&owner.clone().into(), completion.success);
             self.scm_state.refresh_for(&owner);
             self.explorer_tree.refresh();
             if self.gpui_scm_owner().as_ref() == Some(&owner) {
@@ -2905,6 +2905,15 @@ impl Tessel {
                     self.scm_panel.clear_commit_message();
                 }
             }
+        }
+        if let Some((owner, result)) = self.scm_state.poll_commit() {
+            self.gpui_extra.scm_drafts.complete(&owner, result.is_ok());
+            if self.scm_draft_owner().as_ref() == Some(&owner)
+                && let Err(error) = result
+            {
+                self.error = error;
+            }
+            native_changed = true;
         }
         let status_pending = self.scm_state.busy();
         self.scm_state.poll();
@@ -13926,18 +13935,15 @@ impl Tessel {
         }
     }
     fn sync_git_project(&mut self) {
-        self.gpui_extra.scm_drafts.retain(|owner| {
-            self.state
-                .projects
-                .iter()
-                .any(|p| p.id == owner.project && p.path == owner.root)
-        });
+        self.gpui_extra
+            .scm_drafts
+            .retain(|owner| owner.exists_in(&self.state));
         let owner = self.state.active().map(|project| crate::git_result::Owner {
             project: project.id,
             root: project.path.clone(),
         });
-        if let Some(owner) = &owner {
-            self.gpui_extra.scm_drafts.ensure(owner);
+        if let Some(draft) = self.scm_draft_owner() {
+            self.gpui_extra.scm_drafts.ensure(&draft);
         }
         let remote = self
             .state
@@ -13959,6 +13965,35 @@ impl Tessel {
             self.commit_in_flight = false;
         }
         let _ = self.git_result.select(owner);
+    }
+    fn submit_scm_commit(&mut self, message: String) {
+        if self.git_result.busy() || self.scm_state.busy() {
+            return;
+        }
+        let Some(owner) = self.scm_draft_owner() else {
+            return;
+        };
+        if message.trim().is_empty() {
+            self.error = tr("Enter a commit message.").into();
+            return;
+        }
+        if let Err(error) = self.scm_state.validate_commit() {
+            self.error = error;
+            return;
+        }
+        if self.scm_state.remote_source().is_some() {
+            if let Err(error) = self.scm_state.start_remote_commit(message) {
+                self.error = error;
+                return;
+            }
+        } else {
+            self.git_start_work(move |root| crate::git::commit_staged(&root, &message));
+            if self.git_result.pending_owner() != self.gpui_scm_owner().as_ref() {
+                return;
+            }
+            self.commit_in_flight = true;
+        }
+        self.gpui_extra.scm_drafts.submitted(&owner);
     }
     fn change_scm_index(&mut self, paths: &[String], unstage: bool) {
         self.sync_git_project();
@@ -14016,6 +14051,14 @@ impl Tessel {
             discard_area_copy,
         };
         let french = self.state.language == crate::i18n::Language::French;
+        let draft_owner = self.scm_draft_owner();
+        if let Some((_, text)) = draft_owner
+            .as_ref()
+            .and_then(|owner| self.gpui_extra.scm_drafts.input(owner))
+            && text != self.scm_panel.commit_message()
+        {
+            self.scm_panel.set_commit_message(text);
+        }
         let status = self
             .scm_state
             .result
@@ -14080,11 +14123,22 @@ impl Tessel {
                     can_stage: can_index,
                     can_unstage: can_index,
                     can_discard: local,
-                    can_commit: local,
+                    can_commit: can_index,
                     can_remote: local,
                 },
             },
         );
+        if let Some(owner) = draft_owner
+            && self
+                .gpui_extra
+                .scm_drafts
+                .input(&owner)
+                .is_some_and(|(_, text)| text != self.scm_panel.commit_message())
+        {
+            self.gpui_extra
+                .scm_drafts
+                .set(&owner, self.scm_panel.commit_message().to_owned());
+        }
         match action {
             Some(ScmChangesAction::Refresh) if !self.git_result.busy() => self.scm_state.refresh(),
             Some(ScmChangesAction::OpenDiff {
@@ -14113,14 +14167,7 @@ impl Tessel {
                     self.pending_scm_discard = Some((area, paths, copy));
                 }
             }
-            Some(ScmChangesAction::Commit { message }) if !self.git_result.busy() => {
-                if let Err(error) = self.scm_state.validate_commit() {
-                    self.error = error;
-                } else {
-                    self.commit_in_flight = true;
-                    self.git_start_work(move |root| crate::git::commit_staged(&root, &message));
-                }
-            }
+            Some(ScmChangesAction::Commit { message }) => self.submit_scm_commit(message),
             Some(ScmChangesAction::Remote(op)) if !self.git_result.busy() => {
                 let branch = self.scm_state.branch_name();
                 self.git_start_work(move |root| {
@@ -17650,6 +17697,54 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn remote_commit_refusal_preserves_each_projects_draft_in_both_interfaces() {
+        use gpui_bridge::GpuiAction;
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().into()), false, || {});
+        for target in ["host-a", "host-b"] {
+            app.state.hosts.push(workspace::Host {
+                alias: "fixture".into(),
+                target_id: Some(target.into()),
+                ..Default::default()
+            });
+            app.state.add_remote_project(target, "/same").unwrap();
+        }
+        let first = app.state.add_remote_project("host-a", "/same").unwrap();
+        app.state.hosts[0].alias = String::new(); // transport rejects the fixture before starting SSH
+        app.state.panels.right_open = true;
+        app.state.panels.right_tab = RightTab::Changes;
+        app.sync_git_project();
+        app.scm_state.result = Some(Ok(crate::scm_changes_panel::parse_porcelain_v2_status(
+            b"1 M. N... 100644 100644 100644 abc def tracked\0",
+            10,
+        )));
+        app.apply_gpui_action(GpuiAction::ScmSetCommitMessage("first draft".into()));
+        assert!(app.gpui_scm_can_submit());
+        app.apply_gpui_action(GpuiAction::ScmCommit);
+        assert!(app.gpui_scm_busy());
+        app.state.add_remote_project("host-b", "/same").unwrap();
+        app.sync_git_project();
+        app.apply_gpui_action(GpuiAction::ScmSetCommitMessage("second draft".into()));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(4);
+        while app.scm_state.busy() {
+            assert!(std::time::Instant::now() < until);
+            app.poll();
+            std::thread::yield_now();
+        }
+        assert_eq!(app.gpui_scm_draft().unwrap().2, "second draft");
+        app.state.active_project = Some(first);
+        app.sync_git_project();
+        assert_eq!(app.gpui_scm_draft().unwrap().2, "first draft");
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| app.git_view(ui));
+        });
+        assert_eq!(app.scm_panel.commit_message(), "first draft");
+        assert!(!app.gpui_scm_busy());
+    }
 
     #[cfg(feature = "visual-test")]
     #[test]

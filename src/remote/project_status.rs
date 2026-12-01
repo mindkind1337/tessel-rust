@@ -76,6 +76,66 @@ pub(crate) fn change_index(
     parse(&reply)
 }
 
+fn commit_script(root: &str, message: &str) -> Result<String, String> {
+    let cleaned = message.replace(['\r', '\0'], "");
+    // sourceControl.js trims first, then takes 20,000 UTF-16 units.
+    let message = String::from_utf16_lossy(
+        &cleaned
+            .trim()
+            .encode_utf16()
+            .take(20_000)
+            .collect::<Vec<_>>(),
+    );
+    if message.is_empty() {
+        return Err("Enter a commit message.".into());
+    }
+    Ok(setup(root)?
+        + r#"git diff --cached --quiet --no-ext-diff --no-textconv
+case $? in 0) exit 10;; 1) :;; *) exit 11;; esac
+printf '%s' "#
+        + &crate::launch::posix_quote(&message)
+        + r#" | git commit -F - >/dev/null || exit 12
+exec git rev-parse --verify HEAD
+"#)
+}
+
+pub(crate) fn commit(host: Host, root: &str, message: &str) -> Result<String, String> {
+    commit_with(tokio::process::Command::new("ssh"), host, root, message)
+}
+fn commit_with(
+    mut ssh: tokio::process::Command,
+    host: Host,
+    root: &str,
+    message: &str,
+) -> Result<String, String> {
+    let input = commit_script(root, message)?;
+    ssh.args(transport_args(&host, false)?);
+    let unknown = "Could not confirm the remote commit. Check Git history before retrying.";
+    let output = agent_model_process::run(
+        ssh,
+        Some(&input),
+        Limits {
+            timeout: Duration::from_secs(180),
+            output: 2 * 1024 * 1024,
+        },
+    )
+    .map_err(|_| unknown)?;
+    match output.code {
+        Some(10) => Err("Stage at least one file to commit.".into()),
+        Some(12) => Err(format!(
+            "Git refused the remote commit. {}",
+            output.stderr.trim().chars().take(2048).collect::<String>()
+        )),
+        Some(0)
+            if matches!(output.stdout.trim().len(), 40 | 64)
+                && output.stdout.trim().bytes().all(|b| b.is_ascii_hexdigit()) =>
+        {
+            Ok(output.stdout.trim().to_owned())
+        }
+        _ => Err(unknown.into()),
+    }
+}
+
 fn diff_script(
     root: &str,
     area: crate::scm_changes_panel::ScmArea,
@@ -191,6 +251,67 @@ fn capture(mut ssh: tokio::process::Command, host: Host, input: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn remote_commit_message_uses_the_reference_length_and_cleanup() {
+        let text = format!("  {}\r\0😀discard ", "é".repeat(19_998));
+        let script = commit_script("/repo", &text).unwrap();
+        assert!(script.contains(&format!("{}😀' | git commit", "é".repeat(19_998))));
+        assert!(!script.contains("discard"));
+        assert!(commit_script("/repo", " \r\0 ").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires WSL sshd and Windows OpenSSH"]
+    fn remote_commit_over_ssh_records_only_the_index_and_preserves_git_hooks() {
+        let (_server, _local, config) = crate::ssh_reconnect::openssh_tests::isolated_server();
+        let client = || {
+            let mut cmd = tokio::process::Command::new("ssh");
+            cmd.arg("-F").arg(&config);
+            cmd
+        };
+        let host = Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let call = |script: &str| capture(client(), host.clone(), script).unwrap();
+        let root = call(
+            r#"set -eu
+cd "$HOME"
+git init -q repo
+cd repo
+git config user.name Test
+git config user.email test@example.invalid
+git config commit.gpgsign false
+printf index > tracked
+git add tracked
+printf worktree > tracked
+printf untouched > other
+mkdir hooks
+git config core.hooksPath hooks
+printf '#!/bin/sh\necho fixture-refusal >&2\nexit 1\n' > hooks/commit-msg
+chmod +x hooks/commit-msg
+pwd -P
+"#,
+        );
+        let root = root.trim_end();
+        let commit = |msg| commit_with(client(), host.clone(), root, msg);
+        let message = "--amend\n\nDétails 'tels quels' $(literal)";
+        let error = commit(message).unwrap_err();
+        assert!(error.contains("fixture-refusal"));
+        let run = |cmd: &str| call(&(setup(root).unwrap() + cmd));
+        assert_eq!(run("git ls-files"), "tracked\n");
+        run("chmod -x hooks/commit-msg");
+        let sha = commit(message).unwrap();
+        assert_eq!(run("git rev-parse HEAD").trim(), sha);
+        assert_eq!(run("git log -1 --format=%B").trim(), message);
+        assert_eq!(run("git show HEAD:tracked"), "index");
+        assert_eq!(run("cat tracked"), "worktree");
+        assert_eq!(run("git ls-tree --name-only HEAD"), "tracked\n");
+        assert!(commit(message).unwrap_err().contains("Stage at least"));
+        assert_eq!(run("git rev-list --count HEAD").trim(), "1");
+    }
+
     #[cfg(windows)]
     #[test]
     #[ignore = "requires WSL sshd and Windows OpenSSH"]

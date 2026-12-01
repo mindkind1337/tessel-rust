@@ -1,5 +1,47 @@
 //! In-memory commit drafts belong to a project and path, never the visible panel alone.
-use crate::git_result::Owner;
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Location {
+    Local(std::path::PathBuf),
+    Ssh { target: String, root: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Owner {
+    pub project: u64,
+    location: Location,
+}
+
+impl From<crate::git_result::Owner> for Owner {
+    fn from(local: crate::git_result::Owner) -> Self {
+        Self {
+            project: local.project,
+            location: Location::Local(local.root),
+        }
+    }
+}
+impl Owner {
+    pub fn ssh(project: &crate::workspace::RemoteProject) -> Self {
+        Self {
+            project: project.id,
+            location: Location::Ssh {
+                target: project.target_id.clone(),
+                root: project.root.clone(),
+            },
+        }
+    }
+    pub fn exists_in(&self, state: &crate::workspace::Workspace) -> bool {
+        match &self.location {
+            Location::Local(root) => state
+                .projects
+                .iter()
+                .any(|p| p.id == self.project && p.path == *root),
+            Location::Ssh { target, root } => state
+                .remote_project(self.project)
+                .is_some_and(|p| &p.target_id == target && &p.root == root),
+        }
+    }
+}
+
 use std::{
     collections::HashMap,
     sync::atomic::{AtomicU64, Ordering},
@@ -105,7 +147,7 @@ mod tests {
     fn owner(project: u64, path: &str) -> Owner {
         Owner {
             project,
-            root: path.into(),
+            location: Location::Local(path.into()),
         }
     }
     #[test]
