@@ -77,6 +77,7 @@ pub(crate) struct Snapshot {
     pub html_page: Option<(u64, std::sync::Arc<str>)>,
     pub html_plain: Option<std::sync::Arc<str>>,
     pub image_menu: Option<(f32, f32)>,
+    pub image_id: Option<u64>,
     pub pixels: Option<std::sync::Arc<gpui::RenderImage>>,
     pub pdf: Option<(u64, crate::pdf::PdfSummary)>,
     pub playback: Option<crate::files::playback::Source>,
@@ -198,6 +199,11 @@ impl RemotePanel {
         panel
     }
 
+    pub(crate) fn image_id(&self) -> Option<u64> {
+        let preview = self.document.as_ref()?.preview.as_ref()?;
+        preview.image.as_ref().map(|_| preview.instance_id())
+    }
+
     pub(crate) fn snapshot(&mut self, hosts: &[Host]) -> Snapshot {
         let mut pdf = None;
         let mut pixels = None;
@@ -228,6 +234,7 @@ impl RemotePanel {
                 .as_ref()
                 .and_then(|doc| doc.preview.as_ref()?.playback.clone()),
             image_menu: self.document.as_ref().and_then(|doc| doc.image_menu),
+            image_id: self.image_id(),
             pixels,
             git_history: self
                 .document

@@ -7267,13 +7267,15 @@ impl Tessel {
                 }
             }
             GpuiAction::OpenImageViewer(id) => {
-                if self.view == View::Files
-                    && !self.gpui_has_open_modal()
-                    && self
+                let current = match self.view {
+                    View::Files => self
                         .documents
                         .get(self.active_document)
-                        .is_some_and(|doc| doc.instance_id() == id && doc.image.is_some())
-                {
+                        .is_some_and(|doc| doc.instance_id() == id && doc.image.is_some()),
+                    View::Remote => self.remote.image_id() == Some(id),
+                    _ => false,
+                };
+                if current && !self.gpui_has_open_modal() {
                     self.overlay = Some(Overlay::Image { id, full: false });
                 }
             }

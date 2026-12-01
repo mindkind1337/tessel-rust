@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "e811a2d",
+  "last_verified_rust_commit": "0043e67",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-240-595984",
-    "area": "Visionneuse des images du chat",
-    "status": "Reprise Claude avec historique paginé et images intégrées. La galerie reste à vérifier pour les références de fichiers sur SSH."
+    "card": "task-261-770301",
+    "area": "Images de fichiers dans les conversations",
+    "status": "Le panneau Fichiers SSH ouvre son aperçu en taille réelle. Pour le chat distant, il reste à associer chaque conversation à son hôte et à son dossier de travail avant de lire les images par SFTP."
   },
   "reports": [
     {
@@ -518,6 +518,13 @@
       "completed": "Reprise des anciens messages Claude et de leurs images depuis le compte local choisi. Les pages antérieures se placent avant le chat en direct.",
       "validation": "Comparaison avec le transcript Vue, vérification des images originales, de la séparation des profils et des pages. Connexion par le protocole CLI avec un processus de test local.",
       "remaining": "Vérifier la récupération des images sur un hôte SSH et poursuivre les autres parcours du portage."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b634",
+      "completed": "Ouverture des images depuis le panneau Fichiers SSH dans GPUI et Compatibilité. La visionneuse utilise les pixels déjà reçus et conserve le fichier ouvert après Échap.",
+      "validation": "Panneau SFTP alimenté par une image synthétique. Clic gauche et clic droit vérifiés dans les deux interfaces. Test GPUI de la taille réelle, du retour au même aperçu et du téléchargement. Comparaison du portrait avec la visionneuse Vue dans Chromium.",
+      "remaining": "Le volet de chat SSH doit fournir son propre hôte et son dossier de travail pour résoudre les pièces jointes distantes."
     }
   ],
   "domains": [

@@ -52,12 +52,33 @@ pub(crate) fn render_active_modals_and_popovers(
     let french = snapshot.french;
 
     if let Some((id, full)) = m.image_viewer
-        && let Some(doc) = snapshot
-            .active_document
-            .as_ref()
-            .filter(|doc| doc.instance_id == id)
-        && let (Some(image), Some([w, h])) = (&doc.media_pixels, doc.image_dims)
+        && let Some((title, image, local)) = match snapshot.center_mode {
+            crate::app::gpui_bridge::GpuiCenterMode::RemoteSftp
+                if snapshot.remote.image_id == Some(id) =>
+            {
+                snapshot
+                    .remote
+                    .document
+                    .as_ref()
+                    .zip(snapshot.remote.pixels.as_ref())
+                    .map(|(doc, img)| {
+                        (
+                            doc.0.rsplit('/').next().unwrap_or(&doc.0).to_owned(),
+                            img,
+                            false,
+                        )
+                    })
+            }
+            crate::app::gpui_bridge::GpuiCenterMode::DocumentEditor => snapshot
+                .active_document
+                .as_ref()
+                .filter(|doc| doc.instance_id == id)
+                .and_then(|doc| Some((doc.title.to_string(), doc.media_pixels.as_ref()?, true))),
+            _ => None,
+        }
     {
+        let size = image.size(0);
+        let (w, h) = (size.width.0 as usize, size.height.0 as usize);
         let picture = super::editor_view::preview_image_pixels(image.clone())
             .id("viewer-pixels")
             .debug_selector(|| "viewer-pixels".into())
@@ -80,22 +101,30 @@ pub(crate) fn render_active_modals_and_popovers(
             .flex()
             .items_center()
             .gap(px(10.))
-            .p(px(8.))
-            .child(doc.title.clone())
+            .h(px(47.))
+            .flex_shrink_0()
+            .pl(px(14.))
+            .pr(px(10.))
+            .border_b_1()
+            .border_color(tokens.border)
+            .text_size(px(12.))
+            .child(title)
             .child(format!("{w} × {h}"))
             .child(div().flex_1().child(crate::i18n::tr(if full {
                 "Click to fit"
             } else {
                 "Click to see full size"
             })))
-            .child(modal_btn(
-                "image-viewer-external",
-                crate::i18n::tr("Open in viewer").into(),
-                false,
-                tokens,
-                GpuiAction::OpenImageExternally(id),
-                cx,
-            ))
+            .when(local, |bar| {
+                bar.child(modal_btn(
+                    "image-viewer-external",
+                    crate::i18n::tr("Open in viewer").into(),
+                    false,
+                    tokens,
+                    GpuiAction::OpenImageExternally(id),
+                    cx,
+                ))
+            })
             .child(modal_btn(
                 "image-viewer-close",
                 "×".into(),
@@ -109,6 +138,8 @@ pub(crate) fn render_active_modals_and_popovers(
             .debug_selector(|| "image-viewer-card".into())
             .size_full()
             .max_w(px(1400.))
+            .border_1()
+            .border_color(tokens.border)
             .bg(tokens.surface)
             .rounded(px(10.))
             .flex()

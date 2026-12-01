@@ -11461,15 +11461,23 @@ impl Tessel {
             return;
         };
         if let Overlay::Image { id, full } = overlay {
-            let Some(doc) = self
+            let local = self
                 .documents
                 .get(self.active_document)
-                .filter(|doc| doc.instance_id() == id)
-            else {
-                self.overlay = None;
-                return;
+                .filter(|doc| doc.instance_id() == id);
+            let source = if self.view == View::Remote {
+                self.remote
+                    .image_texture(id)
+                    .map(|(name, texture)| (std::borrow::Cow::Borrowed(name), texture))
+            } else {
+                local.and_then(|doc| {
+                    Some((
+                        doc.path.file_name().unwrap_or_default().to_string_lossy(),
+                        doc.texture.as_ref()?,
+                    ))
+                })
             };
-            let Some(texture) = &doc.texture else {
+            let Some((name, texture)) = source else {
                 self.overlay = None;
                 return;
             };
@@ -11482,7 +11490,7 @@ impl Tessel {
                 ui.set_max_size(size);
                 ui.set_min_size(size);
                 ui.horizontal_wrapped(|ui| {
-                    ui.strong(doc.path.file_name().unwrap_or_default().to_string_lossy());
+                    ui.strong(name);
                     let [w, h] = texture.size();
                     ui.label(format!("{w} × {h}"));
                     ui.label(tr(if full {
@@ -11490,7 +11498,9 @@ impl Tessel {
                     } else {
                         "Click to see full size"
                     }));
-                    external = ui.button(tr("Open in viewer")).clicked();
+                    if local.is_some() {
+                        external = ui.button(tr("Open in viewer")).clicked();
+                    }
                     close = ui.button(tr("Close")).clicked();
                 });
                 let stage = ui.available_rect_before_wrap();
@@ -11517,7 +11527,9 @@ impl Tessel {
                     close = true;
                 }
             });
-            if external && let Err(error) = crate::external_editor::open_image(&doc.root, &doc.path)
+            if external
+                && let Some(doc) = local
+                && let Err(error) = crate::external_editor::open_image(&doc.root, &doc.path)
             {
                 self.error = error;
             }
@@ -16199,8 +16211,12 @@ impl eframe::App for Tessel {
                         });
                 }
                 View::Remote => {
-                    self.remote
-                        .show(ui, &self.state.hosts, self.state.editor_prefs.font_size);
+                    if let Some(id) =
+                        self.remote
+                            .show(ui, &self.state.hosts, self.state.editor_prefs.font_size)
+                    {
+                        self.overlay = Some(Overlay::Image { id, full: false });
+                    }
                     self.open_requested_remote_terminal();
                 }
                 #[cfg(windows)]

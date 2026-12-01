@@ -791,6 +791,12 @@ pub(crate) fn render(
             let image_view = super::editor_view::preview_image_pixels(image.clone())
                 .id("remote-preview-pixels")
                 .debug_selector(|| "remote-preview-pixels".into())
+                .when_some(remote.image_id, |el, id| {
+                    el.cursor_pointer()
+                        .on_click(cx.listener(move |root, _, _, cx| {
+                            root.dispatch(GpuiAction::OpenImageViewer(id), cx);
+                        }))
+                })
                 .when(!remote.busy, |el| {
                     el.on_mouse_down(
                         gpui::MouseButton::Right,

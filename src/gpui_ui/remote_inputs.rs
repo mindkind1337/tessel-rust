@@ -430,6 +430,24 @@ mod tests {
             .min((f32::from(pane.size.height) - 40.) * 2.);
         assert!((width - expected).abs() <= 1.);
         let pos = rect.center();
+        visual.simulate_click(pos, Default::default());
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let fitted = visual
+            .debug_bounds("viewer-pixels")
+            .expect("SSH image viewer");
+        visual.simulate_click(fitted.center(), Default::default());
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert_eq!(
+            visual.debug_bounds("viewer-pixels").unwrap().size,
+            gpui::size(gpui::px(320.), gpui::px(160.))
+        );
+        visual.simulate_keystrokes("escape");
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert!(visual.debug_bounds("image-viewer-card").is_none());
+        assert_eq!(visual.debug_bounds("remote-preview-pixels").unwrap(), rect);
         visual.simulate_mouse_down(pos, gpui::MouseButton::Right, Default::default());
         visual.simulate_mouse_up(pos, gpui::MouseButton::Right, Default::default());
         cx.refresh().unwrap();

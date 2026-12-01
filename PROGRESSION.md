@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 248/296 (83.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 249/297 (83.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Reprise des anciens messages Claude et de leurs images depuis le compte local choisi. Les pages antérieures se placent avant le chat en direct.
+Ouverture des images depuis le panneau Fichiers SSH dans GPUI et Compatibilité. La visionneuse utilise les pixels déjà reçus et conserve le fichier ouvert après Échap.
 
-Comparaison avec le transcript Vue, vérification des images originales, de la séparation des profils et des pages. Connexion par le protocole CLI avec un processus de test local.
+Panneau SFTP alimenté par une image synthétique. Clic gauche et clic droit vérifiés dans les deux interfaces. Test GPUI de la taille réelle, du retour au même aperçu et du téléchargement. Comparaison du portrait avec la visionneuse Vue dans Chromium.
 
 ## Travail ouvert
 
@@ -42,7 +42,6 @@ Comparaison avec le transcript Vue, vérification des images originales, de la s
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-261-770301 | Récupérer et afficher les images de chat référencées sur SSH avec le transport de l’hôte, puis vérifier leur ouverture et leur enregistrement | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -66,6 +65,7 @@ Comparaison avec le transcript Vue, vérification des images originales, de la s
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
 | task-240-595984 | Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09) | En cours |
+| task-261-770301 | Récupérer et afficher les images de chat référencées sur SSH avec le transport de l’hôte, puis vérifier leur ouverture et leur enregistrement | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

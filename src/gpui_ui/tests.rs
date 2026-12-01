@@ -2332,6 +2332,9 @@ fn tall_image_fits_the_local_viewport_and_the_margin_has_no_download_menu(
         root
     });
     cx.refresh().unwrap();
+    let visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    visual.simulate_resize(gpui::size(gpui::px(900.), gpui::px(720.)));
+    cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     let pane = visual.debug_bounds("local-image-viewport").unwrap();
     let image = visual.debug_bounds("local-preview-image").unwrap();
@@ -2347,7 +2350,15 @@ fn tall_image_fits_the_local_viewport_and_the_margin_has_no_download_menu(
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     let fitted = visual.debug_bounds("viewer-pixels").unwrap();
     assert!(visual.debug_bounds("image-viewer-external").is_some());
-    assert!(fitted.size.height < gpui::px(2000.));
+    // The matching Chromium fixture measures 27 x 543 at this window size.
+    assert!(
+        (f32::from(fitted.size.height) - 543.).abs() <= 1.,
+        "{fitted:?}"
+    );
+    assert!(
+        (f32::from(fitted.size.width) - 27.).abs() <= 1.,
+        "{fitted:?}"
+    );
     visual.simulate_click(fitted.center(), Default::default());
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);

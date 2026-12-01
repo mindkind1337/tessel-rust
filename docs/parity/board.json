@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 8,
-    "Doing": 23,
+    "To do": 7,
+    "Doing": 24,
     "Review": 17,
-    "Done": 248
+    "Done": 249
   },
   "open": [
     {
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "To do",
-      "id": "task-261-770301",
-      "title": "Récupérer et afficher les images de chat référencées sur SSH avec le transport de l’hôte, puis vérifier leur ouverture et leur enregistrement"
     },
     {
       "state": "Doing",
@@ -162,6 +157,11 @@
       "state": "Doing",
       "id": "task-240-595984",
       "title": "Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-261-770301",
+      "title": "Récupérer et afficher les images de chat référencées sur SSH avec le transport de l’hôte, puis vérifier leur ouverture et leur enregistrement"
     },
     {
       "state": "Review",

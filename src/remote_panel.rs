@@ -642,13 +642,19 @@ impl RemotePanel {
             crate::remote_tree_watch::Update::Fallback => self.tree_live = false,
         }
     }
-    pub fn show(&mut self, ui: &mut egui::Ui, hosts: &[Host], editor_font_size: u8) {
+    pub(crate) fn image_texture(&self, id: u64) -> Option<(&str, &egui::TextureHandle)> {
+        let doc = self.document.as_ref()?;
+        let preview = doc.preview.as_ref().filter(|p| p.instance_id() == id)?;
+        Some((doc.path.rsplit('/').next()?, preview.texture.as_ref()?))
+    }
+
+    pub fn show(&mut self, ui: &mut egui::Ui, hosts: &[Host], editor_font_size: u8) -> Option<u64> {
         self.poll();
         ui.heading(tr("Remote files · SFTP"));
         ui.label(tr("Uses OpenSSH config and existing key/agent authentication. Unknown host keys are refused. Connect from a terminal first when trust or authentication needs setup."));
         if hosts.is_empty() && self.host.is_none() {
             ui.label(tr("Add an SSH host in Settings first."));
-            return;
+            return None;
         }
         self.selected = self.selected.min(hosts.len().saturating_sub(1));
         let busy = self.busy();
@@ -708,6 +714,7 @@ impl RemotePanel {
         let mut download_entry = None;
         let mut compare = None;
         let mut download = None;
+        let mut open_image = None;
         let mut git_request = None;
         let mut git_diff = None;
         ui.add_enabled_ui(
@@ -1096,7 +1103,11 @@ impl RemotePanel {
                         ));
                     }
                     if let Some(texture) = &preview.texture {
-                        crate::files::show_fitted_image(ui, texture).context_menu(|ui| {
+                        let picture = crate::files::show_fitted_image(ui, texture);
+                        if picture.clicked() {
+                            open_image = Some(preview.instance_id());
+                        }
+                        picture.context_menu(|ui| {
                             if ui
                                 .add_enabled(!busy, egui::Button::new(tr("Download original…")))
                                 .clicked()
@@ -1144,6 +1155,7 @@ impl RemotePanel {
         if let Some(action) = action {
             self.request(action);
         }
+        open_image
     }
 }
 
@@ -1249,6 +1261,7 @@ mod tests {
     fn remote_image_right_click_opens_compatibility_popup() {
         let ctx = egui::Context::default();
         let mut panel = RemotePanel::fixture();
+        let opened = std::cell::Cell::new(None);
         let mut frame = |events: Vec<egui::Event>| {
             ctx.run(
                 egui::RawInput {
@@ -1261,7 +1274,12 @@ mod tests {
                     ..Default::default()
                 },
                 |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| panel.show(ui, &[], 12));
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        if let Some(id) = panel.show(ui, &[], 12) {
+                            assert_eq!(panel.image_texture(id).unwrap().1.size(), [320, 160]);
+                            opened.set(Some(id));
+                        }
+                    });
                 },
             )
         };
@@ -1279,6 +1297,18 @@ mod tests {
                 _ => None,
             })
             .expect("image pixels");
+        for pressed in [true, false] {
+            frame(vec![
+                egui::Event::PointerMoved(position),
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                },
+            ]);
+        }
+        assert!(opened.get().is_some());
         for pressed in [true, false] {
             frame(vec![
                 egui::Event::PointerMoved(position),
