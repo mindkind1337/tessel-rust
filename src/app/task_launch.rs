@@ -117,6 +117,149 @@ impl Tessel {
             }
     }
 
+    fn handoff_target(&self, project: u64, source: u64) -> Option<crate::native_review::Target> {
+        use crate::native_review::Kind;
+        let team = self
+            .state
+            .teams
+            .iter()
+            .find(|t| t.project == project && t.members.contains(&source));
+        let source_kind = &self
+            .sessions
+            .iter()
+            .find(|s| s.id == source && s.project == Some(project))?
+            .launch;
+        self.sessions
+            .iter()
+            .filter(|s| {
+                s.id != source
+                    && s.project == Some(project)
+                    && team.is_none_or(|t| t.members.contains(&s.id))
+                    && !self.state.tasks.iter().any(|t| {
+                        t.project == project && t.column == 1 && t.timeline.pane_id == Some(s.id)
+                    })
+            })
+            .filter_map(|s| self.current_reviewer_target(project, s.id))
+            .filter(|target| match target.kind {
+                Kind::Codex => self.chats.iter().any(|c| {
+                    c.pane == target.pane
+                        && c.can_take_task(target.epoch)
+                        && c.task_limit_notice(false).is_none()
+                }),
+                Kind::Claude => self
+                    .claude_chats
+                    .iter()
+                    .any(|c| c.pane == target.pane && c.can_take_task(target.epoch)),
+            })
+            .min_by_key(|target| {
+                !matches!(
+                    (source_kind, target.kind),
+                    (Launch::CodexChat, Kind::Codex) | (Launch::ClaudeChat, Kind::Claude)
+                )
+            })
+    }
+
+    pub(super) fn handoff_limited_card(
+        &mut self,
+        project: u64,
+        id: u64,
+        source: u64,
+    ) -> Result<bool, String> {
+        use crate::native_review::Kind;
+        use crate::tasks_board_panel::TasksBoardAction;
+        let Some(card) = self.state.tasks.iter().find(|t| {
+            self.state.active_project == Some(project)
+                && t.project == project
+                && t.id == id
+                && t.column == 1
+                && t.timeline.pane_id == Some(source)
+        }) else {
+            return Ok(false);
+        };
+        if !self.task_limit_notices(Some(project)).contains_key(&source) {
+            return Ok(false);
+        }
+        let french = self.state.language == crate::i18n::Language::French;
+        let Some(target) = self.handoff_target(project, source) else {
+            return Err(if french {
+                "Aucun autre agent de ce projet n’est disponible pour prendre le relais."
+            } else {
+                "No other agent of this project is free now."
+            }
+            .into());
+        };
+        let owner = self
+            .sessions
+            .iter()
+            .find(|s| s.id == source)
+            .map(|s| s.pane_name.as_deref().unwrap_or(&s.title))
+            .unwrap_or("its agent");
+        let mut prompt = format!(
+            "[Tessel] Card {id} \"{}\" is yours now: {owner} hit its usage limit while working on it.",
+            card.title
+        );
+        if let Some(details) = &card.preparation
+            && !details.brief.is_empty()
+        {
+            prompt.push_str(&format!("\nIts brief: {}", details.brief));
+        }
+        if let Some(tree) = card.preparation.as_ref().and_then(|d| d.worktree.as_ref()) {
+            prompt.push_str(&format!(
+                "\nIts work so far is in {} (branch {}): continue from there.",
+                tree.path.display(),
+                tree.branch
+            ));
+        } else {
+            prompt.push_str("\nCheck what was already done before you start.");
+        }
+        prompt.push_str(
+            "\nMove the card on the board as you go (team_task_move), and say when it is done.",
+        );
+        crate::initial_turn::validate_prompt(&prompt)?;
+        let previous = self.state.clone();
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("Workspace storage is unavailable.")?;
+        if !crate::task_actions::commit(
+            &mut self.state,
+            Some(store),
+            project,
+            TasksBoardAction::Assign {
+                id,
+                pane: Some(target.pane),
+            },
+        )? {
+            return Ok(false);
+        }
+        let submitted = match target.kind {
+            Kind::Codex => self
+                .chats
+                .iter_mut()
+                .find(|c| c.pane == target.pane)
+                .map(|c| c.begin_existing_task_turn(&prompt, target.epoch)),
+            Kind::Claude => self
+                .claude_chats
+                .iter_mut()
+                .find(|c| c.pane == target.pane)
+                .map(|c| c.begin_existing_task_turn(&prompt, target.epoch)),
+        };
+        if matches!(submitted, Some(Ok(crate::initial_turn::Phase::Submitted))) {
+            return Ok(true);
+        }
+        store.save(&previous)?;
+        self.state = previous;
+        match submitted {
+            Some(Err(error)) => Err(error),
+            _ => Err(if french {
+                "L’agent choisi n’est plus disponible."
+            } else {
+                "The selected agent is no longer available."
+            }
+            .into()),
+        }
+    }
+
     fn save_launch_card(&mut self, expected: &Task, replacement: Task) -> Result<(), String> {
         let mut draft = self.state.clone();
         let card = draft
@@ -935,6 +1078,157 @@ mod tests {
             assert_eq!(app.state.tasks.len(), 1);
             assert!(rx.try_recv().is_err());
         }
+    }
+
+    #[test]
+    fn handoff_limited_card_rechecks_team_and_submits_once() {
+        use crate::tasks_board_panel::TasksBoardAction as Action;
+        let (_temp, mut app, spec) = fixture(Provider::Codex);
+        let project = spec.project;
+        let mut agents = Vec::new();
+        for provider in [
+            Provider::Codex,
+            Provider::Codex,
+            Provider::Claude,
+            Provider::Codex,
+        ] {
+            let pane = app
+                .new_session_with_history(Some(project), provider.launch(), None, false, None, None)
+                .unwrap();
+            let rx = synthetic_chat(&mut app, provider, pane, project, spec.source.clone());
+            agents.push((pane, rx));
+        }
+        let source = agents[0].0;
+        let target = agents[3].0;
+        app.state.teams.push(crate::teams_relay::SavedTeam {
+            id: "team-fixture".into(),
+            project,
+            name: "Fixture".into(),
+            lead_pane: Some(source),
+            members: vec![source, agents[2].0, target],
+        });
+        assert!(app.apply_tasks_board_action(project, Action::Add("Finish the export".into())));
+        let id = app.state.tasks.last().unwrap().id;
+        assert!(app.apply_tasks_board_action(project, Action::Move { id, column: 1 }));
+        assert!(app.apply_tasks_board_action(
+            project,
+            Action::Assign {
+                id,
+                pane: Some(source)
+            }
+        ));
+        assert!(!app.apply_tasks_board_action(project, Action::Handoff { id, pane: source }));
+        app.chats
+            .iter_mut()
+            .find(|c| c.pane == source)
+            .unwrap()
+            .fail_with_usage_limit_for_test();
+        assert!(
+            app.apply_tasks_board_action(project, Action::Handoff { id, pane: source }),
+            "{}",
+            app.error
+        );
+        assert_eq!(
+            app.state.tasks.last().unwrap().timeline.pane_id,
+            Some(target)
+        );
+        let request = agents[3].1.try_recv().unwrap();
+        assert_eq!(request["method"], "turn/start");
+        let instructions = request
+            .pointer("/params/input/0/text")
+            .and_then(|v| v.as_str())
+            .unwrap();
+        assert!(
+            instructions.contains("Finish the export") && instructions.contains("team_task_move")
+        );
+        assert!(!app.apply_tasks_board_action(project, Action::Handoff { id, pane: source }));
+        assert!(agents.iter().all(|(_, rx)| rx.try_recv().is_err()));
+        // With the other Codex agent occupied, a second card can go to Claude.
+        assert!(app.apply_tasks_board_action(project, Action::Add("Continue verification".into())));
+        let second = app.state.tasks.last().unwrap().id;
+        assert!(app.apply_tasks_board_action(
+            project,
+            Action::Move {
+                id: second,
+                column: 1
+            }
+        ));
+        assert!(app.apply_tasks_board_action(
+            project,
+            Action::Assign {
+                id: second,
+                pane: Some(source)
+            }
+        ));
+        assert!(
+            app.apply_tasks_board_action(
+                project,
+                Action::Handoff {
+                    id: second,
+                    pane: source
+                }
+            ),
+            "{}",
+            app.error
+        );
+        assert_eq!(
+            app.state.tasks.last().unwrap().timeline.pane_id,
+            Some(agents[2].0)
+        );
+        let fallback = agents[2].1.try_recv().unwrap();
+        assert!(
+            fallback
+                .pointer("/message/content/0/text")
+                .and_then(|s| s.as_str())
+                .unwrap()
+                .contains("Continue verification")
+        );
+    }
+
+    #[test]
+    fn handoff_limited_card_restores_assignment_if_delivery_fails() {
+        use crate::tasks_board_panel::TasksBoardAction as Action;
+        let (_temp, mut app, spec) = fixture(Provider::Codex);
+        let project = spec.project;
+        let make_pane = |app: &mut Tessel| {
+            let pane = app
+                .new_session_with_history(Some(project), Launch::CodexChat, None, false, None, None)
+                .unwrap();
+            let rx = synthetic_chat(app, Provider::Codex, pane, project, spec.source.clone());
+            (pane, rx)
+        };
+        let (source, _rx) = make_pane(&mut app);
+        app.apply_tasks_board_action(project, Action::Add("Keep original owner".into()));
+        let id = app.state.tasks.last().unwrap().id;
+        app.apply_tasks_board_action(project, Action::Move { id, column: 1 });
+        app.apply_tasks_board_action(
+            project,
+            Action::Assign {
+                id,
+                pane: Some(source),
+            },
+        );
+        app.chats
+            .iter_mut()
+            .find(|c| c.pane == source)
+            .unwrap()
+            .fail_with_usage_limit_for_test();
+        assert!(!app.apply_tasks_board_action(project, Action::Handoff { id, pane: source }));
+        let (_, refused) = make_pane(&mut app);
+        drop(refused);
+        let original = app.state.tasks.last().unwrap().clone();
+        assert!(!app.apply_tasks_board_action(project, Action::Handoff { id, pane: source }));
+        assert_eq!(app.state.tasks.last(), Some(&original));
+        let bytes = std::fs::read(
+            app.store
+                .as_ref()
+                .unwrap()
+                .directory()
+                .join("workspace.json"),
+        )
+        .unwrap();
+        let saved: crate::workspace::Workspace = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(saved.tasks.last(), Some(&original));
     }
 
     fn synthetic_chat(

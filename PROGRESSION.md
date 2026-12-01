@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 186/230 (80.9 %) |
-| Domaines avec un premier inventaire de scénarios | 8/20 (40 %) |
+| Cartes clôturées dans le tableau de Hopper | 188/232 (81.0 %) |
+| Domaines avec un premier inventaire de scénarios | 9/20 (45 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le tableau local GPUI et Compatibility signale une limite d’utilisation reçue du tour en échec de l’agent Codex natif affecté à une carte En cours.
+Les deux interfaces proposent « Confier à un autre agent » sur une carte bloquée de Codex natif. Le destinataire reçoit le titre, les instructions et le chemin de la copie de travail quand ils sont disponibles. Le suivi couvre maintenant 105 scénarios dans 9 domaines, dont 9 parcours de terminaux d’agent.
 
-Les 45 tests Vue de référence et les 22 tests Rust du chat Codex passent. Le contrôle du protocole vérifie l’identité du tour, le code et le message du fournisseur, les libellés avec et sans heure et la reprise. Le test Compatibility vérifie la position de l’avis dans une carte étroite.
+La suite Vue du relais couvre 16 cas. Les contrôles Rust exercent la sélection dans la même équipe, la préférence pour le même fournisseur, les clics répétés, l’absence de remplaçant, le rétablissement de la carte après un refus de transmission et le clic dans une carte étroite.
 
 ## Travail ouvert
 
@@ -81,7 +81,7 @@ Les 45 tests Vue de référence et les 22 tests Rust du chat Codex passent. Le c
 
 ## Scénarios et critères restants
 
-[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
@@ -93,7 +93,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
 | Layout | 9 | 1 | 1/9 (11%) | Persistent grid; project switching retains sessions |
-| Agent terminals | 0 | — | À inventorier | Detect installed CLIs; project cwd; no invented provider flags |
+| Agent terminals | 9 | 0 | 0/9 (0%) | Detect installed CLIs; project cwd; no invented provider flags |
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
@@ -208,5 +208,14 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P10-17](docs/parity/TASK_BOARD.md) | Déplier un rapport de réussite puis un rapport d’échec. | À confirmer | À vérifier |
 | [P10-18](docs/parity/TASK_BOARD.md) | Afficher le coût du travail réalisé sur une carte. | À confirmer | À vérifier |
 | [P10-19](docs/parity/TASK_BOARD.md) | Afficher le volet de l’agent et ouvrir la revue d’une carte. | À confirmer | À vérifier |
+| [P07-01](docs/parity/AGENT_TERMINALS.md) | Choisir un agent absent dans le catalogue local. | À confirmer | À vérifier |
+| [P07-02](docs/parity/AGENT_TERMINALS.md) | Lancer un agent depuis un projet SSH après détection. | À confirmer | À vérifier |
+| [P07-03](docs/parity/AGENT_TERMINALS.md) | Installer un agent sur un hôte distant avec des outils différents. | À confirmer | À vérifier |
+| [P07-04](docs/parity/AGENT_TERMINALS.md) | Installer un paquet npm sur un hôte distant. | À confirmer | À vérifier |
+| [P07-05](docs/parity/AGENT_TERMINALS.md) | Reprendre deux agents lancés dans le même répertoire. | À confirmer | À vérifier |
+| [P07-06](docs/parity/AGENT_TERMINALS.md) | Reprendre avec un identifiant absent, incomplet ou invalide. | À confirmer | À vérifier |
+| [P07-07](docs/parity/AGENT_TERMINALS.md) | Rouvrir une conversation Kimi ou Copilot. | À confirmer | À vérifier |
+| [P07-08](docs/parity/AGENT_TERMINALS.md) | Reprendre Codex sur un hôte distant. | À confirmer | À vérifier |
+| [P07-09](docs/parity/AGENT_TERMINALS.md) | Taper au clavier pendant l’apparition de la demande de confirmation d’une commande. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

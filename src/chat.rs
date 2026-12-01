@@ -1437,6 +1437,11 @@ impl Chat {
     }
 
     #[cfg(test)]
+    pub(crate) fn fail_with_usage_limit_for_test(&mut self) {
+        self.turn = Some("limited-turn".into());
+        self.frame(json!({"method":"turn/completed","params":{"threadId":self.thread_id,"turn":{"id":"limited-turn","status":"failed","error":{"codexErrorInfo":"usageLimitExceeded"}}}}));
+    }
+    #[cfg(test)]
     pub(crate) fn ready_sender_for_test(&mut self) -> std::sync::mpsc::Receiver<Value> {
         let (tx, rx) = std::sync::mpsc::sync_channel(4);
         self.test_outgoing = Some(tx);

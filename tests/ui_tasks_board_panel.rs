@@ -1093,15 +1093,17 @@ fn usage_limit_notice_is_painted_above_timing_on_an_assigned_card() {
     tasks[0].pane = Some(42);
     tasks[0].usage_limit = Some(notice.into());
     tasks[0].timing = "Started 09:15 AM".into();
-    let render = |board: &mut TasksBoard| {
-        ctx.run(
+    let render = |board: &mut TasksBoard, events| {
+        let mut action = None;
+        let frame = ctx.run(
             egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(280., 800.))),
+                events,
                 ..Default::default()
             },
             |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    board.show(
+                    action = board.show(
                         ui,
                         TasksBoardInput {
                             agents: &[],
@@ -1112,13 +1114,22 @@ fn usage_limit_notice_is_painted_above_timing_on_an_assigned_card() {
                     );
                 });
             },
-        )
+        );
+        (frame, action)
     };
-    render(&mut board);
-    let frame = render(&mut board);
+    render(&mut board, vec![]);
+    let (frame, _) = render(&mut board, vec![]);
     let warning = find_painted_text_rect(&frame.shapes, notice).unwrap();
     let time = find_painted_text_rect(&frame.shapes, &tasks[0].timing).unwrap();
-    assert!(warning.bottom() <= time.top());
+    let control = find_painted_text_rect(&frame.shapes, "Give to another agent").unwrap();
+    assert!(warning.bottom() <= control.top() && control.bottom() <= time.top());
+    assert_eq!(
+        render(&mut board, click_events(control.center())).1,
+        Some(TasksBoardAction::Handoff {
+            id: tasks[0].id,
+            pane: 42
+        })
+    );
 }
 
 #[test]

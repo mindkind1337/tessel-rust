@@ -2345,17 +2345,37 @@ fn render_tasks_board_tab(
                 .gap(px(6.))
                 .child(title);
             if column == 1
-                && let Some(notice) = task
-                    .timeline
-                    .pane_id
-                    .and_then(|pane| sp.task_limits.get(&pane))
+                && let Some(pane) = task.timeline.pane_id
+                && let Some(notice) = sp.task_limits.get(&pane)
             {
-                content = content.child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(tokens.warn)
-                        .child(notice.clone()),
-                );
+                content = content
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(tokens.warn)
+                            .child(notice.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(("task-handoff-boundary", id))
+                            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                cx.stop_propagation()
+                            })
+                            .on_click(|_, _, cx| cx.stop_propagation())
+                            .child(head_control(
+                                "task-handoff",
+                                if french {
+                                    "Confier à un autre agent"
+                                } else {
+                                    "Give to another agent"
+                                }
+                                .into(),
+                                Some(action(Command::Handoff { id, pane })),
+                                false,
+                                tokens,
+                                cx,
+                            )),
+                    );
             }
             if !editing {
                 if task.report.is_some()

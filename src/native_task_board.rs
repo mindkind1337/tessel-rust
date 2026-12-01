@@ -38,6 +38,10 @@ pub enum Command {
         id: u64,
         pane: Option<u64>,
     },
+    Handoff {
+        id: u64,
+        pane: u64,
+    },
     ShowAgent {
         id: u64,
         pane: u64,
@@ -162,6 +166,11 @@ impl State {
             Command::Assign { id, pane } => {
                 if find(id).is_some_and(|t| t.column <= 1) && self.edit.is_none() {
                     return Some(TasksBoardAction::Assign { id, pane });
+                }
+            }
+            Command::Handoff { id, pane } => {
+                if find(id).is_some_and(|t| t.column == 1 && t.timeline.pane_id == Some(pane)) {
+                    return Some(TasksBoardAction::Handoff { id, pane });
                 }
             }
             Command::ShowAgent { id, pane } => {

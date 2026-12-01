@@ -9213,6 +9213,15 @@ impl Tessel {
                 }
             };
         }
+        if let crate::tasks_board_panel::TasksBoardAction::Handoff { id, pane } = action {
+            return match self.handoff_limited_card(project, id, pane) {
+                Ok(changed) => changed,
+                Err(message) => {
+                    self.error = message;
+                    false
+                }
+            };
+        }
         if let crate::tasks_board_panel::TasksBoardAction::ShowAgent { id, pane } = action {
             if crate::task_agents_model::can_focus(&self.state, project, id, pane) {
                 self.active_session = Some(pane);

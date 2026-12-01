@@ -97,6 +97,10 @@ pub enum TasksBoardAction {
         id: u64,
         pane: Option<u64>,
     },
+    Handoff {
+        id: u64,
+        pane: u64,
+    },
     ShowAgent {
         id: u64,
         pane: u64,
@@ -1617,7 +1621,7 @@ impl TasksBoard {
                 text_wrap_w,
             )
         });
-        let limit_h = limit_galley.as_ref().map_or(0., |g| g.size().y + 6.);
+        let limit_h = limit_galley.as_ref().map_or(0., |g| g.size().y + 30.);
         let timing_galley = (!card.timing.is_empty()).then(|| {
             ui.painter().layout(
                 card.timing.clone(),
@@ -1835,6 +1839,26 @@ impl TasksBoard {
         );
 
         if let Some(galley) = limit_galley {
+            if let Some(pane) = card.pane {
+                let pos = Pos2::new(
+                    card_rect.min.x + left_text_pad,
+                    card_rect.min.y + 10. + title_h + 28. + 8. + galley.size().y,
+                );
+                let label = if french {
+                    "Confier à un autre agent"
+                } else {
+                    "Give to another agent"
+                };
+                if ui
+                    .put(
+                        Rect::from_min_size(pos, Vec2::new(text_wrap_w, 20.)),
+                        egui::Button::new(label),
+                    )
+                    .clicked()
+                {
+                    return Some(TasksBoardAction::Handoff { id: card.id, pane });
+                }
+            }
             cp.galley(
                 Pos2::new(
                     card_rect.min.x + left_text_pad,

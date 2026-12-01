@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "b56bfd4",
+  "last_verified_rust_commit": "c1df366",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -45,7 +45,7 @@
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389",
-      "checkpoint": "Au 1er décembre, 96 scénarios sont inventoriés dans 8 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
+      "checkpoint": "Au 1er décembre, 105 scénarios sont inventoriés dans 9 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
     },
     {
       "id": "M4",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-163-448570",
     "area": "Tableau des tâches",
-    "status": "Les limites signalées par un tour Codex natif en échec sont affichées sur ses cartes En cours. La détection pour les autres fournisseurs et la transmission de la tâche au remplaçant restent ouvertes."
+    "status": "Le bouton de relais confie une carte bloquée de Codex natif à une conversation native disponible dans le projet et dans la même équipe si la carte en a une. La détection des limites pour les terminaux et les autres fournisseurs reste ouverte."
   },
   "reports": [
     {
@@ -203,6 +203,13 @@
       "completed": "Le tableau local GPUI et Compatibility signale une limite d’utilisation reçue du tour en échec de l’agent Codex natif affecté à une carte En cours.",
       "validation": "Les 45 tests Vue de référence et les 22 tests Rust du chat Codex passent. Le contrôle du protocole vérifie l’identité du tour, le code et le message du fournisseur, les libellés avec et sans heure et la reprise. Le test Compatibility vérifie la position de l’avis dans une carte étroite.",
       "remaining": "P10-14 reste en cours. Le relais à un agent disponible, les autres fournisseurs, les terminaux et l’expiration automatique restent à raccorder."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b585",
+      "completed": "Les deux interfaces proposent « Confier à un autre agent » sur une carte bloquée de Codex natif. Le destinataire reçoit le titre, les instructions et le chemin de la copie de travail quand ils sont disponibles. Le suivi couvre maintenant 105 scénarios dans 9 domaines, dont 9 parcours de terminaux d’agent.",
+      "validation": "La suite Vue du relais couvre 16 cas. Les contrôles Rust exercent la sélection dans la même équipe, la préférence pour le même fournisseur, les clics répétés, l’absence de remplaçant, le rétablissement de la carte après un refus de transmission et le clic dans une carte étroite.",
+      "remaining": "Les sessions de terminal, la détection des limites chez les autres fournisseurs, la reprise à échéance et la comparaison du parcours complet avec de vrais fournisseurs restent à faire."
     }
   ],
   "domains": [
@@ -1296,6 +1303,87 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/TASK_BOARD.md"
+    },
+    {
+      "id": "P07-01",
+      "domain": "P07",
+      "scenario": "Choisir un agent absent dans le catalogue local.",
+      "acceptance": "Comparer les moyens d’installation proposés pour chaque préréglage et les conditions de confirmation.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-02",
+      "domain": "P07",
+      "scenario": "Lancer un agent depuis un projet SSH après détection.",
+      "acceptance": "Vérifier le programme trouvé sur l’hôte, le répertoire du projet et le comportement si la détection est absente ou échoue.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-03",
+      "domain": "P07",
+      "scenario": "Installer un agent sur un hôte distant avec des outils différents.",
+      "acceptance": "Comparer les choix pour Claude et Antigravity et le message affiché lorsque les outils de téléchargement manquent.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-04",
+      "domain": "P07",
+      "scenario": "Installer un paquet npm sur un hôte distant.",
+      "acceptance": "Comparer le chemin proposé lorsque le préfixe appartient à l’utilisateur ou au système.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-05",
+      "domain": "P07",
+      "scenario": "Reprendre deux agents lancés dans le même répertoire.",
+      "acceptance": "Vérifier que chaque volet retrouve son propre identifiant de conversation parmi les sessions apparues après le lancement.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-06",
+      "domain": "P07",
+      "scenario": "Reprendre avec un identifiant absent, incomplet ou invalide.",
+      "acceptance": "Vérifier le retour à un lancement neuf et les arguments exacts pour chaque fournisseur.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-07",
+      "domain": "P07",
+      "scenario": "Rouvrir une conversation Kimi ou Copilot.",
+      "acceptance": "Vérifier la détection de l’identifiant depuis les fichiers de session propres au fournisseur et le cas du fichier absent.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-08",
+      "domain": "P07",
+      "scenario": "Reprendre Codex sur un hôte distant.",
+      "acceptance": "Comparer les arguments passés selon la présence de l’ancienne session et le choix de reprendre ou de démarrer à neuf.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P07-09",
+      "domain": "P07",
+      "scenario": "Taper au clavier pendant l’apparition de la demande de confirmation d’une commande.",
+      "acceptance": "Comparer la restitution du clavier, le clic explicite, Tab et Maj+Tab, ainsi que le comportement sur un poste invité.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/AGENT_TERMINALS.md"
     }
   ],
   "visual_checkpoint": {
