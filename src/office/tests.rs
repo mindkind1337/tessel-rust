@@ -88,6 +88,73 @@ fn spreadsheet_uses_cached_values() {
     }
 }
 #[test]
+fn odt_text_preview_preserves_structure_and_reports_empty_documents() {
+    let directory = tempfile::tempdir().unwrap();
+    for (name, bytes, empty) in [
+        (
+            "structured.odt",
+            include_bytes!("../../tests/fixtures/odt/structured.odt").as_slice(),
+            false,
+        ),
+        (
+            "empty.odt",
+            include_bytes!("../../tests/fixtures/odt/empty.odt").as_slice(),
+            true,
+        ),
+    ] {
+        let path = directory.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        let mut view = OfficeView::open(&path).unwrap();
+        view.book = Some(parse::parse(bytes, "odt").unwrap());
+        let summary = view.gpui_poll_summary();
+        if empty {
+            assert!(summary.paragraphs.is_empty());
+        } else {
+            let ps = &summary.paragraphs;
+            assert_eq!(ps.len(), 5);
+            assert_eq!((ps[0].heading, ps[0].text.as_str()), (2, "Heading"));
+            assert_eq!(ps[1].text, format!("A{}BC", " ".repeat(100)));
+            assert_eq!((ps[2].list_depth, ps[2].text.as_str()), (1, "Item"));
+            assert_eq!(ps[3].table.as_ref().unwrap()[0], ["Left", "Right"]);
+            assert_eq!(ps[4].text, "Site");
+        }
+        let ctx = egui::Context::default();
+        let mut draw = || {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1200., 800.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| view.show(ui));
+                },
+            )
+        };
+        draw();
+        let frame = draw();
+        let labels: Vec<_> = frame
+            .shapes
+            .iter()
+            .filter_map(|item| match &item.shape {
+                egui::Shape::Text(t) => Some(t.galley.text()),
+                _ => None,
+            })
+            .collect();
+        assert!(!labels.contains(&"Document"));
+        if empty {
+            assert!(labels.contains(&tr("This document has no text.")));
+        } else {
+            for label in ["Heading", "Item", "Left", "Right", "Site"] {
+                assert!(labels.contains(&label), "{label} missing in {labels:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn open_document_text_and_slides() {
     let content = r#"<office:document xmlns:office="urn:o" xmlns:text="urn:t" xmlns:draw="urn:d"><draw:page draw:name="First"><text:h>Heading</text:h><text:p>A<text:s text:c="2"/>B &amp; C</text:p></draw:page><draw:page draw:name="Second"><text:p>Other slide</text:p></draw:page></office:document>"#;
     let bytes = archive(&[("content.xml", content)]);

@@ -161,6 +161,14 @@ fn text_page(
             Event::Start(e) | Event::Empty(e) => {
                 let n = e.name();
                 let n = n.as_ref();
+                if odf && matches!(n, "text:note" | "office:annotation") {
+                    if !empty {
+                        reader
+                            .read_to_end(e.name())
+                            .map_err(|_| "Invalid OpenDocument note")?;
+                    }
+                    continue;
+                }
                 if document && matches!(n, "w:tbl" | "table:table") && !empty {
                     table_depth += 1;
                 } else if table_depth == 1 {
@@ -251,7 +259,7 @@ fn text_page(
                     let count = attribute(&e, "text:c")
                         .and_then(|v| v.parse::<usize>().ok())
                         .unwrap_or(1)
-                        .min(1000);
+                        .min(100);
                     text.extend(std::iter::repeat_n(' ', count));
                     total += count;
                 }

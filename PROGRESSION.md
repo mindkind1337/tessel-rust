@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 231/276 (83.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 232/278 (83.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 16/203 (7.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les présentations PowerPoint et OpenDocument défilent dans leur ordre de lecture dans les deux interfaces Rust. Une diapositive blanche garde sa place et les présentations vides affichent un message.
+La vue Compatibilité affiche les documents texte sur une seule page et indique quand ils sont vides. Le texte ODT conserve les espaces répétés et exclut les notes de bas de page et les commentaires insérés dans un paragraphe.
 
-Quatre archives identiques ont servi à comparer Vue, GPUI et Compatibilité. Le PowerPoint ordonné utilise des numéros de fichiers différents des numéros de diapositives. Le PowerPoint vide omet les relations facultatives.
+Deux ODT synthétiques ont été comparés dans Vue et Rust. Ils couvrent le titre, la liste, le tableau, le texte autour des notes, les espaces et le document vide.
 
 ## Travail ouvert
 
-45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+46 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -41,6 +41,7 @@ Quatre archives identiques ont servi à comparer Vue, GPUI et Compatibilité. Le
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-221-644856 | Rendre les liens du texte ODT activables dans les deux interfaces Rust et vérifier les destinations autorisées (P15-05) | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

@@ -29,3 +29,9 @@ Le test Vue se rejoue en copiant [la fixture](../../tests/fixtures/vue_delimited
 Les deux interfaces Rust et le composant DocView de Vue ouvrent les quatre mêmes [archives de test](../../tests/fixtures/slides). Les présentations de trois diapositives contiennent « First », une page blanche et « Last ». Dans le PowerPoint, les parties XML portent les numéros 3, 1 et 2 dans cet ordre. La page blanche garde son numéro. Les deux présentations vides affichent le message dédié. Le PowerPoint vide ne contient aucun fichier de relations de diapositives.
 
 Le test Rust `presentation_files_render_blank_pages_and_empty_decks` inspecte les libellés peints en mode Compatibilité et les éléments rendus dans GPUI. Pour rejouer la comparaison Vue, copier [le test](../../tests/fixtures/vue_ordered_slides.spec.js) dans src/renderer/src/__tests__ du clone de référence, définir TESSEL_SLIDE_FIXTURES sur le chemin absolu du dossier des quatre archives, puis lancer Vitest sur le test.
+
+## P15-05 — Texte OpenDocument
+
+Le même [ODT de comparaison](../../tests/fixtures/odt/structured.odt) contient un titre, un espace répété 130 fois, une note de bas de page, un commentaire, une liste, un tableau et un lien Web. Vue et Rust affichent 100 espaces et préservent le texte avant et après les notes. La liste et les deux cellules du tableau gardent leur ordre. En mode Compatibilité, un document texte s’ouvre sur une page sans sélecteur de feuille. Le second ODT vérifie le message de document vide. Le libellé du lien est affiché dans les deux versions. Vue conserve aussi son adresse cliquable. Son activation reste à porter et le scénario reste ouvert.
+
+Le test Rust est nommé `odt_text_preview_preserves_structure_and_reports_empty_documents`. Pour rejouer la [comparaison Vue](../../tests/fixtures/vue_odt_text.spec.js), copier le test dans src/renderer/src/__tests__ du clone de référence, définir TESSEL_ODT_FIXTURES sur le dossier des deux ODT et lancer Vitest.

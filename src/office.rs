@@ -435,6 +435,19 @@ impl OfficeView {
                     });
                 return;
             }
+            if !is_workbook(&self.extension) {
+                let paragraphs = &book.sections[0].paragraphs;
+                egui::ScrollArea::vertical()
+                    .id_salt("office-document")
+                    .show(ui, |ui| {
+                        if paragraphs.is_empty() {
+                            ui.label(tr("This document has no text."));
+                        } else {
+                            show_paragraphs(ui, paragraphs);
+                        }
+                    });
+                return;
+            }
             let previous_section = self.selected;
             egui::ScrollArea::horizontal()
                 .id_salt("office-tabs")
@@ -453,7 +466,7 @@ impl OfficeView {
                 .id_salt(("office-content", self.selected))
                 .show(ui, |ui| {
                     show_paragraphs(ui, &page.paragraphs);
-                    if page.rows.is_empty() && is_workbook(&self.extension) {
+                    if page.rows.is_empty() {
                         ui.label(tr("This sheet is empty."));
                     }
                     if !page.rows.is_empty() {
