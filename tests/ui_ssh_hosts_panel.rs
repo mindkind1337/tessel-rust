@@ -1735,3 +1735,100 @@ fn compatibility_submits_the_500th_target_and_displays_the_limit_on_the_next() {
         }
     }
 }
+
+#[test]
+fn backdrop_closes_pristine_forms_and_protects_edits_from_background_actions() {
+    let rows = [SshHostRow::new(SshHostSpec::new("lab", "/srv"))];
+    for editing in [false, true] {
+        let ctx = egui::Context::default();
+        let mut panel = SshHostsPanel::new();
+        if editing {
+            panel.open_edit(0, rows[0].host.clone());
+        } else {
+            panel.open_add();
+        }
+        let frame = |panel: &mut SshHostsPanel, events| {
+            run_panel_frame(
+                &ctx,
+                Vec2::new(1100., 1150.),
+                events,
+                panel,
+                SshHostsInput {
+                    hosts: &rows,
+                    loaded: true,
+                    loading: false,
+                    load_error: None,
+                    notice: None,
+                    french: false,
+                    capabilities: SshHostsCapabilities {
+                        can_import_config: true,
+                        ..SshHostsCapabilities::native_openssh()
+                    },
+                },
+            )
+        };
+        let (_, shapes) = frame(&mut panel, vec![]);
+        let outside = find_painted_text_rect(&shapes, "Import").unwrap().center();
+        frame(&mut panel, vec![egui::Event::Text("x".into())]);
+        let (action, _) = frame(&mut panel, click_events(outside));
+        assert_eq!(action, None);
+        assert!(panel.is_form_open());
+        let (_, shapes) = frame(&mut panel, vec![]);
+        let label = find_painted_text_rect(&shapes, "Alias / user@host *").unwrap();
+        frame(
+            &mut panel,
+            click_events(Pos2::new(label.left() + 20., label.bottom() + 20.)),
+        );
+        frame(&mut panel, key_press_release(Key::A, Modifiers::COMMAND));
+        frame(
+            &mut panel,
+            key_press_release(Key::Backspace, Modifiers::NONE),
+        );
+        if editing {
+            frame(&mut panel, vec![egui::Event::Text("lab".into())]);
+        }
+        let (action, _) = frame(&mut panel, click_events(outside));
+        assert_eq!(action, None);
+        assert!(!panel.is_form_open());
+    }
+}
+
+#[test]
+fn ssh_form_tab_wraps_between_close_and_submit() {
+    let ctx = egui::Context::default();
+    let mut panel = SshHostsPanel::new();
+    panel.open_add();
+    let mut frame = |events| {
+        run_panel_frame(
+            &ctx,
+            Vec2::new(1100., 1150.),
+            events,
+            &mut panel,
+            SshHostsInput {
+                hosts: &[],
+                loaded: true,
+                loading: false,
+                load_error: None,
+                notice: None,
+                french: false,
+                capabilities: SshHostsCapabilities::native_openssh(),
+            },
+        )
+    };
+    let (_, shapes) = frame(vec![]);
+    let submit = find_painted_text_rect(&shapes, "Add Target")
+        .unwrap()
+        .center();
+    let alias = ctx.memory(|m| m.focused()).unwrap();
+    frame(key_press_release(Key::Tab, Modifiers::SHIFT));
+    frame(vec![]);
+    let close = ctx.memory(|m| m.focused()).unwrap();
+    assert_ne!(close, alias);
+    frame(key_press_release(Key::Tab, Modifiers::SHIFT));
+    frame(vec![]);
+    let save = ctx.memory(|m| m.focused()).unwrap();
+    assert!(ctx.read_response(save).unwrap().rect.contains(submit));
+    frame(key_press_release(Key::Tab, Modifiers::NONE));
+    frame(vec![]);
+    assert_eq!(ctx.memory(|m| m.focused()), Some(close));
+}

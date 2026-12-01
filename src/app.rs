@@ -10515,6 +10515,8 @@ impl Tessel {
             capabilities.can_edit = false;
             capabilities.can_remove = false;
         }
+        let dialog_was_open =
+            self.host_panel.is_form_open() || self.host_panel.is_confirm_remove_open();
         let action = self.host_panel.show(
             ui,
             SshHostsInput {
@@ -10534,9 +10536,17 @@ impl Tessel {
                 capabilities,
             },
         );
-        let native_action =
-            self.native_host_panel
-                .show(ui, &self.state.hosts, &mut self.native_hosts);
+        let native_action = ui
+            .add_enabled_ui(
+                !dialog_was_open
+                    && !self.host_panel.is_form_open()
+                    && !self.host_panel.is_confirm_remove_open(),
+                |ui| {
+                    self.native_host_panel
+                        .show(ui, &self.state.hosts, &mut self.native_hosts)
+                },
+            )
+            .inner;
         #[cfg(windows)]
         match native_action {
             Some(crate::native_host_panel::Action::NewTerminal(alias)) => {

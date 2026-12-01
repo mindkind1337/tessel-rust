@@ -1919,6 +1919,14 @@ fn ssh_settings_mouse_edit_add_and_cancel_return_to_list(cx: &mut gpui::TestAppC
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     assert!(visual.debug_bounds("gpui-ssh-cancel").is_none());
+    visual.simulate_event(gpui::KeyDownEvent {
+        keystroke: gpui::Keystroke::parse("escape").unwrap(),
+        is_held: true,
+        prefer_character_input: false,
+    });
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(visual.debug_bounds("gpui-ssh-open-add").is_some());
     visual.simulate_click(add, Default::default());
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);

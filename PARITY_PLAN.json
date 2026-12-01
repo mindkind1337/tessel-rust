@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "5d3e6fd",
+  "last_verified_rust_commit": "4197fde",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -329,6 +329,13 @@
       "completed": "Les deux formulaires SSH acceptent plusieurs profils pour une même destination et permettent d’ajouter jusqu’à 500 profils. Chaque entrée garde son propre identifiant.",
       "validation": "Le test Vue et les tests Rust soumettent un doublon en 500e position puis un ajout en 501e position. GPUI relit la liste sauvegardée. Compatibility affiche l’erreur dans le formulaire.",
       "remaining": "Les parcours d’état de connexion, de test du serveur et de navigation clavier SSH sont encore ouverts."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b607",
+      "completed": "Le formulaire SSH protège les modifications lors d’un clic sur l’arrière-plan. Une saisie ramenée à sa valeur initiale permet de fermer le formulaire par ce même clic. La navigation au clavier revient du dernier contrôle au premier.",
+      "validation": "Le test de référence Vue couvre le clic sur l’arrière-plan et les deux sens de tabulation. Les tests des deux interfaces Rust couvrent l’ouverture, le focus, la fermeture et les modifications. Échap maintenu conserve les paramètres ouverts après la fermeture du formulaire.",
+      "remaining": "La taille, la position et l’apparence des fenêtres de paramètres restent suivies dans les comparaisons visuelles."
     }
   ],
   "domains": [
@@ -631,10 +638,18 @@
       "id": "SSH-07",
       "domain": "P08",
       "scenario": "Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen.",
-      "acceptance": "Vue explicitly traps Tab and checks dirty state on backdrop. Compare both renderers, including a held Escape inside the Settings modal. Save errors should clear upon changing the offending field.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/SSH.md"
+      "acceptance": "The host field receives focus on open. Tab and Shift+Tab wrap at the dialog edges. A background press dismisses a pristine form and retains a dirty draft. Escape dismisses the form while Settings stays open on key repeat. Editing a field clears its validation error.",
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/SSH.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/SSH.md",
+        "tests/fixtures/vue_ssh_endpoint_form.spec.js",
+        "tests/ui_ssh_hosts_panel.rs::backdrop_closes_pristine_forms_and_protects_edits_from_background_actions",
+        "tests/ui_ssh_hosts_panel.rs::ssh_form_tab_wraps_between_close_and_submit",
+        "src/gpui_ui/tests.rs::ssh_settings_mouse_edit_add_and_cancel_return_to_list",
+        "src/app/gpui_bridge.rs::ssh_settings_structured_fields_save_restore_and_preserve_failed_edits"
+      ]
     },
     {
       "id": "SSH-08",

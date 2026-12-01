@@ -32,3 +32,25 @@ it.each([
     w.unmount();
   }
 });
+
+it("keeps an edited draft on backdrop press and closes after the edit is reverted", async () => {
+  const w = mount(Form, { props: { initial: emptyForm() }, attachTo: document.body });
+  try {
+    const host = w.get("#ssh-target-host");
+    await host.setValue("lab");
+    await w.get(".rh-backdrop").trigger("pointerdown");
+    expect(w.emitted("close")).toBeUndefined();
+    expect(host.element.value).toBe("lab");
+    await host.setValue("");
+    const buttons = w.findAll("button").filter(b => !b.element.disabled);
+    buttons[0].element.focus();
+    await buttons[0].trigger("keydown", { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(buttons.at(-1).element);
+    await buttons.at(-1).trigger("keydown", { key: "Tab" });
+    expect(document.activeElement).toBe(buttons[0].element);
+    await w.get(".rh-backdrop").trigger("pointerdown");
+    expect(w.emitted("close")).toHaveLength(1);
+  } finally {
+    w.unmount();
+  }
+});

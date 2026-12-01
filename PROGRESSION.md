@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 222/266 (83.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 223/267 (83.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 12/203 (5.9%) |
+| Parcours inventoriés avec parité vérifiée | 13/203 (6.4%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les deux formulaires SSH acceptent plusieurs profils pour une même destination et permettent d’ajouter jusqu’à 500 profils. Chaque entrée garde son propre identifiant.
+Le formulaire SSH protège les modifications lors d’un clic sur l’arrière-plan. Une saisie ramenée à sa valeur initiale permet de fermer le formulaire par ce même clic. La navigation au clavier revient du dernier contrôle au premier.
 
-Le test Vue et les tests Rust soumettent un doublon en 500e position puis un ajout en 501e position. GPUI relit la liste sauvegardée. Compatibility affiche l’erreur dans le formulaire.
+Le test de référence Vue couvre le clic sur l’arrière-plan et les deux sens de tabulation. Les tests des deux interfaces Rust couvrent l’ouverture, le focus, la fermeture et les modifications. Échap maintenu conserve les paramètres ouverts après la fermeture du formulaire.
 
 ## Travail ouvert
 
@@ -95,7 +95,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
 | Layout | 9 | 1 | 1/9 (11%) | Persistent grid; project switching retains sessions |
 | Agent terminals | 9 | 0 | 0/9 (0%) | Detect installed CLIs; project cwd; no invented provider flags |
-| SSH | 13 | 4 | 4/13 (31%) | Host verification, keepalive, explicit reconnect, remote cwd |
+| SSH | 13 | 5 | 5/13 (38%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 13 | 0 | 0/13 (0%) | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
 | Git | 13 | 2 | 2/13 (15%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
@@ -119,7 +119,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [SSH-04](docs/parity/SSH.md) | Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field. | À confirmer | À vérifier |
 | [SSH-05](docs/parity/SSH.md) | Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import. | Oui | Oui |
 | [SSH-06](docs/parity/SSH.md) | Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store. | Oui | Oui |
-| [SSH-07](docs/parity/SSH.md) | Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen. | À confirmer | À vérifier |
+| [SSH-07](docs/parity/SSH.md) | Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen. | Oui | Oui |
 | [SSH-08](docs/parity/SSH.md) | Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server. | Oui | Oui |
 | [SSH-09](docs/parity/SSH.md) | Run Test with a trusted host, unknown key, missing SSH executable and a timeout. Double-click Test, then change the target while the test is running. | À confirmer | À vérifier |
 | [SSH-10](docs/parity/SSH.md) | Open a terminal from a saved host, disconnect, then reconnect. Compare one-click disconnect vs confirmed removal and the temporary reconnect suppression. | À confirmer | À vérifier |

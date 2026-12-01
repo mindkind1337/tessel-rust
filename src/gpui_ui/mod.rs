@@ -880,6 +880,10 @@ impl TesselGpuiRoot {
         let shift = ks.modifiers.shift;
         let alt = ks.modifiers.alt;
         let key = ks.key.as_str();
+        if key == "escape" && event.is_held && self.app.gpui_has_open_modal() {
+            cx.stop_propagation();
+            return;
+        }
         if key == "escape"
             && cx
                 .active_drag()

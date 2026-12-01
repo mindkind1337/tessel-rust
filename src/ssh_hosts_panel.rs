@@ -413,6 +413,23 @@ struct FormState {
     focus_alias_on_open: bool,
 }
 
+impl FormState {
+    fn is_pristine(&self) -> bool {
+        let original = self.original.as_ref().map(|(_, host)| host);
+        let profile = original.and_then(|host| host.profile.as_deref());
+        let alias = profile
+            .map(|p| p.host.as_str())
+            .or_else(|| original.map(|host| host.alias.as_str()))
+            .unwrap_or_default();
+        self.alias == alias
+            && self.folder == original.map_or("", |host| host.folder.as_str())
+            && self.profile == profile.map(Draft::from_profile).unwrap_or_default()
+            && self.persistent_sessions
+                == original.is_none_or(|host| host.persistent_sessions != Some(false))
+            && self.host_daemon == original.is_none_or(|host| host.host_daemon)
+    }
+}
+
 #[derive(Clone, Debug)]
 struct ConfirmRemoveState {
     index: usize,
@@ -797,6 +814,9 @@ impl SshHostsPanel {
         self.update_key_releases(ui, interaction_blocked);
         self.handle_inner_dialog_escape(ui, interaction_blocked);
 
+        let form_was_open = self.form.is_some();
+        let background_blocked =
+            interaction_blocked || form_was_open || self.pending_remove.is_some();
         let mut action =
             self.handle_list_keyboard_nav(ui, list_focus_id, &input, interaction_blocked);
 
@@ -813,7 +833,7 @@ impl SshHostsPanel {
 
         // 3. `.rh-head` (`RemoteHostsSettings.vue:216-244`, `remoteHosts.css:46-68`)
         if let Some(head_act) =
-            self.render_pane_header(ui, panel_id, avail_w, &input, interaction_blocked)
+            self.render_pane_header(ui, panel_id, avail_w, &input, background_blocked)
             && action.is_none()
         {
             action = Some(head_act);
@@ -844,9 +864,14 @@ impl SshHostsPanel {
         //    300 px viewports never overflow.
         if self.form.is_some() {
             ui.add_space(16.0_f32);
-            if let Some(form_act) =
-                self.render_form_dialog(ui, panel_id, avail_w, &input, interaction_blocked)
-                && action.is_none()
+            if let Some(form_act) = self.render_form_dialog(
+                ui,
+                panel_id,
+                avail_w,
+                &input,
+                interaction_blocked,
+                form_was_open,
+            ) && action.is_none()
             {
                 action = Some(form_act);
             }
@@ -877,7 +902,7 @@ impl SshHostsPanel {
                 err,
                 input.loading,
                 input.french,
-                interaction_blocked,
+                background_blocked || self.form.is_some() || self.pending_remove.is_some(),
             ) && action.is_none()
             {
                 action = Some(retry_act);
@@ -890,7 +915,7 @@ impl SshHostsPanel {
             list_focus_id,
             avail_w,
             &input,
-            interaction_blocked,
+            background_blocked || self.form.is_some() || self.pending_remove.is_some(),
         ) && action.is_none()
         {
             action = Some(list_act);
@@ -1144,6 +1169,7 @@ impl SshHostsPanel {
         avail_w: f32,
         input: &SshHostsInput<'_>,
         interaction_blocked: bool,
+        form_was_open: bool,
     ) -> Option<SshHostsAction> {
         let dialog_w = avail_w.min(576.0_f32); // `min(36rem, 100%)` (`remoteHosts.css:219`)
         let pad_x = if dialog_w < 360.0_f32 { 14 } else { 20 };
@@ -1160,10 +1186,29 @@ impl SshHostsPanel {
         let cancel_id = panel_id.with("form-cancel-btn");
         let submit_id = panel_id.with("form-submit-btn");
 
+        if !interaction_blocked {
+            let wrap = ui.memory(|m| {
+                if m.had_focus_last_frame(close_id) {
+                    Some((Modifiers::SHIFT, submit_id))
+                } else if m.had_focus_last_frame(submit_id) {
+                    Some((Modifiers::NONE, close_id))
+                } else {
+                    None
+                }
+            });
+            if let Some((modifiers, next)) = wrap
+                && ui.input_mut(|i| i.consume_key(modifiers, Key::Tab))
+            {
+                ui.memory_mut(|m| {
+                    m.move_focus(egui::FocusDirection::None);
+                    m.request_focus(next);
+                });
+            }
+        }
         let mut close_clicked = false;
         let mut submit_triggered = false;
 
-        ui.allocate_ui_with_layout(
+        let dialog = ui.allocate_ui_with_layout(
             Vec2::new(dialog_w, 0.0_f32),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
@@ -1531,7 +1576,23 @@ impl SshHostsPanel {
             },
         );
 
-        if close_clicked {
+        let press = ui.input(|i| {
+            i.events.iter().find_map(|event| match event {
+                egui::Event::PointerButton {
+                    pressed: true, pos, ..
+                } => Some(*pos),
+                _ => None,
+            })
+        });
+        let backdrop_press = form_was_open
+            && !interaction_blocked
+            && press.is_some_and(|pos| {
+                ui.ctx().layer_id_at(pos) == Some(ui.layer_id())
+                    && !dialog.response.interact_rect.contains(pos)
+            });
+        if close_clicked
+            || (backdrop_press && self.form.as_ref().is_some_and(FormState::is_pristine))
+        {
             self.form = None;
             ui.ctx().request_repaint();
             return None;
@@ -1557,21 +1618,22 @@ impl SshHostsPanel {
                 .original
                 .as_ref()
                 .and_then(|(_, h)| h.profile.as_deref());
-            form.profile.host.clone_from(&form.alias);
+            let mut draft = form.profile.clone();
+            draft.host.clone_from(&form.alias);
             let pasted_endpoint = form.alias.contains("://") || form.alias.contains(':');
-            let candidate = if previous.is_some() || form.profile.has_options() || pasted_endpoint {
-                let profile =
-                    if let Some(p) = previous.filter(|p| Draft::from_profile(p) == form.profile) {
-                        p.clone()
-                    } else {
-                        match form.profile.profile() {
-                            Ok(p) => p,
-                            Err(e) => {
-                                form.error = e.message(input.french).into();
-                                return None;
-                            }
+            let candidate = if previous.is_some() || draft.has_options() || pasted_endpoint {
+                let profile = if let Some(p) = previous.filter(|p| Draft::from_profile(p) == draft)
+                {
+                    p.clone()
+                } else {
+                    match draft.profile() {
+                        Ok(p) => p,
+                        Err(e) => {
+                            form.error = e.message(input.french).into();
+                            return None;
                         }
-                    };
+                    }
+                };
                 let folder = clean_remote_folder(&form.folder);
                 validate_remote_folder(&folder).and_then(|()| {
                     if editing_index.is_none() && existing.len() >= MAX_SSH_HOSTS {
