@@ -16,6 +16,7 @@ pub(crate) mod blocks;
 pub(crate) mod citations;
 pub(crate) mod composer;
 pub(crate) mod images;
+mod local_image;
 mod questions;
 pub use questions::QuestionView;
 
@@ -515,7 +516,11 @@ impl Chat {
                 let row = images::Row::History(self.history.len());
                 let mut text = text;
                 if kind == "userMessage" {
-                    self.gallery.record(row, &item["content"]);
+                    self.gallery.record(
+                        row,
+                        &item["content"],
+                        item["remote"] != true && entry["remote"] != true,
+                    );
                 } else if let Some(tool) = &tool {
                     self.record_tool_images(row, tool, &mut text);
                 }
@@ -2039,6 +2044,52 @@ mod tests {
         assert_eq!(params["model"], "pane-model");
         assert_eq!(params["effort"], "high");
         assert_eq!(params["threadId"], "resumed-thread");
+    }
+
+    #[test]
+    fn codex_path_gallery_reads_original_once_and_keeps_unavailable_references_inert() {
+        use base64::Engine;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("my picture.gif");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
+            .unwrap();
+        std::fs::write(&file, &bytes).unwrap();
+        let url = url::Url::from_file_path(&file).unwrap().to_string();
+        let mut chat = Chat::new(1, dir.path().into());
+        chat.hydrate_history(&json!({"data":[{"item":{"type":"userMessage","id":"msg","content":[
+            {"type":"input_image","image_url":{"url":url}},{"type":"localImage","path":file,"remote":true},{"type":"localImage","path":"missing.gif"}
+        ]}}]}));
+        chat.thread_id = Some("owner".into());
+        chat.turn = Some("turn".into());
+        chat.frame(json!({"method":"item/completed","params":{"threadId":"owner","turnId":"turn","item":{"id":"view","type":"imageView","path":file}}}));
+        let until = Instant::now() + Duration::from_secs(5);
+        loop {
+            chat.poll();
+            let state = chat.gpui_snapshot();
+            if state.images[&1][0].thumbnail.is_some() {
+                assert_eq!(state.images[&0][0].label, "my picture.gif");
+                assert_eq!(state.images[&0][0].thumbnail.as_ref().unwrap().size, [1, 1]);
+                assert!(state.images[&0].iter().skip(1).all(|chip| !chip.available));
+                break;
+            }
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(2));
+        }
+        std::fs::write(&file, b"changed after thumbnail").unwrap();
+        let id = chat.gpui_snapshot().images[&1][0].id;
+        chat.gallery.apply(images::Action::Open(id));
+        loop {
+            chat.poll();
+            if let Some(doc) = chat.gallery.document(id) {
+                let doc = doc.unwrap();
+                assert_eq!(doc.path.file_name().unwrap(), "my picture.gif");
+                assert_eq!(std::fs::read(&doc.path).unwrap(), bytes);
+                break;
+            }
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(2));
+        }
     }
 
     #[test]

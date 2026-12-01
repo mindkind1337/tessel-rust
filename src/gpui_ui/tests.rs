@@ -3948,7 +3948,11 @@ fn check_image_gallery(cx: &mut gpui::TestAppContext, claude: bool) {
             let second = json!({"type":"image","data":"R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOwA=","mimeType":"image/gif"});
             app.inject_claude_frame_for_test(pane,json!({"type":"user","message":{"content":[{"type":"tool_result","content":[image,second]}]}}));
         } else {
-        app.inject_codex_history_for_test(pane,&json!({"data":[{"item":{"id":"fixture","type":"userMessage","content":[{"type":"text","text":"Gallery"},{"type":"image","url":url},{"type":"image","url":url}]}}]}));
+            use base64::Engine;
+            let file = dir.path().join("gallery original.gif");
+            let bytes = base64::engine::general_purpose::STANDARD.decode(url.split_once(',').unwrap().1).unwrap();
+            std::fs::write(&file, bytes).unwrap();
+            app.inject_codex_history_for_test(pane,&json!({"data":[{"item":{"id":"fixture","type":"userMessage","content":[{"type":"text","text":"Gallery"},{"type":"localImage","path":file},{"type":"image","url":url}]}}]}));
         }
         root
     });

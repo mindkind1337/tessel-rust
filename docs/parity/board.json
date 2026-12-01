@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 23,
     "Review": 17,
-    "Done": 246
+    "Done": 247
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-259-659267",
-      "title": "Ouvrir les images locales référencées par chemin dans la galerie, avec contrôle du fichier ouvert et tests des chemins réseau et des liens"
+      "id": "task-260-59363",
+      "title": "Restaurer les messages Claude et leurs pièces jointes depuis le transcript du profil et de la session choisis, avec pagination et tests de reprise"
     },
     {
       "state": "Doing",

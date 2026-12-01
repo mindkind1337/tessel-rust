@@ -103,7 +103,10 @@ pub enum CodexImages<'a> {
         data: &'a str,
         name: Option<&'a str>,
     },
-    Path(&'a str),
+    Path {
+        path: &'a str,
+        remote: bool,
+    },
 }
 impl<'a> CodexImages<'a> {
     pub fn from_item(item: &'a Value) -> Option<Self> {
@@ -131,13 +134,19 @@ impl<'a> CodexImages<'a> {
                             .and_then(|p| p.rsplit(['/', '\\']).next())
                             .filter(|s| !s.is_empty()),
                     }),
-                    None => path.map(Self::Path),
+                    None => path.map(|path| Self::Path {
+                        path,
+                        remote: item["remote"] == true,
+                    }),
                 }
             }
             "imageView" => item["path"]
                 .as_str()
                 .filter(|p| !p.is_empty())
-                .map(Self::Path),
+                .map(|path| Self::Path {
+                    path,
+                    remote: item["remote"] == true,
+                }),
             _ => None,
         }
     }
@@ -174,6 +183,14 @@ impl<'a> CodexImages<'a> {
         text
     }
 }
+enum ThumbnailSource {
+    Embedded(Arc<str>),
+    Local(std::path::PathBuf),
+}
+struct LoadedThumbnail {
+    pixels: Pixels,
+    local_data: Option<Arc<str>>,
+}
 #[derive(Default)]
 pub struct Gallery {
     rows: BTreeMap<Row, Vec<Image>>,
@@ -181,8 +198,8 @@ pub struct Gallery {
     pub viewer: Option<Viewer>,
     pub tab_request: Option<u64>,
     pending: Option<crate::native_connection::Pending<Pixels>>,
-    thumbnails: std::collections::VecDeque<(u64, Arc<str>)>,
-    loading_thumb: Option<crate::native_connection::Pending<Pixels>>,
+    thumbnails: std::collections::VecDeque<(u64, ThumbnailSource)>,
+    loading_thumb: Option<crate::native_connection::Pending<LoadedThumbnail>>,
     scheduled: usize,
 }
 pub(crate) fn show_chips(ui: &mut egui::Ui, images: &[Chip]) -> Option<Action> {
@@ -206,7 +223,7 @@ pub(crate) fn show_chips(ui: &mut egui::Ui, images: &[Chip]) -> Option<Action> {
 }
 
 impl Gallery {
-    pub fn record(&mut self, position: Row, content: &Value) {
+    pub fn record(&mut self, position: Row, content: &Value, local_paths: bool) {
         let Some(parts) = content.as_array() else {
             return;
         };
@@ -234,20 +251,35 @@ impl Gallery {
                 })
                 .map(Arc::<str>::from);
             self.retained_bytes += data.as_ref().map_or(0, |d| d.len());
-            let name = part["path"]
-                .as_str()
-                .and_then(|s| s.rsplit(['/', '\\']).next())
-                .filter(|s| !s.is_empty());
+            let local_path = if data.is_none() && local_paths && part["remote"] != true {
+                url.or_else(|| part["path"].as_str())
+                    .and_then(super::local_image::path)
+            } else {
+                None
+            };
+            let name = local_path
+                .as_deref()
+                .and_then(|p| p.file_name()?.to_str())
+                .or_else(|| {
+                    part["path"]
+                        .as_str()
+                        .and_then(|s| s.rsplit(['/', '\\']).next())
+                        .filter(|s| !s.is_empty())
+                });
             let label = name
                 .map(|s| s.chars().take(160).collect())
                 .unwrap_or_else(|| format!("Image #{}", images.len() + 1));
             let id = super::next_input_id();
-            let thumbnail_scheduled = data.is_some() && self.scheduled < 256;
-            if let Some(bytes) = &data
+            let source = data
+                .clone()
+                .map(ThumbnailSource::Embedded)
+                .or_else(|| local_path.map(ThumbnailSource::Local));
+            let thumbnail_scheduled = source.is_some() && self.scheduled < 256;
+            if let Some(source) = source
                 && thumbnail_scheduled
             {
                 self.scheduled += 1;
-                self.thumbnails.push_back((id, bytes.clone()));
+                self.thumbnails.push_back((id, source));
             }
             images.push(Image {
                 thumbnail_scheduled,
@@ -356,7 +388,7 @@ impl Gallery {
                 serde_json::json!({"type":"image","url":url,"path":source_name.unwrap_or(&name)}),
             );
         }
-        self.record(position, &Value::Array(normalized));
+        self.record(position, &Value::Array(normalized), false);
         skipped
     }
 
@@ -379,8 +411,12 @@ impl Gallery {
             CodexImages::Generated { data, name } => {
                 self.record_inline(row, std::iter::once(Some((None, *data, *name))))
             }
-            CodexImages::Path(path) => {
-                self.record(row, &serde_json::json!([{"type":"localImage","path":path}]));
+            CodexImages::Path { path, remote } => {
+                self.record(
+                    row,
+                    &serde_json::json!([{"type":"localImage","path":path}]),
+                    !remote,
+                );
                 0
             }
         }
@@ -539,16 +575,49 @@ impl Gallery {
         {
             self.loading_thumb = None;
             if let Ok(p) = done
-                && let Some(img) = self.rows.values_mut().flatten().find(|i| i.chip.id == p.id)
+                && let Some(img) = self
+                    .rows
+                    .values_mut()
+                    .flatten()
+                    .find(|i| i.chip.id == p.pixels.id)
             {
-                img.chip.thumbnail = Some(Arc::new(p));
+                if let Some(data) = p.local_data {
+                    if data.len() > 16 * 1024 * 1024 - self.retained_bytes {
+                        return true;
+                    }
+                    self.retained_bytes += data.len();
+                    img.data = Some(data);
+                    img.chip.available = true;
+                }
+                img.chip.thumbnail = Some(Arc::new(p.pixels));
+                if let Some(viewer) = &mut self.viewer
+                    && let Some(row) = self
+                        .rows
+                        .values()
+                        .find(|row| row.iter().any(|i| i.chip.id == viewer.chip.id))
+                {
+                    let mut available = row.iter().filter(|i| i.chip.available);
+                    if let Some(index) = available.position(|i| i.chip.id == viewer.chip.id) {
+                        viewer.position = index + 1;
+                        viewer.count = viewer.position + available.count();
+                    }
+                }
                 changed = true;
             }
         }
         if self.loading_thumb.is_none()
-            && let Some((id, data)) = self.thumbnails.pop_front()
+            && let Some((id, source)) = self.thumbnails.pop_front()
         {
             self.loading_thumb = crate::native_connection::Pending::start(move || {
+                let (data, local_data) = match source {
+                    ThumbnailSource::Embedded(data) => (data, None),
+                    ThumbnailSource::Local(path) => {
+                        let data: Arc<str> = super::local_image::read(&path)
+                            .ok_or("Unreadable image")?
+                            .into();
+                        (data.clone(), Some(data))
+                    }
+                };
                 let original =
                     crate::markdown_preview::embedded_image(&data).ok_or("Unreadable image")?;
                 let [w, h] = original.size;
@@ -563,12 +632,15 @@ impl Gallery {
                         small.push(original[(x * w / size[0], y * h / size[1])]);
                     }
                 }
-                Ok(Pixels {
-                    id,
-                    size,
-                    decoded: egui::ColorImage::new(size, small),
-                    native: OnceLock::new(),
-                    texture: OnceLock::new(),
+                Ok(LoadedThumbnail {
+                    local_data,
+                    pixels: Pixels {
+                        id,
+                        size,
+                        decoded: egui::ColorImage::new(size, small),
+                        native: OnceLock::new(),
+                        texture: OnceLock::new(),
+                    },
                 })
             })
             .ok();

@@ -30,3 +30,26 @@ for (const [item, caption, name] of [
   assert.equal(result.images[0].dataUrl, 'data:image/gif;base64,'+data)
 }
 console.log('Vue Codex reference: three original images, captions and names verified.')
+
+const {mkdtemp, writeFile, rm} = await import('node:fs/promises')
+const {tmpdir} = await import('node:os')
+const {imageFromUrl, noteAttachments, resolveHistoryAttachments, localPath} =
+  await import(new URL('historyAttachments.js', reference))
+const dir = await mkdtemp(resolve(tmpdir(), 'tessel-gallery-reference-'))
+try {
+  const file = resolve(dir, 'my picture.gif')
+  await writeFile(file, Buffer.from(data, 'base64'))
+  const fileUrl = pathToFileURL(file).href
+  const event = noteAttachments({type:'user', text:''}, [imageFromUrl(fileUrl)])
+  resolveHistoryAttachments([event])
+  assert.equal(event.images[0].dataUrl, 'data:image/gif;base64,'+data)
+  assert.equal(event.images[0].name, 'my picture.gif')
+  assert.equal(localPath('//example.invalid/share/photo.gif'),null)
+  const remote = noteAttachments({type:'user',text:''},[imageFromUrl(fileUrl)])
+  resolveHistoryAttachments([remote], undefined, {local:false})
+  assert.equal(remote.images[0].remote,true)
+  assert.equal(remote.images[0].dataUrl,undefined)
+  console.log('Vue reference: local bytes and file URL verified; host path stays remote.')
+} finally {
+  await rm(dir,{recursive:true,force:true})
+}
