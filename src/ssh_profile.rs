@@ -348,6 +348,23 @@ pub struct Draft {
 }
 
 impl Draft {
+    /// Expand the host input on blur, preserving separately typed connection options.
+    pub fn expand_endpoint(&mut self, input: &mut String) {
+        let Some(parsed) = parse_input(input).filter(|parsed| !parsed.invalid_port) else {
+            return;
+        };
+        *input = parsed.host;
+        self.username = clean_text(&self.username);
+        if self.username.is_empty() {
+            self.username = parsed.username.unwrap_or_default();
+        }
+        if matches!(self.port.trim(), "" | "22")
+            && let Some(port) = parsed.port
+        {
+            self.port = port.to_string();
+        }
+    }
+
     pub fn from_profile(p: &Profile) -> Self {
         Self {
             label: p.label.clone(),

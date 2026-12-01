@@ -1426,6 +1426,35 @@ fn settings_search_edits_matching_rows_across_pages(cx: &mut gpui::TestAppContex
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn ssh_settings_tab_expands_endpoint_before_save(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::OpenSettingsPage("ssh".into()));
+        root.app.apply_gpui_action(GpuiAction::SetSshDraft {
+            alias: "deploy@server:2222".into(),
+            folder: String::new(),
+        });
+        root
+    });
+    cx.refresh().unwrap();
+    view.update(cx, |root, window, cx| {
+        root.set_focus_input(super::FocusInputTarget::SshAlias, window, cx);
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "tab");
+    view.update(cx, |root, _, _| {
+        assert_eq!(root.focus_input, super::FocusInputTarget::SshFolder);
+        assert_eq!(root.app.gpui_extra.new_ssh_alias, "server");
+        assert_eq!(root.app.gpui_extra.ssh_profile_draft.username, "deploy");
+        assert_eq!(root.app.gpui_extra.ssh_profile_draft.port, "2222");
+    })
+    .unwrap();
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn ssh_settings_mouse_edit_and_cancel_restore_add_form(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let view = cx.add_window(|_, cx| {

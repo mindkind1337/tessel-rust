@@ -1308,6 +1308,7 @@ pub(crate) enum GpuiAction {
         folder: String,
     },
     SetSshProfileField(crate::ssh_profile::Field, String),
+    NormalizeSshEndpoint,
     ToggleSshAdvanced,
     ImportSshConfig,
     SshRow(usize, crate::workspace::Host, SshRowCommand),
@@ -2235,6 +2236,40 @@ impl Tessel {
             _ => return None,
         };
         Some(((self.gpui_extra.modal_input_generation, target), text))
+    }
+
+    pub(crate) fn next_ssh_field(
+        &self,
+        current: GpuiFocusTarget,
+        reverse: bool,
+    ) -> Option<GpuiFocusTarget> {
+        use crate::ssh_profile::Field::*;
+        use GpuiFocusTarget::{SshAlias, SshFolder, SshProfile};
+        if self.overlay != Some(Overlay::Settings) || self.current_settings_page_id() != "ssh" {
+            return None;
+        }
+        let fields = [
+            SshAlias,
+            SshFolder,
+            SshProfile(Label),
+            SshProfile(Username),
+            SshProfile(Port),
+            SshProfile(IdentityFile),
+            SshProfile(ProxyCommand),
+            SshProfile(JumpHost),
+        ];
+        let visible = if self.gpui_extra.ssh_advanced_open {
+            &fields[..]
+        } else {
+            &fields[..6]
+        };
+        let index = visible.iter().position(|target| *target == current)?;
+        let next = if reverse {
+            index.checked_sub(1)?
+        } else {
+            index + 1
+        };
+        visible.get(next).copied()
     }
 
     pub(crate) fn gpui_dismiss_inner_overlay(&mut self) -> bool {
@@ -7899,6 +7934,22 @@ impl Tessel {
             GpuiAction::SetSshProfileField(field, value) => {
                 self.gpui_extra.ssh_profile_draft.set_field(field, value);
                 self.host_notice = None;
+            }
+            GpuiAction::NormalizeSshEndpoint => {
+                if self
+                    .gpui_extra
+                    .editing_ssh
+                    .as_ref()
+                    .is_some_and(|(_, old)| {
+                        old.profile.is_none() && old.alias == self.gpui_extra.new_ssh_alias
+                    })
+                {
+                    return;
+                }
+
+                self.gpui_extra
+                    .ssh_profile_draft
+                    .expand_endpoint(&mut self.gpui_extra.new_ssh_alias);
             }
             GpuiAction::ToggleSshAdvanced => {
                 self.gpui_extra.ssh_advanced_open = !self.gpui_extra.ssh_advanced_open;

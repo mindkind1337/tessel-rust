@@ -865,11 +865,22 @@ fn add_and_edit_flows_and_vue_same_error_resubmit_regression_proof() {
     // `Save` keeps the form & draft open until backend persistence succeeds (`cancel_dialogs()`),
     // so a disk/limit error reported via `set_form_error(String)` preserves the user's draft!
     assert!(panel.is_form_open());
+    let expected = |folder: &str| {
+        let mut spec = SshHostSpec::new("gamma", folder);
+        spec.profile = Some(Box::new(ssh_profile::Profile {
+            host: "gamma".into(),
+            config_host: "gamma".into(),
+            username: "deploy".into(),
+            label: "deploy@gamma".into(),
+            ..Default::default()
+        }));
+        spec
+    };
     assert_eq!(
         act_saved,
         Some(SshHostsAction::Save {
             original: None,
-            replacement: SshHostSpec::new("deploy@gamma", "/srv/..notes"),
+            replacement: expected("/srv/..notes"),
         })
     );
 
@@ -889,7 +900,8 @@ fn add_and_edit_flows_and_vue_same_error_resubmit_regression_proof() {
         &shapes_backend_err1,
         "Workspace exceeds 4 MiB; previous settings retained"
     ));
-    assert!(has_painted_substring(&shapes_backend_err1, "deploy@gamma"));
+    assert!(has_painted_substring(&shapes_backend_err1, "gamma"));
+    assert!(has_painted_substring(&shapes_backend_err1, "deploy"));
     assert!(has_painted_substring(&shapes_backend_err1, "/srv/..notes"));
 
     // User edits folder (`-2`), clearing the backend error, submits again, and backend fails with
@@ -930,7 +942,7 @@ fn add_and_edit_flows_and_vue_same_error_resubmit_regression_proof() {
         act_saved_retry,
         Some(SshHostsAction::Save {
             original: None,
-            replacement: SshHostSpec::new("deploy@gamma", "/srv/..notes-2"),
+            replacement: expected("/srv/..notes-2"),
         })
     );
     assert!(panel.is_form_open());

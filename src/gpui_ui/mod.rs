@@ -446,6 +446,9 @@ impl TesselGpuiRoot {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.focus_input == FocusInputTarget::SshAlias && target != self.focus_input {
+            self.app.apply_gpui_action(GpuiAction::NormalizeSshEndpoint);
+        }
         self.focus_input = target;
         window.focus(&self.focus_handle, cx);
         cx.notify();
@@ -1254,6 +1257,16 @@ impl TesselGpuiRoot {
         }
         if self.app.gpui_has_open_modal() {
             let modal_target = self.focus_input;
+            if key == "tab"
+                && !ctrl
+                && !alt
+                && let Some(next) = self.app.next_ssh_field(modal_target, shift)
+            {
+                self.set_focus_input(next, window, cx);
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
             if !matches!(
                 modal_target,
                 FocusInputTarget::None | FocusInputTarget::Terminal(_)

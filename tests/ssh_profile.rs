@@ -196,3 +196,25 @@ fn native_form_fields_build_a_profile_and_preserve_invalid_input() {
     assert!(Error::PortInvalid.message(false).contains("65535"));
     assert_eq!(draft.field(Field::Port), "70000");
 }
+
+#[test]
+fn leaving_host_field_expands_valid_endpoints_and_preserves_invalid_drafts() {
+    let mut draft = Draft::default();
+    let mut host = "ssh://deploy@example:2222".to_owned();
+    draft.expand_endpoint(&mut host);
+    assert_eq!(
+        (host.as_str(), draft.username.as_str(), draft.port.as_str()),
+        ("example", "deploy", "2222")
+    );
+    host = "other@example:42".into();
+    draft.expand_endpoint(&mut host);
+    assert_eq!(
+        (host.as_str(), draft.username.as_str(), draft.port.as_str()),
+        ("example", "deploy", "2222")
+    );
+    host = "example:70000".into();
+    let previous = draft.clone();
+    draft.expand_endpoint(&mut host);
+    assert_eq!(host, "example:70000");
+    assert_eq!(draft, previous);
+}

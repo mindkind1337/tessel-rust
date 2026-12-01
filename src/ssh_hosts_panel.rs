@@ -1296,6 +1296,13 @@ impl SshHostsPanel {
                                         .interactive(!interaction_blocked)
                                         .hint_text(alias_placeholder(input.french)),
                                 );
+                                if alias_resp.lost_focus()
+                                    && !form.original.as_ref().is_some_and(|(_, old)| {
+                                        old.profile.is_none() && old.alias == form.alias
+                                    })
+                                {
+                                    form.profile.expand_endpoint(&mut form.alias);
+                                }
                                 alias_resp.widget_info(|| {
                                     WidgetInfo::labeled(
                                         WidgetType::TextEdit,
@@ -1351,11 +1358,7 @@ impl SshHostsPanel {
                                 let adv_label = if input.french { "Avancé" } else { "Advanced" };
                                 let adv_header = format!(
                                     "{} {adv_label}",
-                                    if form.advanced_open {
-                                        "▾"
-                                    } else {
-                                        "▸"
-                                    }
+                                    if form.advanced_open { "▾" } else { "▸" }
                                 );
                                 if ui
                                     .add_enabled(
