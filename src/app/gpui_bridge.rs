@@ -787,6 +787,7 @@ pub(crate) struct GpuiModalsSnapshot {
     pub add_folder_name: String,
     pub add_ssh_targets: Vec<(String, String)>,
     pub add_ssh_entries: Vec<String>,
+    pub add_ssh_verified: bool,
     pub add_ssh_browsing: bool,
     pub add_ssh_selected: String,
     pub add_ssh_remote_dir: String,
@@ -4375,12 +4376,11 @@ impl Tessel {
 
         let projects: Vec<GpuiProjectItem> = self
             .state
-            .projects
-            .iter()
-            .map(|p| {
-                let summary = self.worktree_state.summary(p.id);
+            .sidebar_projects()
+            .map(|(id, name, path_display)| {
+                let summary = self.worktree_state.summary(id);
                 let git_branch = summary.map(|s| s.branch.clone()).filter(|b| !b.is_empty());
-                let wt_prefs = self.state.project_worktrees.get(&p.id);
+                let wt_prefs = self.state.project_worktrees.get(&id);
                 let shown_set: std::collections::HashSet<&str> = wt_prefs
                     .map(|wp| wp.shown_worktrees.iter().map(String::as_str).collect())
                     .unwrap_or_default();
@@ -4392,7 +4392,7 @@ impl Tessel {
                     for wt in s.worktrees.iter().filter(|wt| !wt.is_primary) {
                         secondary_worktrees.push((wt.branch.clone(), wt.path.clone()));
                         let has_open_pane = self.sessions.iter().any(|sess| {
-                            sess.project == Some(p.id)
+                            sess.project == Some(id)
                                 && sess
                                     .worktree
                                     .as_ref()
@@ -4416,7 +4416,7 @@ impl Tessel {
                 let mut running_agents = 0usize;
                 let mut waiting_agents = 0usize;
                 let mut sessions = Vec::new();
-                for s in self.sessions.iter().filter(|s| s.project == Some(p.id)) {
+                for s in self.sessions.iter().filter(|s| s.project == Some(id)) {
                     sess_count += 1;
                     if self.session_is_running_agent(s.id) {
                         running_agents += 1;
@@ -4431,12 +4431,12 @@ impl Tessel {
                     }
                 }
                 GpuiProjectItem {
-                    id: p.id,
-                    name: p.name.clone(),
-                    initials: project_initials(&p.name),
-                    path_display: p.path.to_string_lossy().into_owned(),
-                    group_name: self.state.project_groups.get(&p.id).cloned(),
-                    active: self.state.active_project == Some(p.id),
+                    id,
+                    name: name.to_owned(),
+                    initials: project_initials(name),
+                    path_display,
+                    group_name: self.state.project_groups.get(&id).cloned(),
+                    active: self.state.active_project == Some(id),
                     git_branch,
                     session_count: sess_count,
                     running_agents,
@@ -4554,7 +4554,10 @@ impl Tessel {
             #[cfg(windows)]
             View::EmptyBrowserGrid => GpuiCenterMode::EmptyProjectLauncher,
             _ => {
-                if self.state.projects.is_empty() && project_session_ids.is_empty() {
+                if self.state.projects.is_empty()
+                    && self.state.remote_projects.is_empty()
+                    && project_session_ids.is_empty()
+                {
                     GpuiCenterMode::NoProjectsWelcome
                 } else if project_session_ids.is_empty() {
                     GpuiCenterMode::EmptyProjectLauncher
@@ -5998,7 +6001,9 @@ impl Tessel {
                 .projects
                 .iter()
                 .find(|p| p.id == pid)
-                .map_or("project", |p| p.name.as_str());
+                .map(|p| p.name.as_str())
+                .or_else(|| self.state.remote_project(pid).map(|p| p.name.as_str()))
+                .unwrap_or("project");
             Some(GpuiConfirmModalSnapshot {
                 title: tr("Remove project from Tessel?").into(),
                 body: format!("{p_name} — {}", tr("Files on disk will not be deleted.")),
@@ -6128,6 +6133,7 @@ impl Tessel {
             add_folder_name,
             add_ssh_targets: self.ssh_project_targets(),
             add_ssh_entries: self.dialogs_toolbar_ui.ssh_remote_entries.clone(),
+            add_ssh_verified: self.dialogs_toolbar_ui.verified_ssh_root().is_some(),
             add_ssh_browsing: self.dialogs_toolbar_ui.browsing(),
             add_ssh_selected: self.dialogs_toolbar_ui.ssh_selected_target.clone(),
             add_ssh_remote_dir: self.dialogs_toolbar_ui.ssh_remote_dir.clone(),
@@ -9247,9 +9253,9 @@ impl Tessel {
                 if let Some((pid, draft, _)) = self.rename_project_modal.take() {
                     let trimmed = draft.trim();
                     if !trimmed.is_empty()
-                        && let Some(p) = self.state.projects.iter_mut().find(|p| p.id == pid)
+                        && let Some(name) = self.state.project_name_mut(pid)
                     {
-                        p.name = trimmed.to_owned();
+                        *name = trimmed.to_owned();
                         self.save();
                     }
                 } else if let Some(ra) = self.rename_agent.take() {

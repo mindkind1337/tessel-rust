@@ -269,6 +269,35 @@ impl RemotePanel {
         }
     }
 
+    pub(crate) fn open_project_root(
+        &mut self,
+        index: usize,
+        host: &Host,
+        root: &str,
+    ) -> Result<(), String> {
+        if self.host.as_ref() == Some(host)
+            && self.root == root
+            && (!self.path.is_empty() || self.busy())
+        {
+            return Ok(());
+        }
+        if self.busy() || self.needs_close_confirmation() {
+            return Err("Finish the current remote file operation or save your edits before switching folders.".into());
+        }
+        let next = Self {
+            selected: index,
+            host: Some(host.clone()),
+            root: root.to_owned(),
+            profile: self.profile.take(),
+            #[cfg(feature = "visual-test")]
+            fixture_mode: self.fixture_mode,
+            ..Self::default()
+        };
+        *self = next;
+        self.request(Action::List(String::new()));
+        Ok(())
+    }
+
     pub fn needs_close_confirmation(&self) -> bool {
         self.pending.is_some() || self.document.as_ref().is_some_and(RemoteDocument::dirty)
     }
@@ -1256,6 +1285,24 @@ mod tests {
         assert!(sender.send(Err("late reply".into())).is_err());
         assert_eq!(panel.profile, Some(profile));
     }
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn remote_project_files_selects_the_root_and_keeps_unsaved_edits() {
+        let mut panel = RemotePanel::fixture();
+        let host = panel.host.clone().unwrap();
+        panel.open_project_root(3, &host, "/other/root").unwrap();
+        assert_eq!(panel.selected, 3);
+        assert_eq!(panel.root, "/other/root");
+        assert_eq!(panel.host.as_ref().unwrap().folder, "/demo");
+        assert!(panel.document.is_none());
+        let mut editing = RemotePanel::text_fixture();
+        editing.document.as_mut().unwrap().text = Some("unsaved".into());
+        let root_before = editing.root.clone();
+        assert!(editing.open_project_root(3, &host, "/other/root").is_err());
+        assert_eq!(editing.root, root_before);
+        assert_eq!(editing.document.unwrap().text.as_deref(), Some("unsaved"));
+    }
+
     #[cfg(feature = "visual-test")]
     #[test]
     fn remote_image_right_click_opens_compatibility_popup() {

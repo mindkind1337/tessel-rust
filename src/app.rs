@@ -3449,6 +3449,28 @@ impl Tessel {
         worktree: Option<workspace::SavedWorktree>,
         start: SessionStart<'_>,
     ) -> Option<u64> {
+        let launch = if let Some(remote) = project_id.and_then(|id| self.state.remote_project(id)) {
+            match launch {
+                Launch::Shell => {
+                    let Some(target) = crate::launch::SshLaunch::from_saved_target(
+                        &self.state.hosts,
+                        &remote.target_id,
+                        &remote.root,
+                    ) else {
+                        self.error = tr("Select a saved SSH host.").into();
+                        return None;
+                    };
+                    Launch::Ssh(target)
+                }
+                Launch::Ssh(_) => launch,
+                _ => {
+                    self.error = tr("Native agent launch for SSH projects is unavailable.").into();
+                    return None;
+                }
+            }
+        } else {
+            launch
+        };
         let (directory, resume) = match start {
             SessionStart::Project => (None, None),
             SessionStart::Directory(path) => (Some(path), None),
@@ -4255,14 +4277,21 @@ impl Tessel {
 
     fn cycle_workspace(&mut self, step: i32) {
         let initial = usize::from(self.state.initial_workspace_name.is_some());
-        let len = self.state.projects.len() + initial;
+        let project_ids: Vec<_> = self
+            .state
+            .projects
+            .iter()
+            .map(|p| p.id)
+            .chain(self.state.remote_projects.iter().map(|p| p.id))
+            .collect();
+        let len = project_ids.len() + initial;
         if len == 0 {
             return;
         }
         let current = self
             .state
             .active_project
-            .and_then(|id| self.state.projects.iter().position(|p| p.id == id))
+            .and_then(|id| project_ids.iter().position(|p| *p == id))
             .map(|idx| idx + initial)
             .or_else(|| (initial == 1).then_some(0));
         let next_idx = match current {
@@ -4285,7 +4314,7 @@ impl Tessel {
                 self.save();
             }
         } else {
-            self.select_workspace_project(self.state.projects[next_idx - initial].id);
+            self.select_workspace_project(project_ids[next_idx - initial]);
         }
     }
 
@@ -4352,7 +4381,8 @@ impl Tessel {
 
     fn select_workspace_project(&mut self, id: u64) {
         if self.state.active_project == Some(id)
-            || !self.state.projects.iter().any(|project| project.id == id)
+            || (!self.state.projects.iter().any(|project| project.id == id)
+                && self.state.remote_project(id).is_none())
         {
             return;
         }
@@ -5179,7 +5209,7 @@ impl Tessel {
             "task:new" => self.open_new_task(),
             "settings" => self.overlay = Some(Overlay::Settings),
             "help" => self.open_help(),
-            "remote" => self.view = View::Remote,
+            "remote" => self.show_remote_files(),
             "share" => {
                 self.share.tab = crate::share_panel::DialogTab::Share;
                 self.overlay = Some(Overlay::Share);
@@ -5550,16 +5580,15 @@ impl Tessel {
         };
         let projects: Vec<_> = self
             .state
-            .projects
-            .iter()
-            .map(|p| ProjectEntry {
-                id: p.id,
-                name: p.name.clone(),
-                path: p.path.display().to_string(),
+            .sidebar_projects()
+            .map(|(id, name, path)| ProjectEntry {
+                id,
+                name: name.to_owned(),
+                path,
                 sessions: self
                     .sessions
                     .iter()
-                    .filter(|s| s.project == Some(p.id))
+                    .filter(|s| s.project == Some(id))
                     .map(&entry)
                     .collect(),
             })
@@ -5899,7 +5928,10 @@ impl Tessel {
                 return;
             }
             Some(ProjectAction::SelectProject(project)) => {
-                if project.is_some_and(|id| !self.state.projects.iter().any(|p| p.id == id)) {
+                if project.is_some_and(|id| {
+                    !self.state.projects.iter().any(|p| p.id == id)
+                        && self.state.remote_project(id).is_none()
+                }) {
                     return;
                 }
                 self.view = View::Work;
@@ -5930,14 +5962,15 @@ impl Tessel {
                 project
             }
             Some(ProjectAction::RenameProject(id)) => {
-                if let Some(proj) = self.state.projects.iter().find(|p| p.id == id) {
-                    self.rename_project_modal = Some((id, proj.name.clone(), false));
+                if let Some(name) = self.state.project_name_mut(id) {
+                    self.rename_project_modal = Some((id, name.clone(), false));
                 }
                 return;
             }
             Some(ProjectAction::RemoveProject(id)) => {
                 if self.state.general_prefs.confirm_delete_workspace
-                    && self.state.projects.iter().any(|p| p.id == id)
+                    && (self.state.projects.iter().any(|p| p.id == id)
+                        || self.state.remote_project(id).is_some())
                 {
                     self.pending_remove_project = Some(id);
                     return;
@@ -6054,10 +6087,13 @@ impl Tessel {
         self.save();
     }
     fn remove_project_immediate(&mut self, id: u64) {
-        let Some(pos) = self.state.projects.iter().position(|p| p.id == id) else {
+        if let Some(pos) = self.state.projects.iter().position(|p| p.id == id) {
+            self.state.projects.remove(pos);
+        } else if let Some(pos) = self.state.remote_projects.iter().position(|p| p.id == id) {
+            self.state.remote_projects.remove(pos);
+        } else {
             return;
-        };
-        self.state.projects.remove(pos);
+        }
         #[cfg(windows)]
         {
             self.background_browsers.remove(&Some(id));
@@ -6080,7 +6116,12 @@ impl Tessel {
             self.remove_session(sid);
         }
         if self.state.active_project == Some(id) {
-            self.state.active_project = self.state.projects.first().map(|p| p.id);
+            self.state.active_project = self
+                .state
+                .projects
+                .first()
+                .map(|p| p.id)
+                .or_else(|| self.state.remote_projects.first().map(|p| p.id));
             self.refresh_project();
         }
         self.save();
@@ -6575,7 +6616,40 @@ impl Tessel {
             self.error = error.to_string();
         }
     }
+    fn show_remote_files(&mut self) {
+        if let Some(project) = self
+            .state
+            .active_project
+            .and_then(|id| self.state.remote_project(id))
+        {
+            let Some((index, host)) = self
+                .state
+                .hosts
+                .iter()
+                .enumerate()
+                .find(|(_, h)| h.identity() == project.target_id)
+            else {
+                self.error = tr("The saved SSH host for this project is unavailable.").into();
+                return;
+            };
+            if let Err(error) = self.remote.open_project_root(index, host, &project.root) {
+                self.error = tr(&error).into();
+                return;
+            }
+        }
+        self.view = View::Remote;
+    }
     fn toggle_right_tool(&mut self, tab: RightTab) {
+        if tab == RightTab::Files
+            && self
+                .state
+                .active_project
+                .and_then(|id| self.state.remote_project(id))
+                .is_some()
+        {
+            self.show_remote_files();
+            return;
+        }
         #[cfg(windows)]
         if self.selected_side_browser.take().is_some() {
             self.side_browser_history.clear();
@@ -13479,9 +13553,9 @@ impl Tessel {
                 let trimmed = draft.trim();
                 if !trimmed.is_empty()
                     && !trimmed.chars().any(char::is_control)
-                    && let Some(proj) = self.state.projects.iter_mut().find(|p| p.id == project_id)
+                    && let Some(name) = self.state.project_name_mut(project_id)
                 {
-                    proj.name = trimmed.to_owned();
+                    *name = trimmed.to_owned();
                     self.save();
                 }
                 self.rename_project_modal = None;
@@ -13545,7 +13619,12 @@ impl Tessel {
                 .projects
                 .iter()
                 .find(|p| p.id == project_id)
-                .map(|p| format!("{} — {}", p.name, p.path.display()));
+                .map(|p| format!("{} — {}", p.name, p.path.display()))
+                .or_else(|| {
+                    self.state
+                        .remote_project(project_id)
+                        .map(|p| format!("{} — {}", p.name, p.root))
+                });
             if let Some(info_line) = info {
                 let mut confirm = false;
                 let mut cancel = false;
@@ -14927,6 +15006,33 @@ impl Tessel {
                 ui.start_ssh_listing(remote_dir, move |cancelled| {
                     crate::remote::browse_folders(host, cancelled)
                 });
+            }
+            DialogsToolbarAction::AddRemoteProject { target_id, root } => {
+                let ui = &self.dialogs_toolbar_ui;
+                if !ui.add_project_open
+                    || ui.add_tab != crate::dialogs_toolbar_ui::AddProjectTab::SshRemote
+                    || ui.ssh_selected_target != target_id
+                    || ui.verified_ssh_root() != Some(root.as_str())
+                {
+                    return;
+                }
+                self.capture_runtime_state();
+                let mut next = self.state.clone();
+                let result = next.add_remote_project(&target_id, &root).and_then(|_| {
+                    self.store
+                        .as_ref()
+                        .ok_or("Workspace storage is unavailable.")?
+                        .save(&next)
+                });
+                if let Err(error) = result {
+                    self.dialogs_toolbar_ui.add_error = error;
+                    return;
+                }
+                self.state = next;
+                self.dialogs_toolbar_ui.add_project_open = false;
+                self.dialogs_toolbar_ui.clear_ssh_listing();
+                self.view = View::Work;
+                self.refresh_project();
             }
             DialogsToolbarAction::OpenSshWorkspace {
                 target_id,
@@ -17402,6 +17508,78 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn remote_project_picker_persists_only_the_verified_folder_and_restores_the_sidebar() {
+        use crate::dialogs_toolbar_ui::{AddProjectTab, DialogsToolbarAction};
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let host = workspace::Host {
+            alias: "fixture-box".into(),
+            folder: "/home/user".into(),
+            ..Default::default()
+        };
+        let target_id = host.identity().into_owned();
+        let open = || Tessel::new_for_gpui_in_dir(Some(dir.path().into()), false, || {});
+        let mut app = open();
+        app.state.hosts = vec![host.clone()];
+        app.open_add_project_modal();
+        app.dialogs_toolbar_ui.add_tab = AddProjectTab::SshRemote;
+        let add = |root: &str| DialogsToolbarAction::AddRemoteProject {
+            target_id: target_id.clone(),
+            root: root.into(),
+        };
+        app.handle_dialogs_toolbar_action(&ctx, add("/unverified"));
+        assert!(app.state.remote_projects.is_empty());
+        app.dialogs_toolbar_ui
+            .start_ssh_listing("~/reports".into(), |_| {
+                Ok(("/home/user/reports".into(), vec![]))
+            });
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !app.dialogs_toolbar_ui.poll_ssh_listing() {
+            assert!(std::time::Instant::now() < until);
+            std::thread::yield_now();
+        }
+        app.handle_dialogs_toolbar_action(&ctx, add("/wrong-folder"));
+        assert!(app.state.remote_projects.is_empty());
+        app.handle_dialogs_toolbar_action(&ctx, add("/home/user/reports"));
+        let id = app.state.active_project.unwrap();
+        assert!(app.state.active().is_none());
+        drop(app);
+        let mut restored = open();
+        assert_eq!(restored.state.active_project, Some(id));
+        let s = restored.gpui_snapshot(960., 640., 4.);
+        let row = s.projects.iter().find(|p| p.id == id).unwrap();
+        assert_eq!(row.name, "reports");
+        assert!(row.active);
+        assert_eq!(row.path_display, "fixture-box:/home/user/reports");
+        let previous = restored.state.next_id;
+        assert_eq!(
+            restored
+                .state
+                .add_remote_project(&target_id, "/home/user/reports")
+                .unwrap(),
+            id
+        );
+        assert_eq!(restored.state.next_id, previous);
+        assert!(
+            restored
+                .state
+                .add_remote_project(&target_id, "/home/user/../outside")
+                .is_err()
+        );
+        restored.remote = crate::remote_panel::RemotePanel::fixture();
+        restored.toggle_right_tool(RightTab::Files);
+        assert!(matches!(restored.view, View::Remote));
+        assert_eq!(restored.remote.terminal_host(&[]), Some(host));
+        restored.state.hosts.clear();
+        restored.select_work_tab();
+        restored.new_session_placed(Launch::Shell, None);
+        assert!(restored.sessions.iter().all(|s| s.project != Some(id)));
+        restored.remove_project_immediate(id);
+        assert!(restored.state.remote_projects.is_empty());
+    }
 
     #[test]
     fn compatibility_language_checkbox_restores_system_preference() {

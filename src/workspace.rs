@@ -530,6 +530,14 @@ pub struct Project {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RemoteProject {
+    pub id: u64,
+    pub target_id: String,
+    pub root: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Host {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<Box<crate::ssh_profile::Profile>>,
@@ -753,6 +761,8 @@ pub struct SavedHostTerminalIdentity {
 pub struct Workspace {
     pub schema: u32,
     pub projects: Vec<Project>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub remote_projects: Vec<RemoteProject>,
     pub hosts: Vec<Host>,
     /// Recently removed config aliases, excluded from passive SSH discovery.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -829,6 +839,7 @@ impl Default for Workspace {
         Self {
             schema: 1,
             projects: vec![],
+            remote_projects: Vec::new(),
             hosts: vec![],
             removed_ssh_aliases: vec![],
             agent_prefs: Default::default(),
@@ -951,7 +962,10 @@ impl Workspace {
                     .into(),
             );
         }
-        if self.projects.len() > 1000 || self.hosts.len() > 1000 || self.tasks.len() > 10000 {
+        if self.projects.len() + self.remote_projects.len() > 1000
+            || self.hosts.len() > 1000
+            || self.tasks.len() > 10000
+        {
             return Err("Workspace exceeds supported limits.".into());
         }
         if !(6..=100).contains(&self.editor_prefs.font_size) {
@@ -1175,6 +1189,14 @@ impl Workspace {
                     return Err("Invalid native chat pane.".into());
                 }
             }
+            if session
+                .project
+                .and_then(|id| self.remote_project(id))
+                .is_some()
+                && !matches!(session.launch, crate::launch::Launch::Ssh(_))
+            {
+                return Err("Invalid local launch in SSH project.".into());
+            }
             match &session.launch {
                 crate::launch::Launch::Agent(name)
                     if crate::agent_catalog::find(name).is_none() =>
@@ -1238,6 +1260,21 @@ impl Workspace {
                 || !project.path.is_absolute()
             {
                 return Err("Invalid project metadata.".into());
+            }
+        }
+        let mut roots = std::collections::HashSet::new();
+        for remote in &self.remote_projects {
+            if !ids.insert(remote.id)
+                || remote.id >= self.next_id
+                || remote.name.is_empty()
+                || remote.name.len() > 512
+                || remote.target_id.is_empty()
+                || remote.target_id.len() > 256
+                || remote.target_id.chars().any(char::is_control)
+                || !valid_remote_project_root(&remote.root)
+                || !roots.insert((&remote.target_id, &remote.root))
+            {
+                return Err("Invalid remote project metadata.".into());
             }
         }
         crate::task_history::validate(&self.task_history)?;
@@ -1615,11 +1652,92 @@ impl Workspace {
         self.active_project = Some(id);
         Ok(id)
     }
+    pub fn add_remote_project(&mut self, target_id: &str, root: &str) -> Result<u64> {
+        let host = self
+            .hosts
+            .iter()
+            .find(|h| h.identity() == target_id)
+            .ok_or("Select a saved SSH host.")?;
+        if !valid_remote_project_root(root) {
+            return Err("Choose a directory on the SSH host.".into());
+        }
+        let id = if let Some(existing) = self
+            .remote_projects
+            .iter()
+            .find(|p| p.target_id == target_id && p.root == root)
+        {
+            existing.id
+        } else {
+            if self.projects.len() + self.remote_projects.len() >= 1000 {
+                return Err("Workspace exceeds supported limits.".into());
+            }
+            let name = root
+                .rsplit('/')
+                .next()
+                .filter(|name| !name.is_empty())
+                .unwrap_or(host.display_label())
+                .to_owned();
+            if name.len() > 512 {
+                return Err("Project name exceeds 512 bytes.".into());
+            }
+            let id = self.id()?;
+            self.remote_projects.push(RemoteProject {
+                id,
+                target_id: target_id.into(),
+                root: root.into(),
+                name,
+            });
+            id
+        };
+        self.active_project = Some(id);
+        Ok(id)
+    }
+
+    pub fn remote_project(&self, id: u64) -> Option<&RemoteProject> {
+        self.remote_projects.iter().find(|p| p.id == id)
+    }
+
+    /// Presentation only. A remote root must never become a local filesystem path.
+    pub fn sidebar_projects(&self) -> impl Iterator<Item = (u64, &str, String)> {
+        self.projects
+            .iter()
+            .map(|p| (p.id, p.name.as_str(), p.path.display().to_string()))
+            .chain(self.remote_projects.iter().map(|p| {
+                let label = self
+                    .hosts
+                    .iter()
+                    .find(|h| h.identity() == p.target_id)
+                    .map_or("SSH", Host::display_label);
+                (p.id, p.name.as_str(), format!("{label}:{}", p.root))
+            }))
+    }
+    pub fn project_name_mut(&mut self, id: u64) -> Option<&mut String> {
+        self.projects
+            .iter_mut()
+            .find(|p| p.id == id)
+            .map(|p| &mut p.name)
+            .or_else(|| {
+                self.remote_projects
+                    .iter_mut()
+                    .find(|p| p.id == id)
+                    .map(|p| &mut p.name)
+            })
+    }
     pub fn active(&self) -> Option<&Project> {
         self.projects
             .iter()
             .find(|p| Some(p.id) == self.active_project)
     }
+}
+
+fn valid_remote_project_root(root: &str) -> bool {
+    root.starts_with('/')
+        && root.len() <= 8192
+        && !root.chars().any(char::is_control)
+        && (root == "/"
+            || root[1..]
+                .split('/')
+                .all(|part| !matches!(part, "" | "." | "..")))
 }
 
 /// Persisted pane choices are complete, bounded model/option objects.

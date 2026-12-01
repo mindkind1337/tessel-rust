@@ -2113,6 +2113,24 @@ fn render_add_project_modal(
                             })),
                     )
                 })
+                .when(m.add_ssh_verified, |el| {
+                    el.child(modal_btn(
+                        "gpui-ap-ssh-add",
+                        if french {
+                            "Ajouter ce projet"
+                        } else {
+                            "Add this project"
+                        }
+                        .into(),
+                        true,
+                        tokens,
+                        GpuiAction::DialogsToolbar(DialogsToolbarAction::AddRemoteProject {
+                            target_id: target_id.clone(),
+                            root: rdir.clone(),
+                        }),
+                        cx,
+                    ))
+                })
                 .child(modal_btn(
                     "gpui-ap-ssh-open",
                     if french {

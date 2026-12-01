@@ -58,6 +58,10 @@ pub enum DialogsToolbarAction {
         target_id: String,
         remote_dir: String,
     },
+    AddRemoteProject {
+        target_id: String,
+        root: String,
+    },
     OpenSshWorkspace {
         target_id: String,
         remote_dir: String,
@@ -112,6 +116,7 @@ pub struct DialogsToolbarUiState {
     pub ssh_remote_dir: String,
     pub ssh_remote_entries: Vec<String>,
     ssh_listing: Option<FolderRequest>,
+    verified_root: Option<String>,
     pub add_error: String,
 
     // GitHubDialog (`760x560px`)
@@ -164,8 +169,15 @@ impl DialogsToolbarUiState {
 
     pub fn clear_ssh_listing(&mut self) {
         self.ssh_listing = None;
+        self.verified_root = None;
         self.ssh_remote_entries.clear();
         self.add_error.clear();
+    }
+
+    pub fn verified_ssh_root(&self) -> Option<&str> {
+        self.verified_root
+            .as_deref()
+            .filter(|root| *root == self.ssh_remote_dir)
     }
 
     pub fn browsing(&self) -> bool {
@@ -212,6 +224,7 @@ impl DialogsToolbarUiState {
         self.ssh_listing = None;
         match result {
             Ok((path, dirs)) => {
+                self.verified_root = Some(path.clone());
                 self.ssh_remote_dir = path;
                 self.ssh_remote_entries = dirs;
             }
@@ -651,6 +664,10 @@ pub fn show_add_project_modal(
                                 });
                         }
                         ui.add_space(8.0_f32);
+                        if let Some(root) = state.verified_ssh_root()
+                            && ui.button(if french { "Ajouter ce projet" } else { "Add this project" }).clicked() {
+                            out = Some(DialogsToolbarAction::AddRemoteProject {target_id: state.ssh_selected_target.clone(), root: root.into()});
+                        }
                         if ui
                             .button(if french {
                                 "Ouvrir la session SSH"
