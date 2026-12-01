@@ -12,6 +12,10 @@
 //! - Settings Agent/Appearance/Account use `settingsPages.js` 16x16 paths at 1.3 px;
 //!   SSH uses the Lucide Cable geometry already covered by the third-party notices.
 
+mod brand {
+    include!("brand_tiles.rs");
+}
+
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -185,31 +189,9 @@ pub fn paint_brand(painter: &Painter, rect: Rect, development: bool) {
     let Some(vp) = Viewport::new(rect, 24.0_f32) else {
         return;
     };
-    let (top, mid, bot) = if development {
-        (
-            Color32::from_rgb(0xf5, 0xc5, 0x42),
-            Color32::from_rgb(0xc9, 0xa2, 0x3b),
-            Color32::from_rgb(0x95, 0x7a, 0x31),
-        )
-    } else {
-        (
-            Color32::from_rgb(0x6b, 0x8f, 0xff),
-            Color32::from_rgb(0x5e, 0x78, 0xd4),
-            Color32::from_rgb(0x44, 0x58, 0x9b),
-        )
-    };
-    let cursor = Color32::from_rgb(0xe6, 0xe6, 0xe6);
     let rx = vp.len(1.2_f32);
-
-    let tiles = [
-        (2.0_f32, 2.5_f32, top),
-        (9.25_f32, 2.5_f32, top),
-        (16.5_f32, 2.5_f32, top),
-        (9.25_f32, 9.25_f32, mid),
-        (9.25_f32, 16.0_f32, bot),
-        (16.5_f32, 16.0_f32, cursor),
-    ];
-    for (x, y, fill) in tiles {
+    for (x, y, [r, g, b]) in brand::brand_tiles(development) {
+        let fill = Color32::from_rgb(r, g, b);
         painter.rect_filled(vp.rect_xywh(x, y, 5.5_f32, 5.5_f32), rx, fill);
     }
 }

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "b7f1d01",
+  "last_verified_rust_commit": "8aeac2d",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -252,6 +252,20 @@
       "completed": "La fermeture de Compatibility affiche le nombre de terminaux et d’agents, et mémorise « Ne plus demander » à la sortie. Le panneau Git et son processus de commit signalent clairement un index vide. Deux parcours Git ont été comparés sur de vrais dépôts temporaires.",
       "validation": "Les trois suites de référence Vue totalisent 66 tests. Les contrôles Rust couvrent les clics sur la boîte de fermeture, la préférence restaurée, le contenu de l’index et du commit, la conservation des modifications sur disque et la soumission depuis le panneau Git.",
       "remaining": "Porter la confirmation complète dans la fenêtre GPUI. Les autres scénarios Git, notamment les branches distantes et le graphe, restent à comparer."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b596",
+      "completed": "Depuis b591, la fenêtre GPUI demande confirmation à la fermeture lorsque des sessions sont actives. La collecte des statistiques tient compte de la visibilité de la fenêtre. Le processus de création du ZIP Windows lance désormais l’application extraite sur un bureau privé.",
+      "validation": "Le test de lancement, réduction, restauration et fermeture a réussi avec le ZIP publié de b576. Pour b596, GitHub a validé le contrôle des types des scripts de test sous Linux. Sous Windows, la suite Live Share a réussi. Un test du catalogue attendait encore 58 icônes et a interrompu le workflow avant la création du ZIP.",
+      "remaining": "Comparer la première fenêtre du paquet Rust à celle de Vue et corriger les tests du catalogue d’icônes."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b597",
+      "completed": "La barre de titre GPUI reprend la forme et les couleurs du logo Vue. Deux tests qui attendaient 58 icônes utilisent maintenant le catalogue actuel. Le ZIP local b596 a passé les contrôles PDF et Office et le test de première fenêtre depuis l’archive extraite.",
+      "validation": "Les six tuiles ont été mesurées dans GPUI et comparées au SVG de référence pour les deux palettes. Les tests du catalogue et de Compatibility ont réussi. Dans le paquet Windows, le profil vierge s’ouvre, la fenêtre se réduit et se restaure, puis Alt+F4 la ferme. Les empreintes des exécutables extraits correspondent au manifeste.",
+      "remaining": "Comparer visuellement toute la première fenêtre distribuée à celle de Vue et confirmer la publication du ZIP par GitHub Actions."
     }
   ],
   "domains": [

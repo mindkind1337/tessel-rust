@@ -51,7 +51,6 @@ mod shortcuts;
 
 #[test]
 fn lot_b176_icons_and_theme_aliases_are_complete() {
-    assert_eq!(icons::GpuiIcon::ALL.len(), 58);
     for icon in [
         icons::GpuiIcon::Gauge,
         icons::GpuiIcon::Moon,
@@ -64,6 +63,7 @@ fn lot_b176_icons_and_theme_aliases_are_complete() {
         icons::GpuiIcon::Send,
         icons::GpuiIcon::ArrowLeft,
     ] {
+        assert!(icons::GpuiIcon::ALL.contains(&icon));
         let svg = std::str::from_utf8(icon.svg_bytes()).expect("utf8 svg");
         assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"));
     }

@@ -1,8 +1,11 @@
 //! Embedded vector `<svg>` icon assets rendered via `gpui::svg().data(...)` (`resvg`)
-//! plus the 6-tile Tessel geometric mosaic logo (`BrandLogo.vue`).
+//! plus the 6-tile Tessel geometric mosaic logo from the Vue toolbar.
 
-use super::theme::GpuiThemeTokens;
-use gpui::{IntoElement, ParentElement, Rgba, Styled, Svg, div, px, svg};
+use gpui::{InteractiveElement, IntoElement, ParentElement, Rgba, Styled, Svg, div, px, svg};
+
+mod brand {
+    include!("../brand_tiles.rs");
+}
 
 macro_rules! define_icons {
     ($($icon:ident),+ $(,)?) => {
@@ -157,29 +160,27 @@ impl GpuiIcon {
     }
 }
 
-/// Renders the 6-tile Tessel geometric mosaic logo (`BrandLogo.vue`) using theme accent + surfaces.
-pub fn render_brand_logo(tokens: &GpuiThemeTokens) -> impl IntoElement {
-    let tile = |color: Rgba| div().w(px(5.0)).h(px(5.0)).rounded(px(1.2)).bg(color);
+/// The Vue toolbar uses a 24-unit viewBox displayed at 16 logical pixels.
+pub fn render_brand_logo() -> impl IntoElement {
+    const SCALE: f32 = 16.0 / 24.0;
     div()
-        .flex()
-        .flex_col()
-        .gap(px(1.5))
-        .justify_center()
-        .items_center()
-        .child(
-            div()
-                .flex()
-                .gap(px(1.5))
-                .child(tile(tokens.accent))
-                .child(tile(super::theme::rgba_with_alpha(tokens.accent, 0.72)))
-                .child(tile(super::theme::rgba_with_alpha(tokens.accent, 0.42))),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(px(1.5))
-                .child(tile(super::theme::rgba_with_alpha(tokens.accent, 0.55)))
-                .child(tile(tokens.accent))
-                .child(tile(super::theme::rgba_with_alpha(tokens.accent, 0.85))),
+        .debug_selector(|| "brand-mark".into())
+        .relative()
+        .size(px(16.0))
+        .flex_shrink_0()
+        .children(
+            brand::brand_tiles(cfg!(debug_assertions))
+                .into_iter()
+                .enumerate()
+                .map(|(index, (x, y, [r, g, b]))| {
+                    div()
+                        .debug_selector(|| format!("brand-tile-{index}"))
+                        .absolute()
+                        .left(px(x * SCALE))
+                        .top(px(y * SCALE))
+                        .size(px(5.5 * SCALE))
+                        .rounded(px(1.2 * SCALE))
+                        .bg(gpui::rgb(u32::from_be_bytes([0, r, g, b])))
+                }),
         )
 }

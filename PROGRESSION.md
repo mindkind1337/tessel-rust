@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 208/253 (82.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 210/254 (82.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-La fermeture de Compatibility affiche le nombre de terminaux et d’agents, et mémorise « Ne plus demander » à la sortie. Le panneau Git et son processus de commit signalent clairement un index vide. Deux parcours Git ont été comparés sur de vrais dépôts temporaires.
+La barre de titre GPUI reprend la forme et les couleurs du logo Vue. Deux tests qui attendaient 58 icônes utilisent maintenant le catalogue actuel. Le ZIP local b596 a passé les contrôles PDF et Office et le test de première fenêtre depuis l’archive extraite.
 
-Les trois suites de référence Vue totalisent 66 tests. Les contrôles Rust couvrent les clics sur la boîte de fermeture, la préférence restaurée, le contenu de l’index et du commit, la conservation des modifications sur disque et la soumission depuis le panneau Git.
+Les six tuiles ont été mesurées dans GPUI et comparées au SVG de référence pour les deux palettes. Les tests du catalogue et de Compatibility ont réussi. Dans le paquet Windows, le profil vierge s’ouvre, la fenêtre se réduit et se restaure, puis Alt+F4 la ferme. Les empreintes des exécutables extraits correspondent au manifeste.
 
 ## Travail ouvert
 
-45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -79,7 +79,6 @@ Les trois suites de référence Vue totalisent 66 tests. Les contrôles Rust cou
 | task-18-961268 | Aligner les icônes et accents des agents sur les cartes, puis vérifier la présentation native et les métadonnées invitées | En revue |
 | task-39-835876 | Nouvelle tâche : traiter TASK_COMPLETE et envoyer la demande de revue à l’agent choisi | En revue |
 | task-1-140526 | Rust : filtrer les variables privées de la session parente avant les lancements natifs et terminaux | En revue |
-| task-193-452287 | Vérifier le paquet Windows et le démarrage avec profil vierge (P01-01) | En revue |
 
 ## Scénarios et critères restants
 

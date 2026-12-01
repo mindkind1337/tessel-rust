@@ -14,3 +14,7 @@ Référence Vue `36f02bab`. Les chemins ci-dessous sont relatifs à `src/rendere
 | P02-08 · Ouvrir une boîte de confirmation. | Comparer le fond atténué, les dimensions et les actions principales et secondaires au clavier et à la souris. | `components/ConfirmDialog.vue` |
 | P02-09 · Ouvrir et refermer une liste de sélection. | Vérifier le thème du menu, la valeur sélectionnée, le placement et la restitution du focus. | `components/ui/ThemedSelect.vue` |
 | P02-10 · Afficher une page dans le navigateur latéral et central. | Comparer les barres et la page à taille de fenêtre égale, le champ d’adresse, le retour à la ligne des boutons et les limites du contenu. | `components/BrowserPane.vue` |
+
+## Marque de la barre de titre
+
+La référence Vue dessine six carrés dans une zone de 16 × 16 pixels logiques. Les trois carrés de la première ligne forment la barre du T. Deux carrés centrés forment sa tige et un carré clair occupe le coin inférieur droit. GPUI et Compatibility utilisent désormais les mêmes coordonnées et les mêmes couleurs en développement et en production. Les douze combinaisons de position et de couleur ont été comparées au SVG du commit Vue `36f02bab`. Cette vérification couvre le logo. La comparaison du reste de la barre reste ouverte.

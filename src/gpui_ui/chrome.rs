@@ -84,7 +84,7 @@ pub(crate) fn toolbar_fit_level(snapshot: &GpuiWorkspaceSnapshot, viewport_w: f3
     let text_w = |s: &str, per: f32| s.chars().count() as f32 * per;
     let icon = TOOLBAR_ICON_BTN_WIDTH_PX + 4.0;
     let version = text_w(&toolbar_version_text(&tb.build_label), 6.0);
-    let mut left = 10.0 + 18.0 + 7.0 + 42.0 + 7.0 + version + 4.0 + 6.0;
+    let mut left = 10.0 + 4.0 + 16.0 + 8.0 + 42.0 + 8.0 + version + 4.0 + 6.0;
     if tb.has_active_project {
         left += 8.0 + 12.0 + 5.0 + 13.0 + 5.0 + text_w(&tb.preferred_shell_label, 6.6) + 10.0 + 6.0;
         left += 24.0 + 6.0 + 70.0 + 6.0 + 72.0 + 6.0;
@@ -191,21 +191,21 @@ pub(crate) fn render_toolbar(
                         .id("toolbar-brand-drag")
                         .flex()
                         .items_center()
-                        .gap(px(7.0))
-                        .pr(px(4.0))
+                        .gap(px(8.0))
+                        .px(px(4.0))
                         .h_full()
                         .window_control_area(WindowControlArea::Drag)
-                        .child(render_brand_logo(tokens))
+                        .child(render_brand_logo())
                         .child(
                             div()
                                 .text_size(px(12.5))
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(tokens.text_strong)
+                                .text_color(tokens.text)
                                 .child("Tessel"),
                         )
                         .when(level < 2, |el| {
                             el.child(
-                                div().text_size(px(11.0)).text_color(tokens.text_dim).child(
+                                div().text_size(px(11.5)).text_color(tokens.text_dim).child(
                                     SharedString::from(toolbar_version_text(&tb.build_label)),
                                 ),
                             )

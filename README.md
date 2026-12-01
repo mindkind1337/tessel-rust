@@ -6,6 +6,8 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 
 ## Features
 
+- Both native renderers show the six-tile Tessel mark in the title bar. Release builds use blue tiles and development builds use gold.
+
 - In GPUI or Compatibility, focus a pane divider and use Left/Right for side-by-side panes or Up/Down for stacked panes. Each press transfers two percentage points between neighbors and saves the layout. Tab and Shift+Tab move focus away from the divider.
 
 - On Windows, the camera button in a center or side GPUI browser tab captures the visible WebView2 page. The tab shows a thumbnail and pixel dimensions. Copy the image to the clipboard or remove it from the tray. Captures use the application data folder and are eligible for cleanup after 24 hours. Element picking, annotation comments and sending a feedback bundle to an agent remain open.
