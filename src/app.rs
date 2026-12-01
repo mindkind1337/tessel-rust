@@ -3382,11 +3382,10 @@ impl Tessel {
         let title = match &launch {
             Launch::CodexChat => "Codex".into(),
             Launch::ClaudeChat => "Claude".into(),
-            Launch::Shell => match self.state.launcher_prefs.preferred_shell.as_deref() {
-                Some("cmd") if cfg!(windows) => "CMD".into(),
-                Some("wsl") if cfg!(windows) => "WSL".into(),
-                _ => "Terminal".into(),
-            },
+            Launch::Shell => {
+                launch::local_shell_title(self.state.launcher_prefs.preferred_shell.as_deref())
+                    .into()
+            }
             Launch::Agent(n) => self
                 .state
                 .custom_agents
@@ -6963,7 +6962,10 @@ impl Tessel {
                 broadcast: true,
                 id,
                 project: self.state.active_project,
-                title: "Terminal".into(),
+                title: launch::local_shell_title(
+                    self.state.launcher_prefs.preferred_shell.as_deref(),
+                )
+                .into(),
                 launch: Launch::Shell,
                 cwd: cwd.clone(),
                 scrollback: self.state.terminal_prefs.scrollback,
@@ -6971,7 +6973,7 @@ impl Tessel {
                 loading: None,
                 error: String::new(),
             };
-            s.start(None);
+            s.start_with_shell(None, self.state.launcher_prefs.preferred_shell.clone());
             self.sessions.push(s);
             spawned_ids.push(id);
         }

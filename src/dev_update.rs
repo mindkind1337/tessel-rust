@@ -340,20 +340,21 @@ pub fn apply(repo_dir: &Path) -> ApplyDevUpdateResult {
 /// Locates the Tessel source Git checkout when running from `cargo run` or a local dev binary.
 #[must_use]
 pub fn detect_dev_repo_dir() -> Option<PathBuf> {
-    if let Ok(exe) = std::env::current_exe() {
-        for anc in exe.ancestors().skip(1).take(5) {
-            if anc.join(".git").exists() && anc.join("Cargo.toml").exists() {
-                return Some(anc.to_path_buf());
-            }
-        }
+    let source = cfg!(debug_assertions).then_some(Path::new(env!("CARGO_MANIFEST_DIR")));
+    checkout_for_executable(source, std::env::current_exe().ok().as_deref())
+}
+
+fn checkout_for_executable(source: Option<&Path>, executable: Option<&Path>) -> Option<PathBuf> {
+    // A shared CARGO_TARGET_DIR can put this binary under a different checkout.
+    if let Some(source) = source.filter(|path| path.join(".git").exists()) {
+        return Some(source.to_path_buf());
     }
-    if cfg!(debug_assertions) {
-        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        if manifest_dir.join(".git").exists() {
-            return Some(manifest_dir);
-        }
-    }
-    None
+    executable?
+        .ancestors()
+        .skip(1)
+        .take(5)
+        .find(|path| path.join(".git").exists() && path.join("Cargo.toml").exists())
+        .map(Path::to_path_buf)
 }
 
 enum WorkerMsg {
@@ -512,5 +513,31 @@ impl DevUpdatePoller {
         }
 
         applied_out
+    }
+}
+
+#[cfg(test)]
+mod checkout_tests {
+    use super::checkout_for_executable;
+
+    #[test]
+    fn shared_target_keeps_the_source_worktree_as_the_update_target() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("linked");
+        let adjacent = root.path().join("other");
+        std::fs::create_dir(&source).unwrap();
+        std::fs::write(
+            source.join(".git"),
+            "gitdir: ../other/.git/worktrees/linked",
+        )
+        .unwrap();
+        std::fs::create_dir_all(adjacent.join(".git")).unwrap();
+        std::fs::write(adjacent.join("Cargo.toml"), "").unwrap();
+        let exe = adjacent.join("target/debug/tessel-rust.exe");
+        assert_eq!(
+            checkout_for_executable(Some(&source), Some(&exe)),
+            Some(source)
+        );
+        assert_eq!(checkout_for_executable(None, Some(&exe)), Some(adjacent));
     }
 }

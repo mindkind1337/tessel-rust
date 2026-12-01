@@ -1,11 +1,11 @@
 {
-  "date": "2026-11-30",
-  "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 30 novembre",
+  "date": "2026-12-01",
+  "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
     "To do": 5,
-    "Doing": 19,
+    "Doing": 18,
     "Review": 17,
-    "Done": 161
+    "Done": 164
   },
   "open": [
     {
@@ -122,11 +122,6 @@
       "state": "Doing",
       "id": "task-106-358546",
       "title": "Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue"
-    },
-    {
-      "state": "Doing",
-      "id": "task-114-682604",
-      "title": "Corriger la détection du dépôt de développement quand plusieurs worktrees Rust partagent le dossier target"
     },
     {
       "state": "Review",

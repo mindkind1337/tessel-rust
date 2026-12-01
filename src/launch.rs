@@ -403,6 +403,18 @@ pub(crate) fn pane_command(
     Ok(command)
 }
 
+pub fn local_shell_title(preferred: Option<&str>) -> &'static str {
+    if cfg!(windows) {
+        match preferred {
+            Some("cmd") => "Command Prompt",
+            Some("wsl") => "WSL",
+            _ => "Windows PowerShell",
+        }
+    } else {
+        "sh"
+    }
+}
+
 pub fn default_directory() -> PathBuf {
     directories::BaseDirs::new()
         .map(|d| d.home_dir().to_owned())

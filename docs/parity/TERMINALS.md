@@ -1,0 +1,18 @@
+# Terminal acceptance inventory (P03)
+
+First pass on 1 December 2026 against Vue 36f02bab. Each row requires an observed desktop outcome. The native entries identify code and tests to inspect for that journey.
+
+| ID | Action | Acceptance | Vue evidence | Native evidence |
+| --- | --- | --- | --- | --- |
+| P03-01 | Open a fresh workspace, select a shell and apply a layout preset. Send input to each new pane. | Check shell identity, ordered equal cells, focus, PTY replies and saved layout in both renderers. Compare startup with restore disabled separately. | App.vue (restoreOrSeedLayout, buildGrid) | src/app.rs; scripts/verify-first-open.ps1 |
+| P03-02 | Drag a layout, pausing mid-drag, then release. Resize a divider and the window; repeat with a hidden project. | Record terminal rows/columns and PTY resize notifications during the drag, after release and when showing a hidden pane. | terminalFitLayoutDrag.spec.js | src/terminal.rs; tests/host_terminal_viewport.rs |
+| P03-03 | Follow a file path after an emoji or wide glyph, ending on a wide glyph, or wrapping across rows. | The same target must open from either wrapped row. Compare clickable cell bounds, optional line/column and normal selection. | terminalLinkLines.spec.js; terminalLinkPaths.spec.js | src/terminal.rs; src/files.rs |
+| P03-04 | A process exits before its pane appears. Open the pane and restart it in place. | Match the exit code and ended state. A late exit from the old process must leave its replacement usable. Repeat with a remote pane. | terminalPaneEndedBefore.spec.js | src/terminal.rs; src/app.rs; tests/host_terminal_events.rs |
+| P03-05 | Open and immediately close a terminal, close a long-running terminal and repeat across projects. | Measure callback cleanup, process ownership and resource use. Capture the last output without touching a later pane. | terminalDispose.spec.js | src/terminal.rs; tests/host_terminal_lease_keeper.rs |
+| P03-06 | Change typography, scrolling, contrast and GPU preferences while several terminals are visible, hidden and restored. | Compare glyphs, scroll movement, immediate settings updates and recovery when showing a hidden pane. Measure rendering cost with many panes. | terminalPaneSettings.spec.js; terminalWebgl.spec.js | src/terminal.rs; src/gpui_ui/theme.rs |
+| P03-07 | Hide and reopen a floating terminal with output pending, then hide it after the prior focus target disappears. | Keep the terminal alive, route actions to its own pane, and restore focus to the previous target or active grid pane. | floatingTerminalPanel.spec.js | tests/floating_terminal_runtime.rs; tests/ui_floating_terminal_panel.rs |
+| P03-08 | Broadcast input with some panes opted out. Have one terminal emit a device-status reply. | Only eligible panes receive user input. Emulator replies return to the originating process. Compare bracketed paste, mouse input and exited panes. | App.vue (routeInput, TERMINAL_REPLY) | src/terminal.rs; tests/ui_layout_broadcast.rs |
+
+On 1 December, 23 native terminal tests passed. The additional preset test started six Command Prompt panes and checked an expanded command result in each. The Explorer test executed a relative file read from the selected directory. These checks cover the tested shell and runtime only.
+
+The initial grid also appears in P04-14 for project restoration. The two scenarios share evidence and cannot be added together to estimate development effort. Local, remote and floating terminal lifetimes, graphics, keyboard and clipboard behavior still require end-to-end comparison.

@@ -1500,6 +1500,13 @@ impl Tessel {
             .find(|pair| pair[0] == "--data-dir")
             .map(|pair| PathBuf::from(&pair[1]));
         #[cfg(feature = "visual-test")]
+        if override_dir.is_some() && std::env::args().any(|arg| arg == "--ssh-settings-fixture") {
+            let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);
+            app.overlay = Some(Overlay::Settings);
+            app.settings_section = SettingsSection::Hosts;
+            return app;
+        }
+        #[cfg(feature = "visual-test")]
         if override_dir.is_some() && std::env::args().any(|arg| arg == "--remote-fixture") {
             let fixture_dir = override_dir.clone().unwrap();
             let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);
@@ -9695,6 +9702,42 @@ mod panel_snapshot_tests {
 
     #[cfg(all(windows, feature = "visual-test"))]
     #[test]
+    fn preset_grid_starts_six_interactive_selected_shells() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("profile")), false, || {});
+        app.state.launcher_prefs.preferred_shell = Some("cmd".into());
+        app.apply_grid_preset(crate::pane_grid::GridPreset::ThreeByTwo);
+        assert_eq!(app.sessions.len(), 6);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        for session in &mut app.sessions {
+            assert_eq!(session.title, "Command Prompt");
+            let mut sent = false;
+            loop {
+                session.poll();
+                assert!(session.error.is_empty(), "{}", session.error);
+                if let Some(terminal) = &mut session.terminal {
+                    if !sent && terminal.screen_contains(">") {
+                        terminal
+                            .run_quick_command("echo grid-%CMDEXTVERSION%", true)
+                            .unwrap();
+                        sent = true;
+                    }
+                    if terminal.screen_contains("grid-2") {
+                        break;
+                    }
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "shell {} did not respond",
+                    session.id
+                );
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+    }
+
+    #[cfg(all(windows, feature = "visual-test"))]
+    #[test]
     fn explorer_terminal_here_runs_in_file_parent_and_restores_its_directory() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("project");
@@ -9753,7 +9796,7 @@ mod panel_snapshot_tests {
         assert_ne!(launched, first);
         let session = app.sessions.iter_mut().find(|s| s.id == launched).unwrap();
         assert!(session.worktree.is_none());
-        assert_eq!(session.title, "CMD");
+        assert_eq!(session.title, "Command Prompt");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
         let mut sent = false;
         loop {

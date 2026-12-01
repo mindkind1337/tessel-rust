@@ -23,3 +23,15 @@ Audited on November 30, 2026 against Vue `36f02bab` and published Rust `3c21800`
 - Reference [settings list and row actions](https://github.com/mindkind1337/tessel/blob/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src/components/remote/RemoteHostsSettings.vue), [modal fields and focus](https://github.com/mindkind1337/tessel/blob/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src/components/remote/RemoteHostForm.vue), [form, status and reconnect state](https://github.com/mindkind1337/tessel/blob/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src/remoteHosts.js), [storage and connection service](https://github.com/mindkind1337/tessel/blob/36f02babd0c4b948ec04caf279cc704101472418/src/main/remoteHosts.js).
 - Native [GPUI save and tests](../../src/app/gpui_bridge.rs), [GPUI layout](../../src/gpui_ui/settings_view.rs), [Compatibility dialog](../../src/ssh_hosts_panel.rs), [target persistence](../../src/host_actions.rs), [SSH probe](../../src/ssh_connection_test.rs) and [transport-loss fixtures](../../src/ssh_reconnect.rs).
 - Run `cargo test --locked --all-features -j 2 --test ssh_profile --test ui_ssh_hosts_panel` and `cargo test --locked --all-features -j 2 --bin tessel-rust ssh_settings_` for focused regressions. Attach paired captures and actual desktop outcomes separately to each row. This Settings and connection inventory leaves agent launch, Git, external editors, server installation and guest file-sharing paths for their cross-domain inventories.
+
+## Empty host list and Add target, 1 December
+
+The pinned Vue renderer used a temporary English demo profile at 1427 × 749 CSS pixels, scale 2. The simulated SSH service returned a successful empty host list and empty connection states. Opening Settings, selecting SSH Hosts and clicking Add target produced these two distinct states. The empty-list page has an Import button and an Add target button. Clicking Add target opens a dialog with Label, Host or alias, Username, Port, Identity File and an Advanced disclosure.
+
+| Empty SSH list | Add target |
+| --- | --- |
+| ![Empty host list](captures/2026-12-01/vue-ssh-list.png) | ![Add SSH host](captures/2026-12-01/vue-ssh-add.png) |
+
+The native GPUI capture used an empty isolated profile, --renderer gpui and --ssh-settings-fixture. Both client images measure 2854 × 1498 pixels. GPUI immediately displays the form inline and puts Import below it. Vue initially displays the empty list and opens Add target in a separate dialog. Field order, labels, navigation icons and spacing also differ. Twelve focused native SSH settings tests passed; this visual comparison remains open.
+
+![Native GPUI SSH settings](captures/2026-12-01/gpui-ssh-list.png)

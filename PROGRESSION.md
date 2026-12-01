@@ -1,12 +1,12 @@
 # Conversion de Tessel en Rust
 
-Suivi du 2026-11-30 · Début le 2 novembre 2026.
+Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 161/202 (79.7 %) |
-| Domaines avec un premier inventaire de scénarios | 3/20 (15 %) |
-| Écrans comparés à taille égale (Vue et GPUI) | 1/5 (20 %) |
+| Cartes clôturées dans le tableau de Hopper | 164/204 (80.4 %) |
+| Domaines avec un premier inventaire de scénarios | 4/20 (20 %) |
+| Écrans comparés à taille égale (Vue et GPUI) | 2/5 (40 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
 
@@ -18,19 +18,19 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 |---|---|---|
 | Establish project dashboard, source baseline and acceptance gates | 2026-11-28 | Terminé |
 | Finish structured SSH forms in GPUI and Compatibility | 2026-11-29 | En retard |
-| Audit the 20 domains into an exhaustive reference-scenario backlog | 2026-11-30 | En cours |
+| Audit the 20 domains into an exhaustive reference-scenario backlog | 2026-11-30 | En retard |
 | First comparable visual/runtime acceptance report | 2026-12-02 | En cours |
 | Close all parity gaps and deliver verified release | À estimer | À faire |
 
 ## Dernière livraison
 
-Le démarrage et la restauration ont été vérifiés dans les deux interfaces Rust. La première comparaison Vue et GPUI à taille égale est publiée.
+Les nouvelles cellules de grille lancent le shell sélectionné et en affichent le nom. Les builds de développement suivent le dépôt source lorsque plusieurs worktrees partagent target. Huit parcours de terminal rejoignent l’inventaire. Les réglages SSH sont le deuxième écran comparé à taille égale.
 
-Six lancements isolés, trois par interface : grille 3 × 2, largeur des colonnes, hauteur des rangées, sélection du premier volet, persistance des identifiants et réouverture d’une disposition enregistrée vide. Captures Vue et GPUI à 2854 × 1498 px.
+Six terminaux CMD ont chacun exécuté une commande. Le test du terminal ouvert depuis un dossier, les 23 tests ciblés du terminal et le test du choix de worktree passent. Clippy strict couvre toutes les cibles et fonctionnalités. Douze tests des réglages SSH sont verts ; les captures de la liste montrent que Rust ouvre immédiatement le formulaire.
 
 ## Travail ouvert
 
-41 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+40 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -57,7 +57,6 @@ Six lancements isolés, trois par interface : grille 3 × 2, largeur des colonne
 | task-13-672313 | M4 — Comparaisons visuelles et runtime Vue/Rust : shell, réglages, Files, terminal, navigateur (cible 2 décembre) | En cours |
 | task-93-856985 | Produire la première comparaison du shell sur profils isolés | En cours |
 | task-106-358546 | Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue | En cours |
-| task-114-682604 | Corriger la détection du dépôt de développement quand plusieurs worktrees Rust partagent le dossier target | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -78,7 +77,7 @@ Six lancements isolés, trois par interface : grille 3 × 2, largeur des colonne
 
 ## Scénarios et critères restants
 
-[Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 | Domaine | Critère à couvrir |
 |---|---|

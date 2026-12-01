@@ -2253,10 +2253,15 @@ pub fn run_gpui_app() -> Result<(), String> {
                             let result = window_handle
                                 .update(cx, |_, window, cx| {
                                     window.draw(cx).clear(cx);
-                                    window.render_to_image().and_then(|image| {
+                                    let saved = window.render_to_image().and_then(|image| {
                                         image.save(path)?;
                                         Ok(())
-                                    })
+                                    });
+                                    // Release the platform IME handler while the app is still alive.
+                                    window.blur(cx);
+                                    window.draw(cx).clear(cx);
+                                    window.remove_window();
+                                    saved
                                 })
                                 .and_then(|result| result);
                             if let Err(error) = result

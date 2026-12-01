@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "3546e16",
+  "last_verified_rust_commit": "a23e64f",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -41,10 +41,11 @@
     {
       "id": "M3",
       "target": "2026-11-30",
-      "state": "doing",
+      "state": "delayed",
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
-      "card": "task-12-685389"
+      "card": "task-12-685389",
+      "checkpoint": "Au 1er décembre, 40 scénarios sont inventoriés dans 4 domaines sur 20. La cible initiale est dépassée. Le dénominateur de la conversion complète reste à établir."
     },
     {
       "id": "M4",
@@ -52,7 +53,8 @@
       "state": "doing",
       "name": "First comparable visual/runtime acceptance report",
       "exit": "Synthetic matched captures for shell, settings, Files, terminal and browser; list all differences and remediation tasks.",
-      "card": "task-13-672313"
+      "card": "task-13-672313",
+      "checkpoint": "Le shell et les réglages SSH ont une paire Vue/GPUI en anglais à taille égale. Fichiers, terminal, navigateur et variantes compactes et françaises restent ouverts."
     },
     {
       "id": "M5",
@@ -64,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-106-358546",
-    "area": "Shell",
-    "status": "La grille initiale est publiée. Comparer le projet sans dossier dans la barre latérale, le volet actif et les terminaux après restauration."
+    "card": "task-13-672313",
+    "area": "Settings / shell",
+    "status": "Deux écrans comparés à taille égale. Prochain écart confirmé : la liste SSH et le formulaire modal Ajouter une cible."
   },
   "reports": [
     {
@@ -117,6 +119,13 @@
       "completed": "Le démarrage et la restauration ont été vérifiés dans les deux interfaces Rust. La première comparaison Vue et GPUI à taille égale est publiée.",
       "validation": "Six lancements isolés, trois par interface : grille 3 × 2, largeur des colonnes, hauteur des rangées, sélection du premier volet, persistance des identifiants et réouverture d’une disposition enregistrée vide. Captures Vue et GPUI à 2854 × 1498 px.",
       "remaining": "Les titres des terminaux, la représentation du projet sans dossier, les outils et le panneau Fichiers diffèrent encore. Aucun des cinq écrans n’est entièrement validé."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b573",
+      "completed": "Les nouvelles cellules de grille lancent le shell sélectionné et en affichent le nom. Les builds de développement suivent le dépôt source lorsque plusieurs worktrees partagent target. Huit parcours de terminal rejoignent l’inventaire. Les réglages SSH sont le deuxième écran comparé à taille égale.",
+      "validation": "Six terminaux CMD ont chacun exécuté une commande. Le test du terminal ouvert depuis un dossier, les 23 tests ciblés du terminal et le test du choix de worktree passent. Clippy strict couvre toutes les cibles et fonctionnalités. Douze tests des réglages SSH sont verts ; les captures de la liste montrent que Rust ouvre immédiatement le formulaire.",
+      "remaining": "Comparer le projet sans dossier, la navigation et les écrans restants avec Vue. L’inventaire couvre 40 scénarios dans quatre domaines."
     }
   ],
   "domains": [
@@ -629,11 +638,83 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/BROWSER_DOWNLOADS.md"
+    },
+    {
+      "id": "P03-01",
+      "domain": "P03",
+      "scenario": "Open a fresh workspace, select a shell and apply a layout preset. Send input to each new pane.",
+      "acceptance": "Check shell identity, ordered equal cells, focus, PTY replies and saved layout in both renderers. Compare startup with restore disabled separately.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-02",
+      "domain": "P03",
+      "scenario": "Drag a layout, pausing mid-drag, then release. Resize a divider and the window; repeat with a hidden project.",
+      "acceptance": "Record terminal rows/columns and PTY resize notifications during the drag, after release and when showing a hidden pane.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-03",
+      "domain": "P03",
+      "scenario": "Follow a file path after an emoji or wide glyph, ending on a wide glyph, or wrapping across rows.",
+      "acceptance": "The same target must open from either wrapped row. Compare clickable cell bounds, optional line/column and normal selection.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-04",
+      "domain": "P03",
+      "scenario": "A process exits before its pane appears. Open the pane and restart it in place.",
+      "acceptance": "Match the exit code and ended state. A late exit from the old process must leave its replacement usable. Repeat with a remote pane.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-05",
+      "domain": "P03",
+      "scenario": "Open and immediately close a terminal, close a long-running terminal and repeat across projects.",
+      "acceptance": "Measure callback cleanup, process ownership and resource use. Capture the last output without touching a later pane.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-06",
+      "domain": "P03",
+      "scenario": "Change typography, scrolling, contrast and GPU preferences while several terminals are visible, hidden and restored.",
+      "acceptance": "Compare glyphs, scroll movement, immediate settings updates and recovery when showing a hidden pane. Measure rendering cost with many panes.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-07",
+      "domain": "P03",
+      "scenario": "Hide and reopen a floating terminal with output pending, then hide it after the prior focus target disappears.",
+      "acceptance": "Keep the terminal alive, route actions to its own pane, and restore focus to the previous target or active grid pane.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
+    },
+    {
+      "id": "P03-08",
+      "domain": "P03",
+      "scenario": "Broadcast input with some panes opted out. Have one terminal emit a device-status reply.",
+      "acceptance": "Only eligible panes receive user input. Emulator replies return to the originating process. Compare bracketed paste, mouse input and exited panes.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/TERMINALS.md"
     }
   ],
   "visual_checkpoint": {
     "shell": "compared",
-    "settings": "pending",
+    "settings": "compared",
     "files": "pending",
     "terminal": "pending",
     "browser": "pending"
