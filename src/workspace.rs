@@ -1657,6 +1657,7 @@ pub fn validate_host(alias: &str) -> Result<()> {
 }
 
 pub struct Store {
+    pub fresh_profile: bool,
     pub warning: String,
     path: PathBuf,
     _lock: fs::File,
@@ -1678,7 +1679,7 @@ impl Store {
         lock.try_lock_exclusive()
             .map_err(|_| "Another Tessel Rust instance is using this workspace.".to_string())?;
         let path = dir.join("workspace.json");
-        let mut state = match fs::File::open(&path) {
+        let (mut state, fresh_profile) = match fs::File::open(&path) {
             Ok(file) => {
                 let mut bytes = Vec::new();
                 file.take(4 * 1024 * 1024 + 1)
@@ -1692,9 +1693,9 @@ impl Store {
                 state.validate()?;
                 state.migrate_native_threads();
                 state.validate()?;
-                state
+                (state, false)
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Workspace::default(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Workspace::default(), true),
             Err(e) => return Err(e.to_string()),
         };
         let mut warning = String::new();
@@ -1729,6 +1730,7 @@ impl Store {
             Self {
                 path,
                 _lock: lock,
+                fresh_profile,
                 warning,
             },
             state,

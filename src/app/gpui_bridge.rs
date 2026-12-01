@@ -1893,6 +1893,7 @@ impl Tessel {
             app.active_session = app.active_project_work_pane();
         }
         if probe_environment {
+            app.open_first_workspace();
             app.detect_agents();
             app.refresh_project();
             app.worktree_state.refresh_all(&app.state.projects);

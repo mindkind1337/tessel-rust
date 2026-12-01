@@ -1252,6 +1252,10 @@ impl Tessel {
             }
         }
         app.active_session = app.active_project_work_pane();
+        if !(cfg!(feature = "visual-test") && std::env::args().any(|arg| arg.ends_with("-fixture")))
+        {
+            app.open_first_workspace();
+        }
         #[cfg(feature = "visual-test")]
         {
             if let Some(id) = std::env::args()
@@ -6890,6 +6894,13 @@ impl Tessel {
             }
         }
     }
+    fn open_first_workspace(&mut self) {
+        if self.store.as_ref().is_some_and(|store| store.fresh_profile) && self.sessions.is_empty()
+        {
+            self.apply_grid_preset(crate::pane_grid::GridPreset::ThreeByTwo);
+        }
+    }
+
     fn apply_grid_preset(&mut self, preset: crate::pane_grid::GridPreset) {
         let session_ids: Vec<u64> = self
             .sessions
