@@ -511,7 +511,15 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
                 true,
             )?),
             "pptx" => {
-                let relationships = xml(&mut zip, "ppt/_rels/presentation.xml.rels")?;
+                let rels_path = "ppt/_rels/presentation.xml.rels";
+                let relationships = if zip
+                    .file_names()
+                    .any(|name| name.is_ok_and(|n| n == rels_path))
+                {
+                    xml(&mut zip, rels_path)?
+                } else {
+                    String::new()
+                };
                 let mut reader = Xml::from_str(&relationships);
                 let mut targets = HashMap::new();
                 loop {

@@ -23,3 +23,9 @@ Inventaire initial de P15, relevé le 1er décembre 2026 sur la [référence Vue
 Pour chacun des deux formats, le fichier de comparaison contient les colonnes Name et Value, puis 5 003 lignes numérotées. Le composant Vue affiche les deux en-têtes, 5 000 lignes et un avis pour les trois lignes restantes. Le test Rust ouvre les fichiers depuis le projet, vérifie les valeurs de la grille et les en-têtes peints dans Compatibility, puis revient en vue source et compare le texte entier. Le périmètre vérifié est le fichier local à deux colonnes.
 
 Le test Vue se rejoue en copiant [la fixture](../../tests/fixtures/vue_delimited_capacity.spec.js) dans src/renderer/src/__tests__ de la référence 36f02bab, puis en lançant Vitest sur ce fichier. Le test Rust est `delimited_preview_keeps_header_and_5000_data_rows_with_full_source`.
+
+## P15-06 — Présentations PowerPoint et OpenDocument
+
+Les deux interfaces Rust et le composant DocView de Vue ouvrent les quatre mêmes [archives de test](../../tests/fixtures/slides). Les présentations de trois diapositives contiennent « First », une page blanche et « Last ». Dans le PowerPoint, les parties XML portent les numéros 3, 1 et 2 dans cet ordre. La page blanche garde son numéro. Les deux présentations vides affichent le message dédié. Le PowerPoint vide ne contient aucun fichier de relations de diapositives.
+
+Le test Rust `presentation_files_render_blank_pages_and_empty_decks` inspecte les libellés peints en mode Compatibilité et les éléments rendus dans GPUI. Pour rejouer la comparaison Vue, copier [le test](../../tests/fixtures/vue_ordered_slides.spec.js) dans src/renderer/src/__tests__ du clone de référence, définir TESSEL_SLIDE_FIXTURES sur le chemin absolu du dossier des quatre archives, puis lancer Vitest sur le test.

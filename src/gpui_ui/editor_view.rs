@@ -2101,11 +2101,14 @@ pub(crate) fn render_office_summary(
         if let Some(slides) = &summary.slides {
             list = list.debug_selector(|| "office-slides".into());
             if slides.is_empty() {
-                list = list.child(note(if french {
-                    "Cette présentation n'a aucune diapositive."
-                } else {
-                    "This presentation has no slide."
-                }));
+                list = list.child(
+                    note(if french {
+                        "Cette présentation n'a aucune diapositive."
+                    } else {
+                        "This presentation has no slide."
+                    })
+                    .debug_selector(|| "office-slides-empty".into()),
+                );
             }
             for (index, paragraphs) in slides.iter().enumerate() {
                 let number = index + 1;

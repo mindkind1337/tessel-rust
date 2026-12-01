@@ -91,6 +91,37 @@ impl Book {
         Ok(())
     }
 }
+fn show_paragraphs(ui: &mut egui::Ui, paragraphs: &[Paragraph]) {
+    for (index, paragraph) in paragraphs.iter().enumerate() {
+        if let Some(rows) = &paragraph.table {
+            egui::Grid::new(("office-table", index))
+                .striped(true)
+                .show(ui, |ui| {
+                    for row in rows {
+                        for cell in row {
+                            ui.label(cell);
+                        }
+                        ui.end_row();
+                    }
+                });
+        } else if paragraph.heading > 0 {
+            ui.label(
+                egui::RichText::new(&paragraph.text)
+                    .strong()
+                    .size(heading_size(paragraph.heading)),
+            );
+        } else if paragraph.list_depth > 0 {
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(f32::from(paragraph.list_depth) * 20.);
+                ui.label("•");
+                ui.add(egui::Label::new(&paragraph.text).selectable(true));
+            });
+        } else {
+            ui.add(egui::Label::new(&paragraph.text).selectable(true));
+        }
+    }
+}
+
 pub(crate) fn heading_size(level: u8) -> f32 {
     match level {
         1 => 26.,
@@ -382,6 +413,28 @@ impl OfficeView {
                 }));
                 return;
             }
+            if is_presentation(&self.extension) {
+                egui::ScrollArea::vertical()
+                    .id_salt("office-slides")
+                    .show(ui, |ui| {
+                        for (index, page) in book.sections.iter().enumerate() {
+                            ui.push_id(index, |ui| {
+                                egui::Frame::group(ui.style()).show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    let label = if crate::i18n::is_french() {
+                                        "Diapositive"
+                                    } else {
+                                        "Slide"
+                                    };
+                                    ui.small(format!("{label} {}", index + 1));
+                                    show_paragraphs(ui, &page.paragraphs);
+                                });
+                            });
+                            ui.add_space(8.0);
+                        }
+                    });
+                return;
+            }
             let previous_section = self.selected;
             egui::ScrollArea::horizontal()
                 .id_salt("office-tabs")
@@ -399,34 +452,7 @@ impl OfficeView {
             egui::ScrollArea::both()
                 .id_salt(("office-content", self.selected))
                 .show(ui, |ui| {
-                    for (index, paragraph) in page.paragraphs.iter().enumerate() {
-                        if let Some(rows) = &paragraph.table {
-                            egui::Grid::new(("office-table", index))
-                                .striped(true)
-                                .show(ui, |ui| {
-                                    for row in rows {
-                                        for cell in row {
-                                            ui.label(cell);
-                                        }
-                                        ui.end_row();
-                                    }
-                                });
-                        } else if paragraph.heading > 0 {
-                            ui.label(
-                                egui::RichText::new(&paragraph.text)
-                                    .strong()
-                                    .size(heading_size(paragraph.heading)),
-                            );
-                        } else if paragraph.list_depth > 0 {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.add_space(f32::from(paragraph.list_depth) * 20.);
-                                ui.label("•");
-                                ui.add(egui::Label::new(&paragraph.text).selectable(true));
-                            });
-                        } else {
-                            ui.add(egui::Label::new(&paragraph.text).selectable(true));
-                        }
-                    }
+                    show_paragraphs(ui, &page.paragraphs);
                     if page.rows.is_empty() && is_workbook(&self.extension) {
                         ui.label(tr("This sheet is empty."));
                     }

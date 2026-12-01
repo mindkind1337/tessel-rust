@@ -286,6 +286,96 @@ fn office_presentation_shows_all_slides_in_order_including_blank_pages(
     assert!(first.bottom() < blank.top() && blank.bottom() < last.top());
     assert!(visual.debug_bounds("office-section-tabs").is_none());
 }
+#[cfg(feature = "visual-test")]
+#[gpui::test]
+fn presentation_files_render_blank_pages_and_empty_decks(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    for (filename, bytes, empty) in [
+        (
+            "ordered.pptx",
+            include_bytes!("../../tests/fixtures/slides/ordered.pptx").as_slice(),
+            false,
+        ),
+        (
+            "ordered.odp",
+            include_bytes!("../../tests/fixtures/slides/ordered.odp").as_slice(),
+            false,
+        ),
+        (
+            "empty.pptx",
+            include_bytes!("../../tests/fixtures/slides/empty.pptx").as_slice(),
+            true,
+        ),
+        (
+            "empty.odp",
+            include_bytes!("../../tests/fixtures/slides/empty.odp").as_slice(),
+            true,
+        ),
+    ] {
+        let path = dir.path().join(filename);
+        std::fs::write(&path, bytes).unwrap();
+        let mut doc = crate::files::Document::open(dir.path(), &path).unwrap();
+        let office = doc.office.as_mut().unwrap();
+        office.book = Some(parse::parse(bytes, &office.extension).unwrap());
+        let context = egui::Context::default();
+        let mut render = || {
+            context.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1000., 800.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| office.show(ui));
+                },
+            )
+        };
+        render();
+        let frame = render();
+        let labels: Vec<_> = frame
+            .shapes
+            .iter()
+            .filter_map(|item| match &item.shape {
+                egui::Shape::Text(text) => Some(text.galley.text()),
+                _ => None,
+            })
+            .collect();
+        if empty {
+            assert!(labels.contains(&tr("This presentation has no slide.")));
+        } else {
+            let expected = [
+                ["Slide 1", "Diapositive 1"],
+                ["First", "First"],
+                ["Slide 2", "Diapositive 2"],
+                ["Slide 3", "Diapositive 3"],
+                ["Last", "Last"],
+            ];
+            let positions = expected.map(|names| {
+                labels
+                    .iter()
+                    .position(|label| names.contains(label))
+                    .unwrap_or_else(|| panic!("{filename} missing {names:?} in {labels:?}"))
+            });
+            assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+        }
+        let view = cx.add_window(|_, cx| {
+            let mut root = crate::gpui_ui::TesselGpuiRoot::new_in_dir(
+                Some(dir.path().join(filename.replace('.', "-"))),
+                false,
+                cx,
+            );
+            root.app.install_editor_input_fixture(vec![doc], 0);
+            root
+        });
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert_eq!(visual.debug_bounds("office-slides-empty").is_some(), empty);
+        assert_eq!(visual.debug_bounds("office-slide-3").is_some(), !empty);
+    }
+}
+
 #[test]
 fn office_presentation_truncates_only_when_another_slide_exists() {
     for (count, expected) in [(0, false), (200, false), (201, true)] {

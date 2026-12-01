@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 230/275 (83.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 231/276 (83.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 15/203 (7.4%) |
+| Parcours inventoriés avec parité vérifiée | 16/203 (7.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les aperçus CSV et TSV utilisent les noms de colonnes du fichier et affichent 5 000 lignes de données en plus de l’en-tête. Le nombre de lignes restantes est indiqué et la vue source conserve le fichier entier.
+Les présentations PowerPoint et OpenDocument défilent dans leur ordre de lecture dans les deux interfaces Rust. Une diapositive blanche garde sa place et les présentations vides affichent un message.
 
-Comparaison sur deux fichiers synthétiques de 5 003 lignes de données. Vue affiche la ligne 5 000 en dernier et signale les trois lignes supplémentaires. Rust vérifie le tableau, le rendu Compatibility et le retour au texte complet dans l’éditeur.
+Quatre archives identiques ont servi à comparer Vue, GPUI et Compatibilité. Le PowerPoint ordonné utilise des numéros de fichiers différents des numéros de diapositives. Le PowerPoint vide omet les relations facultatives.
 
 ## Travail ouvert
 
@@ -103,7 +103,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
-| Documents | 13 | 1 | 1/13 (8%) | HTML trust, PDF, images, Markdown, office documents |
+| Documents | 13 | 2 | 2/13 (15%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
@@ -171,7 +171,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P15-03](docs/parity/DOCUMENTS.md) | Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA. | À confirmer | À vérifier |
 | [P15-04](docs/parity/DOCUMENTS.md) | Ouvrir un DOCX avec titres, listes imbriquées, tableau et liens. | À confirmer | À vérifier |
 | [P15-05](docs/parity/DOCUMENTS.md) | Ouvrir un ODT avec espaces, titres, listes et tableau, puis un document vide. | À confirmer | À vérifier |
-| [P15-06](docs/parity/DOCUMENTS.md) | Parcourir des présentations PPTX et ODP avec plusieurs diapositives, puis une présentation vide. | À confirmer | À vérifier |
+| [P15-06](docs/parity/DOCUMENTS.md) | Parcourir des présentations PPTX et ODP avec plusieurs diapositives, puis une présentation vide. | Oui | Oui |
 | [P15-07](docs/parity/DOCUMENTS.md) | Ouvrir des classeurs XLSX et ODS avec plusieurs feuilles et des lignes répétées. | À confirmer | À vérifier |
 | [P15-08](docs/parity/DOCUMENTS.md) | Lire un fichier audio et une vidéo en local puis sur SSH. | À confirmer | À vérifier |
 | [P15-09](docs/parity/DOCUMENTS.md) | Ouvrir une image dans la visionneuse et revenir au document. | À confirmer | À vérifier |
