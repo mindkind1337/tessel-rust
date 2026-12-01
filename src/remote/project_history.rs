@@ -1,0 +1,335 @@
+//! Read project history using the selected saved SSH connection.
+use super::{
+    Host,
+    project_status::{capture, setup},
+};
+use crate::side_panels_model::{
+    CommitChangedFile, CommitHistoryRow, CommitNode, DEFAULT_COMMIT_LIMIT, build_git_history_lanes,
+};
+use std::{
+    collections::VecDeque,
+    sync::mpsc::{self, Receiver, TryRecvError},
+};
+
+fn repo(root: &str) -> Result<String, String> {
+    Ok(setup(root)? + "top=$(git rev-parse --show-toplevel) && cd -P \"$top\" || exit 2\n")
+}
+fn log_script(root: &str) -> Result<String, String> {
+    Ok(repo(root)?
+        + &format!(
+            "git rev-parse --verify --quiet HEAD >/dev/null || exit 0\nexec git --no-pager log --no-show-signature --no-color --decorate=short --topo-order -n{DEFAULT_COMMIT_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' HEAD --\n"
+        ))
+}
+fn rows(raw: &str) -> Result<Vec<CommitHistoryRow>, String> {
+    if raw.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut fields = raw
+        .strip_suffix('\0')
+        .ok_or("Incomplete remote Git history.")?
+        .split('\0');
+    let mut nodes = Vec::new();
+    while let Some(hash) = fields.next() {
+        let mut next = || fields.next().ok_or("Incomplete remote Git history.");
+        let short_hash = next()?;
+        let parents: Vec<String> = next()?.split_whitespace().map(str::to_owned).collect();
+        if !valid_hash(hash)
+            || !hash.starts_with(short_hash)
+            || short_hash.is_empty()
+            || parents.iter().any(|p| !valid_hash(p))
+        {
+            return Err("Invalid remote Git history.".into());
+        }
+        nodes.push(CommitNode {
+            hash: hash.into(),
+            short_hash: short_hash.into(),
+            parents,
+            author: next()?.into(),
+            date_short: next()?.into(),
+            refs: next()?
+                .split(", ")
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            subject: next()?.into(),
+            message: next()?.trim_end().into(),
+        });
+    }
+    Ok(build_git_history_lanes(&nodes))
+}
+fn valid_hash(hash: &str) -> bool {
+    matches!(hash.len(), 40 | 64) && hash.bytes().all(|b| b.is_ascii_hexdigit())
+}
+fn tree_script(root: &str, hash: &str, file: Option<&CommitChangedFile>) -> Result<String, String> {
+    if !valid_hash(hash) {
+        return Err("Invalid Git commit.".into());
+    }
+    let mut input = repo(root)?;
+    input.push_str(&format!("ids=$(git rev-list --parents -n1 {hash}) || exit 2\nset -- $ids\n[ \"$1\" = {hash} ] || exit 2\nif [ $# -gt 1 ]; then set -- \"$2\" \"$1\"; else set -- --root \"$1\"; fi\n"));
+    let diff = "git --no-pager --literal-pathspecs diff-tree -r -M --no-commit-id --no-color --no-ext-diff --no-textconv ";
+    input.push_str(diff);
+    match file {
+        None => {
+            input.push_str("--name-status -z \"$@\" -- || exit 2\nprintf '\\0'\nexec ");
+            input.push_str(diff);
+            input.push_str("--numstat -z \"$@\" --\n");
+        }
+        Some(file) => {
+            input.push_str("-p \"$@\" --");
+            for path in file.old_path.iter().chain(std::iter::once(&file.path)) {
+                if !valid_path(path) {
+                    return Err("Invalid path in commit.".into());
+                }
+                input.push(' ');
+                input.push_str(&crate::launch::posix_quote(path));
+            }
+            input.push('\n');
+        }
+    }
+    Ok(input)
+}
+fn valid_path(path: &str) -> bool {
+    !path.contains(['\0', '\u{fffd}']) && path.split('/').all(|p| !matches!(p, "" | "." | ".."))
+}
+fn files(raw: &str) -> Result<Vec<CommitChangedFile>, String> {
+    let mut rows = Vec::new();
+    if raw == "\0" {
+        return Ok(rows);
+    }
+    let (names, stats) = raw
+        .split_once("\0\0")
+        .ok_or("Incomplete commit file list.")?;
+    let stats = crate::git::parse_numstat_paths(stats.as_bytes(), |p| valid_path(p).then_some(p));
+    let mut fields = names.split('\0');
+    while let Some(status) = fields.next() {
+        let rename = status.starts_with(['R', 'C']);
+        if !(matches!(status, "A" | "D" | "M" | "T" | "U")
+            || rename && status[1..].parse::<u8>().is_ok_and(|v| v <= 100))
+        {
+            return Err("Invalid Git change type.".into());
+        }
+        let mut path = || {
+            fields
+                .next()
+                .filter(|p| valid_path(p))
+                .map(str::to_owned)
+                .ok_or("Invalid path in commit.")
+        };
+        let old_path = if rename { Some(path()?) } else { None };
+        let path = path()?;
+        let (added, removed) = stats.get(&path).copied().unwrap_or_default();
+        rows.push(CommitChangedFile {
+            added,
+            removed,
+            status: status.to_owned(),
+            old_path,
+            path,
+        });
+    }
+    Ok(rows)
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Request {
+    Log,
+    Files(String),
+}
+pub(crate) enum Reply {
+    Log(Vec<CommitHistoryRow>),
+    Files(String, Vec<CommitChangedFile>),
+}
+impl Request {
+    fn load(&self, ssh: tokio::process::Command, host: Host, root: &str) -> Result<Reply, String> {
+        match self {
+            Self::Log => {
+                let out = capture(ssh, host, &log_script(root)?)?;
+                Ok(Reply::Log(rows(&out)?))
+            }
+            Self::Files(hash) => Ok(Reply::Files(
+                hash.clone(),
+                files(&capture(ssh, host, &tree_script(root, hash, None)?)?)?,
+            )),
+        }
+    }
+}
+pub(crate) fn patch(
+    host: Host,
+    root: &str,
+    hash: &str,
+    file: &CommitChangedFile,
+) -> Result<String, String> {
+    capture(
+        tokio::process::Command::new("ssh"),
+        host,
+        &tree_script(root, hash, Some(file))?,
+    )
+}
+struct Pending {
+    epoch: u64,
+    request: Request,
+    reply: Receiver<Result<Reply, String>>,
+}
+#[derive(Default)]
+pub(crate) struct Worker {
+    epoch: u64,
+    queue: VecDeque<Request>,
+    pending: Option<Pending>,
+}
+impl Worker {
+    pub fn reset(&mut self) {
+        self.epoch = self.epoch.wrapping_add(1);
+        self.queue.clear();
+    }
+    pub fn request(&mut self, request: Request) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|p| p.epoch == self.epoch && p.request == request)
+            || self.queue.contains(&request)
+        {
+            return;
+        }
+        self.queue.push_back(request);
+    }
+    pub fn poll(&mut self, source: Option<(&Host, &str)>) -> Option<Result<Reply, String>> {
+        let mut result = None;
+        if let Some(p) = &self.pending {
+            let value = match p.reply.try_recv() {
+                Err(TryRecvError::Empty) => return None,
+                Err(TryRecvError::Disconnected) => Err("Remote history worker stopped.".into()),
+                Ok(value) => value,
+            };
+            if p.epoch == self.epoch {
+                result = Some(value);
+            }
+            self.pending = None;
+        }
+        if let Some((host, root)) = source
+            && let Some(request) = self.queue.pop_front()
+        {
+            let (tx, rx) = mpsc::channel();
+            let (host, root) = (host.clone(), root.to_owned());
+            self.pending = Some(Pending {
+                epoch: self.epoch,
+                request: request.clone(),
+                reply: rx,
+            });
+            std::thread::spawn(move || {
+                let _ = tx.send(request.load(tokio::process::Command::new("ssh"), host, &root));
+            });
+        }
+        result
+    }
+    pub fn loading(&self) -> bool {
+        self.queue.contains(&Request::Log)
+            || self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.epoch == self.epoch && p.request == Request::Log)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_history_drops_stale_replies_and_coalesces_work() {
+        let mut worker = Worker::default();
+        let (tx, rx) = mpsc::channel();
+        worker.pending = Some(Pending {
+            epoch: worker.epoch,
+            request: Request::Log,
+            reply: rx,
+        });
+        worker.request(Request::Log);
+        assert!(worker.queue.is_empty());
+        worker.reset();
+        worker.request(Request::Log);
+        worker.request(Request::Log);
+        assert_eq!(worker.queue.len(), 1);
+        tx.send(Err("previous project".into())).ok().unwrap();
+        assert!(worker.poll(None).is_none());
+        assert!(worker.loading());
+        assert!(tree_script("/tmp", "HEAD", None).is_err());
+        assert!(files("R100\0old\0\0").is_err());
+        assert!(rows("truncated").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires WSL sshd and Windows OpenSSH"]
+    fn remote_history_over_ssh_renders_first_parent_files_refs_and_commit_patch() {
+        let (_server, _local, config) = crate::ssh_reconnect::openssh_tests::isolated_server();
+        let ssh = || {
+            let mut c = tokio::process::Command::new("ssh");
+            c.arg("-F").arg(&config);
+            c
+        };
+        let host = Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let run = |script: &str| capture(ssh(), host.clone(), script).unwrap();
+        let path = run(
+            "set -eu\ncd \"$HOME\"\ngit init -qb main repo\ncd repo\nmkdir project\ngit config user.name Test\ngit config user.email test@example.invalid\ngit config commit.gpgsign false\npwd -P\n",
+        );
+        let root = format!("{}/project", path.trim_end());
+        let log = || match Request::Log.load(ssh(), host.clone(), &root).unwrap() {
+            Reply::Log(rows) => rows,
+            _ => unreachable!(),
+        };
+        let changed = |hash: &str| match Request::Files(hash.into())
+            .load(ssh(), host.clone(), &root)
+            .unwrap()
+        {
+            Reply::Files(_, f) => f,
+            _ => unreachable!(),
+        };
+        assert!(log().is_empty());
+        run(&(repo(&root).unwrap()
+            + r#"set -eu
+printf 'one\ntwo\n' > project/a
+printf 'rename me\n' > 'old name'
+git add --all && git commit -qm first
+git update-ref refs/remotes/origin/main HEAD
+git switch -qc feature
+git mv -- 'old name' "new [name]'s"
+printf 'three\n' >> project/a
+git add -A && git commit -qm 'second' -m 'body line'
+git switch -q main
+printf base > main-only
+git add -- main-only && git commit -qm parallel
+git merge -q --no-ff feature -m merge
+"#));
+        let rows = log();
+        assert_eq!(rows.len(), 4);
+        let head = &rows[0];
+        assert!(head.is_merge);
+        assert!(head.node.refs.iter().any(|r| r.contains("main")));
+        let first = rows.iter().find(|r| r.node.subject == "first").unwrap();
+        assert!(first.node.refs.contains(&"origin/main".into()));
+        assert!(changed(&first.node.hash).iter().all(|f| f.status == "A"));
+        assert_eq!(
+            rows.iter()
+                .find(|r| r.node.subject == "second")
+                .unwrap()
+                .node
+                .message,
+            "second\n\nbody line"
+        );
+        let files = changed(&head.node.hash);
+        assert_eq!(files.len(), 2);
+        let renamed = files
+            .iter()
+            .find(|f| f.old_path.as_deref() == Some("old name"))
+            .unwrap();
+        assert_eq!(renamed.path, "new [name]'s");
+        let file = files.iter().find(|f| f.path == "project/a").unwrap();
+        assert_eq!((file.added, file.removed), (Some(1), Some(0)));
+        let patch = run(&tree_script(&root, &head.node.hash, Some(file)).unwrap());
+        assert!(patch.contains("+three"));
+        assert!(!patch.contains("main-only"));
+        let patch = run(&tree_script(&root, &head.node.hash, Some(renamed)).unwrap());
+        assert!(patch.contains("rename from old name"));
+    }
+}

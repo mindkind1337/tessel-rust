@@ -187,6 +187,8 @@ fn test_shell() -> std::path::PathBuf {
 }
 #[path = "remote/file_history.rs"]
 pub(crate) mod file_history;
+#[path = "remote/project_history.rs"]
+pub(crate) mod project_history;
 #[path = "remote/project_status.rs"]
 pub(crate) mod project_status;
 pub fn execute(host: Host, action: Action) -> Result<Reply, String> {

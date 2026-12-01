@@ -1545,6 +1545,7 @@ pub const SWIMLANE_PALETTE: [(u8, u8, u8); 5] = [
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommitNode {
+    pub message: String,
     pub hash: String,
     pub short_hash: String,
     pub parents: Vec<String>,
@@ -1565,8 +1566,24 @@ pub struct CommitHistoryRow {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommitChangedFile {
+    pub added: Option<u32>,
+    pub removed: Option<u32>,
+    pub old_path: Option<String>,
     pub status: String,
     pub path: String,
+}
+
+impl CommitChangedFile {
+    pub fn label(&self) -> String {
+        let name = match &self.old_path {
+            Some(old) => format!("{old} → {}", self.path),
+            None => self.path.clone(),
+        };
+        match (self.added, self.removed) {
+            (Some(a), Some(r)) => format!("{name}  +{a} −{r}"),
+            _ => name,
+        }
+    }
 }
 
 fn run_git_safe(cwd: &Path, args: &[&str]) -> Result<String, String> {
@@ -1614,6 +1631,7 @@ pub fn parse_git_log_output(raw: &str) -> Vec<CommitNode> {
             .map(str::to_owned)
             .collect();
         out.push(CommitNode {
+            message: subject.clone(),
             hash: hash.to_owned(),
             short_hash: short_hash.to_owned(),
             parents,
@@ -1724,6 +1742,9 @@ pub fn load_commit_files(cwd: &Path, commit_hash: &str) -> Result<Vec<CommitChan
         let status = parts.next().unwrap_or("M").trim().to_owned();
         let Some(path) = parts.next() else { continue };
         files.push(CommitChangedFile {
+            added: None,
+            removed: None,
+            old_path: None,
             status,
             path: path.trim().to_owned(),
         });

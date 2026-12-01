@@ -106,6 +106,7 @@ pub struct SidePanelsUiState {
 
     // SCM Commit History
     pub commits_open: bool,
+    pub history_loading: bool,
     pub expanded_commits: BTreeSet<String>,
     pub commit_files_cache: BTreeMap<String, Vec<CommitChangedFile>>,
 
@@ -1014,7 +1015,13 @@ pub fn show_scm_history_section(
         .show(ui, |ui| {
             if commits.is_empty() {
                 ui.label(
-                    RichText::new(if french {
+                    RichText::new(if state.history_loading {
+                        if french {
+                            "Chargement…"
+                        } else {
+                            "Loading…"
+                        }
+                    } else if french {
                         "Aucun commit trouvé."
                     } else {
                         "No commits yet."
@@ -1074,7 +1081,7 @@ pub fn show_scm_history_section(
                         .frame(false)
                         .truncate(),
                     );
-                    if subject_btn.clicked() {
+                    if subject_btn.on_hover_text(&row.node.message).clicked() {
                         out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1099,7 +1106,7 @@ pub fn show_scm_history_section(
                             );
                             let file_resp = ui.add(
                                 egui::Button::new(
-                                    RichText::new(&f.path).size(11.5_f32).color(pal.text_dim),
+                                    RichText::new(f.label()).size(11.5_f32).color(pal.text_dim),
                                 )
                                 .frame(false),
                             );

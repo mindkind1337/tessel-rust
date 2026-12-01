@@ -1841,7 +1841,7 @@ fn render_scm_changes_tab(
         .child(top_bar)
         .child(commit_row)
         .child(changes_scroll)
-        .when(!sp.scm_remote, |el| el.child(commits_dock))
+        .child(commits_dock)
         .into_any_element()
 }
 
@@ -1893,7 +1893,15 @@ fn render_scm_commits_dock(
                 .font_family(mono_font_family())
                 .text_size(px(10.5))
                 .text_color(tokens.text_dim)
-                .child(SharedString::from(sp.commits.len().to_string())),
+                .child(SharedString::from(if sp.history_loading {
+                    if french {
+                        "Chargement…".to_owned()
+                    } else {
+                        "Loading…".to_owned()
+                    }
+                } else {
+                    sp.commits.len().to_string()
+                })),
         );
 
     if !sp.commits_open {
@@ -1950,9 +1958,23 @@ fn render_scm_commits_dock(
         .h(px(22.0));
 
         let toggle_hash = hash.clone();
+        let tip = format!(
+            "{} · {}\n{}",
+            row.node.author, row.node.date_short, row.node.message
+        );
+        let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
         list = list.child(
             div()
                 .id(("gpui-scm-commit-row", c_idx as u64))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| super::chrome::ToolbarTooltip {
+                        text: tip.clone().into(),
+                        bg,
+                        fg,
+                        border,
+                    })
+                    .into()
+                })
                 .px(px(4.0))
                 .rounded(px(tokens.radius_px - 1.0))
                 .flex()
@@ -1982,7 +2004,11 @@ fn render_scm_commits_dock(
                         .text_size(px(11.0))
                         .text_color(tokens.text_strong)
                         .truncate()
-                        .child(SharedString::from(row.node.subject.clone())),
+                        .child(SharedString::from(if row.node.refs.is_empty() {
+                            row.node.subject.clone()
+                        } else {
+                            format!("[{}] {}", row.node.refs.join(", "), row.node.subject)
+                        })),
                 ),
         );
 
@@ -2028,7 +2054,7 @@ fn render_scm_commits_dock(
                                 .text_size(px(10.5))
                                 .text_color(tokens.text)
                                 .truncate()
-                                .child(SharedString::from(cf.path.clone())),
+                                .child(SharedString::from(cf.label())),
                         ),
                 );
             }

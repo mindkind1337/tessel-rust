@@ -911,6 +911,7 @@ pub struct Tessel {
     past_sessions_cache: Vec<crate::side_panels_model::SessionHistoryEntry>,
     scm_commits_cache: Vec<crate::side_panels_model::CommitHistoryRow>,
     scm_commits_project: Option<u64>,
+    remote_history: crate::remote::project_history::Worker,
     pub(crate) gpui_extra: crate::app::gpui_bridge::GpuiExtraUiState,
     #[cfg(windows)]
     browser_tab_open: bool,
@@ -1193,6 +1194,7 @@ impl Tessel {
             past_sessions_cache: Vec::new(),
             scm_commits_cache: Vec::new(),
             scm_commits_project: None,
+            remote_history: Default::default(),
             gpui_extra: Default::default(),
             #[cfg(windows)]
             browser_tab_open: false,
@@ -2565,38 +2567,20 @@ impl Tessel {
                     return;
                 }
             };
-        if let Some((generation, project, host)) = self.scm_state.remote_source() {
-            if self.remote_diff_requests >= 4 {
-                self.error = tr("Wait for the current comparisons to finish.").into();
-                return;
-            }
-            let root = project.root.clone();
-            let host = host.clone();
-            let sender = self.sender.clone();
-            self.remote_diff_requests += 1;
-            self.latest_remote_diff = self.latest_remote_diff.wrapping_add(1);
-            let request = self.latest_remote_diff;
-            thread::spawn(move || {
-                let result = crate::remote::project_status::diff(
+        if self.scm_state.remote_source().is_some() {
+            let tab_area = if staged {
+                DiffTabArea::Staged
+            } else {
+                DiffTabArea::Unstaged
+            };
+            self.start_remote_diff(entry_path, tab_area, pinned, move |host, root, path| {
+                crate::remote::project_status::diff(
                     host,
-                    &root,
+                    root,
                     area,
-                    &entry_path,
+                    path,
                     entry_old_path.as_deref(),
-                );
-                let area = if staged {
-                    DiffTabArea::Staged
-                } else {
-                    DiffTabArea::Unstaged
-                };
-                let _ = sender.send(Message::RemoteScmDiff {
-                    generation,
-                    request,
-                    relative: entry_path,
-                    area,
-                    pinned,
-                    result,
-                });
+                )
             });
             return;
         }
@@ -2632,6 +2616,38 @@ impl Tessel {
                 source_doc: None,
                 root,
                 path: full_path,
+                area,
+                pinned,
+                result,
+            });
+        });
+    }
+    fn start_remote_diff(
+        &mut self,
+        relative: String,
+        area: DiffTabArea,
+        pinned: bool,
+        read: impl FnOnce(workspace::Host, &str, &str) -> Result<String, String> + Send + 'static,
+    ) {
+        let Some((generation, project, host)) = self.scm_state.remote_source() else {
+            return;
+        };
+        if self.remote_diff_requests >= 4 {
+            self.error = tr("Wait for the current comparisons to finish.").into();
+            return;
+        }
+        let root = project.root.clone();
+        let host = host.clone();
+        let sender = self.sender.clone();
+        self.remote_diff_requests += 1;
+        self.latest_remote_diff = self.latest_remote_diff.wrapping_add(1);
+        let request = self.latest_remote_diff;
+        thread::spawn(move || {
+            let result = read(host, &root, &relative);
+            let _ = sender.send(Message::RemoteScmDiff {
+                generation,
+                request,
+                relative,
                 area,
                 pinned,
                 result,
@@ -2902,19 +2918,38 @@ impl Tessel {
                 if !completion.success {
                     self.error = self.git_result.output.clone();
                 } else if was_commit {
+                    self.scm_commits_project = None;
                     self.scm_panel.clear_commit_message();
                 }
             }
         }
         if let Some((owner, result)) = self.scm_state.poll_commit() {
             self.gpui_extra.scm_drafts.complete(&owner, result.is_ok());
-            if self.scm_draft_owner().as_ref() == Some(&owner)
-                && let Err(error) = result
-            {
-                self.error = error;
+            if self.scm_draft_owner().as_ref() == Some(&owner) {
+                match result {
+                    Ok(_) => self.scm_commits_project = None,
+                    Err(error) => self.error = error,
+                }
             }
             native_changed = true;
         }
+        if let Some(reply) = self.remote_history.poll(
+            self.scm_state
+                .remote_source()
+                .map(|(_, project, host)| (host, project.root.as_str())),
+        ) {
+            match reply {
+                Ok(crate::remote::project_history::Reply::Log(rows)) => {
+                    self.scm_commits_cache = rows
+                }
+                Ok(crate::remote::project_history::Reply::Files(hash, files)) => {
+                    self.side_panels_ui.commit_files_cache.insert(hash, files);
+                }
+                Err(error) => self.error = error,
+            }
+            native_changed = true;
+        }
+        self.side_panels_ui.history_loading = self.remote_history.loading();
         let status_pending = self.scm_state.busy();
         self.scm_state.poll();
         native_changed |= status_pending && !self.scm_state.busy();
@@ -13960,6 +13995,11 @@ impl Tessel {
             });
         let changed_remote = self.scm_state.select_remote(remote);
         if self.scm_state.select(owner.clone()) || changed_remote {
+            self.remote_history.reset();
+            self.scm_commits_project = None;
+            self.scm_commits_cache.clear();
+            self.side_panels_ui.expanded_commits.clear();
+            self.side_panels_ui.commit_files_cache.clear();
             self.scm_panel.reset();
             self.pending_scm_discard = None;
             self.commit_in_flight = false;
@@ -14190,11 +14230,11 @@ impl Tessel {
             self.state.git_prefs.scm_view_mode = new_mode;
             self.save();
         }
-        if self.scm_commits_project != self.state.active_project {
-            self.scm_commits_project = self.state.active_project;
+        if self.side_panels_ui.commits_open && self.scm_commits_project != self.state.active_project
+        {
             self.refresh_scm_commits();
         }
-        if self.state.active().is_some()
+        if self.state.active_project.is_some()
             && let Some(hist_act) = crate::side_panels_ui::show_scm_history_section(
                 ui,
                 &mut self.side_panels_ui,
@@ -14207,6 +14247,14 @@ impl Tessel {
     }
 
     fn refresh_scm_commits(&mut self) {
+        self.sync_git_project();
+        self.scm_commits_project = self.state.active_project;
+        self.remote_history.reset();
+        if self.scm_state.remote_source().is_some() {
+            self.remote_history
+                .request(crate::remote::project_history::Request::Log);
+        }
+        self.side_panels_ui.history_loading = self.remote_history.loading();
         self.side_panels_ui.expanded_commits.clear();
         self.side_panels_ui.commit_files_cache.clear();
         if let Some(proj) = self.state.active() {
@@ -14772,6 +14820,19 @@ impl Tessel {
                 self.refresh_scm_commits();
             }
             SidePanelsAction::ToggleExpandCommit(hash) => {
+                self.sync_git_project();
+                if self.scm_commits_project != self.state.active_project
+                    || !self.scm_commits_cache.iter().any(|r| r.node.hash == hash)
+                {
+                    return;
+                }
+                if self.scm_state.remote_source().is_some()
+                    && !self.side_panels_ui.expanded_commits.contains(&hash)
+                    && !self.side_panels_ui.commit_files_cache.contains_key(&hash)
+                {
+                    self.remote_history
+                        .request(crate::remote::project_history::Request::Files(hash.clone()));
+                }
                 if !self.side_panels_ui.expanded_commits.remove(&hash) {
                     if !self.side_panels_ui.commit_files_cache.contains_key(&hash)
                         && let Some(proj) = self.state.active()
@@ -14790,6 +14851,32 @@ impl Tessel {
                 path,
                 pinned,
             } => {
+                self.sync_git_project();
+                if self.scm_commits_project != self.state.active_project {
+                    return;
+                }
+                let Some(file) = self
+                    .side_panels_ui
+                    .commit_files_cache
+                    .get(&commit_hash)
+                    .and_then(|files| files.iter().find(|f| f.path == path))
+                    .cloned()
+                else {
+                    return;
+                };
+                if self.scm_state.remote_source().is_some() {
+                    self.start_remote_diff(
+                        path,
+                        DiffTabArea::Commit {
+                            commit: commit_hash.clone(),
+                        },
+                        pinned,
+                        move |host, root, _| {
+                            crate::remote::project_history::patch(host, root, &commit_hash, &file)
+                        },
+                    );
+                    return;
+                }
                 if let Some(proj) = self.state.active().cloned() {
                     let full_path = proj.path.join(&path);
                     let root = proj.path.clone();
@@ -17697,6 +17784,53 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn remote_history_is_loaded_once_per_selected_project_and_survives_rendering() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().into()), false, || {});
+        let host = workspace::Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let key = host.identity().into_owned();
+        app.state.hosts.push(host);
+        app.state.add_remote_project(&key, "/first").unwrap();
+        app.sync_git_project();
+        app.scm_state.result = Some(Ok(Default::default()));
+        app.state.panels.right_open = true;
+        app.state.panels.right_tab = RightTab::Changes;
+        let first = app.gpui_snapshot(1000., 700., 1.);
+        assert!(first.side_panels.history_loading);
+        app.remote_history.reset(); // supply a completed synthetic result
+        let hash = "a".repeat(40);
+        let nodes = crate::side_panels_model::parse_git_log_output(&format!(
+            "{hash}\x1faaaaaaa\x1f\x1fUser\x1f2026-12-01\x1fmain\x1fsaved"
+        ));
+        app.scm_commits_cache = crate::side_panels_model::build_git_history_lanes(&nodes);
+        let next = app.gpui_snapshot(1000., 700., 2.);
+        assert_eq!(next.side_panels.commits[0].node.subject, "saved");
+        assert!(!next.side_panels.history_loading);
+        let ctx = egui::Context::default();
+        app.handle_side_panels_action(
+            &ctx,
+            crate::side_panels_ui::SidePanelsAction::ToggleExpandCommit(hash.clone()),
+        );
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| app.git_view(ui));
+        });
+        assert!(app.side_panels_ui.expanded_commits.contains(&hash));
+        app.state.add_remote_project(&key, "/second").unwrap();
+        app.sync_git_project();
+        assert!(app.scm_commits_cache.is_empty());
+        assert!(app.side_panels_ui.expanded_commits.is_empty());
+        app.handle_side_panels_action(
+            &ctx,
+            crate::side_panels_ui::SidePanelsAction::ToggleExpandCommit(hash),
+        );
+        assert!(app.side_panels_ui.expanded_commits.is_empty());
+    }
 
     #[cfg(feature = "visual-test")]
     #[test]

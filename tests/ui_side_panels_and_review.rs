@@ -342,6 +342,7 @@ fn git_swimlanes_and_branch_review_merge_guard_work_on_real_repo() {
 
     let synthetic = vec![
         CommitNode {
+            message: String::new(),
             hash: "c3".into(),
             short_hash: "c3".into(),
             parents: vec!["c1".into(), "c2".into()],
@@ -351,6 +352,7 @@ fn git_swimlanes_and_branch_review_merge_guard_work_on_real_repo() {
             subject: "Merge branch".into(),
         },
         CommitNode {
+            message: String::new(),
             hash: "c2".into(),
             short_hash: "c2".into(),
             parents: vec!["c1".into()],
@@ -360,6 +362,7 @@ fn git_swimlanes_and_branch_review_merge_guard_work_on_real_repo() {
             subject: "Branch commit".into(),
         },
         CommitNode {
+            message: String::new(),
             hash: "c1".into(),
             short_hash: "c1".into(),
             parents: vec![],

@@ -5,7 +5,7 @@ use crate::{
 };
 use std::time::Duration;
 
-fn setup(root: &str) -> Result<String, String> {
+pub(super) fn setup(root: &str) -> Result<String, String> {
     if !root.starts_with('/') || !clean(root) {
         return Err("Invalid remote project root.".into());
     }
@@ -231,7 +231,11 @@ pub(crate) fn run(
     parse(&capture(ssh, host, &script(root)?)?)
 }
 
-fn capture(mut ssh: tokio::process::Command, host: Host, input: &str) -> Result<String, String> {
+pub(super) fn capture(
+    mut ssh: tokio::process::Command,
+    host: Host,
+    input: &str,
+) -> Result<String, String> {
     ssh.args(transport_args(&host, false)?);
     let output = agent_model_process::run(
         ssh,

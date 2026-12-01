@@ -242,6 +242,12 @@ pub fn file_diff(
 pub type NumstatMap = HashMap<String, (Option<u32>, Option<u32>)>;
 
 pub fn parse_numstat_z(bytes: &[u8], project_prefix: &str) -> NumstatMap {
+    parse_numstat_paths(bytes, |path| project_relative_path(project_prefix, path))
+}
+pub(crate) fn parse_numstat_paths<'a>(
+    bytes: &'a [u8],
+    project_path: impl Fn(&'a str) -> Option<&'a str>,
+) -> NumstatMap {
     let mut map = NumstatMap::new();
     let mut records = bytes.split(|&b| b == 0);
     while let Some(rec) = records.next() {
@@ -284,7 +290,7 @@ pub fn parse_numstat_z(bytes: &[u8], project_prefix: &str) -> NumstatMap {
         } else {
             path_part
         };
-        if let Some(rel) = project_relative_path(project_prefix, repo_path) {
+        if let Some(rel) = project_path(repo_path) {
             map.insert(rel.to_owned(), (added, removed));
         }
     }

@@ -606,6 +606,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_entries: Vec<crate::scm_changes_panel::ScmEntry>,
     pub scm_error: Option<String>,
     pub commits_open: bool,
+    pub history_loading: bool,
     pub commits: Vec<crate::side_panels_model::CommitHistoryRow>,
     pub expanded_commits: BTreeSet<String>,
     pub commit_files: BTreeMap<String, Vec<crate::side_panels_model::CommitChangedFile>>,
@@ -2097,6 +2098,7 @@ impl Tessel {
             past_sessions_cache: Vec::new(),
             scm_commits_cache: Vec::new(),
             scm_commits_project: None,
+            remote_history: Default::default(),
             gpui_extra: Default::default(),
             #[cfg(windows)]
             browser_tab_open: false,
@@ -4208,6 +4210,7 @@ impl Tessel {
         };
 
         if self.right_tool_visible(SideTab::Changes)
+            && self.side_panels_ui.commits_open
             && self.scm_commits_project != self.state.active_project
         {
             self.refresh_scm_commits();
@@ -5546,6 +5549,7 @@ impl Tessel {
             scm_entries,
             scm_error,
             commits_open: self.side_panels_ui.commits_open,
+            history_loading: self.remote_history.loading(),
             commits: if visible == Some(SideTab::Changes) {
                 self.scm_commits_cache.clone()
             } else {

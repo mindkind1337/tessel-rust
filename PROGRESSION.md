@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 256/306 (83.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 257/307 (83.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Créer un commit sur le serveur SSH depuis Changements. Le brouillon appartient au projet et reste disponible si Git refuse le commit.
+Consulter les 80 derniers commits SSH dans Changements, déplier les fichiers et ouvrir la différence historique.
 
-Deux tests de référence Vue sur le commit. Tests sur un serveur OpenSSH temporaire avec hook, message multiligne, vérification du commit, de l’index et des octets sur disque. Test de changement de projet et du brouillon dans les deux interfaces.
+Deux cas Vue sur les références et le journal. Test OpenSSH sur dépôt vide, renommage et fusion avec vérification du patch du premier parent.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Deux tests de référence Vue sur le commit. Tests sur un serveur OpenSSH tempor
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-271-539511 | Afficher les commits et leurs fichiers dans l’historique du panneau Changements SSH, y compris après un commit | À faire |
+| task-272-160586 | Paginer l’historique SSH dans Changements et vérifier l’accès aux commits plus anciens dans les deux interfaces | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

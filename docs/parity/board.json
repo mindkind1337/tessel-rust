@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 25,
     "Review": 17,
-    "Done": 256
+    "Done": 257
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-271-539511",
-      "title": "Afficher les commits et leurs fichiers dans l’historique du panneau Changements SSH, y compris après un commit"
+      "id": "task-272-160586",
+      "title": "Paginer l’historique SSH dans Changements et vérifier l’accès aux commits plus anciens dans les deux interfaces"
     },
     {
       "state": "Doing",
