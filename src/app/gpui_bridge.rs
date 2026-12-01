@@ -1802,6 +1802,7 @@ impl Tessel {
             pending_close: None,
             remaining_close_requests: Vec::new(),
             pending_exit: false,
+            skip_running_quit_prompt: false,
             restore_preview: None,
             file_action: None,
             file_action_pending: false,

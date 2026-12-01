@@ -57,7 +57,10 @@ pub fn commit_staged(root: &Path, message: &str) -> Result<String> {
         .collect();
     let message = cleaned.trim();
     if message.is_empty() {
-        return Err("Enter a commit message.".into());
+        return Err(crate::i18n::tr("Enter a commit message to commit.").into());
+    }
+    if !process::has_staged_changes(root)? {
+        return Err(crate::i18n::tr("Stage at least one file to commit.").into());
     }
     let out = run_bytes_with_timeout(
         root,
@@ -798,6 +801,51 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(path).unwrap(),
             "keep synthetic content"
+        );
+    }
+
+    #[test]
+    fn commit_staged_preserves_unstaged_work_and_literal_multiline_message() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for args in [
+            &["init", "-q"][..],
+            &["config", "user.email", "test@example.invalid"],
+            &["config", "user.name", "Tessel test"],
+        ] {
+            run(root, args, None).unwrap();
+        }
+        std::fs::write(root.join("a"), "base").unwrap();
+        stage_file(root, "a").unwrap();
+        commit_staged(root, "initial").unwrap();
+        assert_eq!(
+            commit_staged(root, " ").unwrap_err(),
+            crate::i18n::tr("Enter a commit message to commit.")
+        );
+        std::fs::write(root.join("a"), "stage me").unwrap();
+        assert_eq!(
+            commit_staged(root, "unused").unwrap_err(),
+            crate::i18n::tr("Stage at least one file to commit.")
+        );
+        stage_file(root, "a").unwrap();
+        std::fs::write(root.join("a"), "keep on disk").unwrap();
+        commit_staged(root, " --amend\r\n\r\nDetails. ").unwrap();
+        assert_eq!(run(root, &["show", "HEAD:a"], None).unwrap(), "stage me");
+        assert_eq!(
+            std::fs::read_to_string(root.join("a")).unwrap(),
+            "keep on disk"
+        );
+        assert_eq!(
+            run(root, &["log", "-1", "--format=%B"], None)
+                .unwrap()
+                .trim(),
+            "--amend\n\nDetails."
+        );
+        assert_eq!(
+            run(root, &["rev-list", "--count", "HEAD"], None)
+                .unwrap()
+                .trim(),
+            "2"
         );
     }
 

@@ -79,6 +79,24 @@ pub fn run_guest_check_ignore(
     args.extend(["-z", "--stdin"]);
     run_bytes_config(root, &args, Some(input), timeout, true, true)
 }
+/// Git uses status 1 specifically for a nonempty staged diff.
+pub(super) fn has_staged_changes(root: &Path) -> Result<bool> {
+    let result = run_captured(
+        root,
+        &["diff", "--cached", "--quiet", "--"],
+        None,
+        Duration::from_secs(20),
+        false,
+        false,
+        CaptureLimits::default(),
+    )?;
+    match result.status.code() {
+        Some(0) => Ok(false),
+        Some(1) => Ok(true),
+        _ => Err(result.errors.text()),
+    }
+}
+
 fn run_bytes_config(
     root: &Path,
     args: &[&str],

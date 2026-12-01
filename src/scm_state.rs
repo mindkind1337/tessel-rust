@@ -206,7 +206,7 @@ impl ScmState {
             .iter()
             .any(|e| e.area == ScmArea::Staged && !e.is_conflict())
         {
-            return Err("Stage at least one file before committing.".into());
+            return Err(crate::i18n::tr("Stage at least one file to commit.").into());
         }
         Ok(())
     }

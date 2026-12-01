@@ -306,8 +306,7 @@ impl Tessel {
             }
             ctx.request_repaint();
         } else {
-            self.allow_exit = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.confirm_window_exit(ctx);
         }
     }
 
@@ -318,6 +317,7 @@ impl Tessel {
         if !runtime.closing() {
             return;
         }
+        let mut quit = false;
         egui::Modal::new(egui::Id::new("native-terminal-drain")).show(ctx, |ui| {
             ui.label(tr("Finishing terminal access storage before closing"));
             ui.label(tr(
@@ -341,10 +341,12 @@ impl Tessel {
                 "Quitting now may leave a created terminal without saved recovery access.",
             ));
             if ui.button(tr("Quit anyway")).clicked() {
-                self.allow_exit = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                quit = true;
             }
         });
+        if quit {
+            self.confirm_window_exit(ctx);
+        }
     }
 
     fn ensure_native_runtime(&mut self) -> bool {
@@ -611,8 +613,7 @@ impl Tessel {
         if let Some(runtime) = &self.native_terminals.runtime {
             let drain = runtime.frame();
             if drain.ready {
-                self.allow_exit = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                self.confirm_window_exit(ctx);
             } else if runtime.closing() || drain.openings > 0 || drain.writing {
                 ctx.request_repaint_after(Duration::from_millis(50));
             }

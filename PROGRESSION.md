@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 201/245 (82.0 %) |
+| Cartes clôturées dans le tableau de Hopper | 203/247 (82.2 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 2/203 (1.0%) |
+| Parcours inventoriés avec parité vérifiée | 4/203 (2.0%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-La confirmation de fermeture de Compatibility tient compte de l’activité réelle des terminaux. Les cinq derniers domaines disposent d’un inventaire initial, soit 203 scénarios dans les vingt domaines.
+La fermeture de Compatibility affiche le nombre de terminaux et d’agents, et mémorise « Ne plus demander » à la sortie. Le panneau Git et son processus de commit signalent clairement un index vide. Deux parcours Git ont été comparés sur de vrais dépôts temporaires.
 
-Le test de fermeture couvre le démarrage, la désactivation de la préférence, la mise en veille et la sortie réelle du processus. Les nouvelles références de scénarios ont été vérifiées au commit Vue épinglé. Sept suites Vue ont réussi (172 tests). Le traitement unique des requêtes d’équipe a également été comparé aux trois suites Rust du relais, du courtier et des autorisations (23 tests).
+Les trois suites de référence Vue totalisent 66 tests. Les contrôles Rust couvrent les clics sur la boîte de fermeture, la préférence restaurée, le contenu de l’index et du commit, la conservation des modifications sur disque et la soumission depuis le panneau Git.
 
 ## Travail ouvert
 
@@ -98,7 +98,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 13 | 0 | 0/13 (0%) | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
-| Git | 13 | 0 | 0/13 (0%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
+| Git | 13 | 2 | 2/13 (15%) | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
@@ -244,9 +244,9 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P09-12](docs/parity/REMOTE_FILES.md) | Télécharger depuis un projet SSH partagé en tant qu’invité. | À confirmer | À vérifier |
 | [P09-13](docs/parity/REMOTE_FILES.md) | Rechercher et sauvegarder un fichier distant en tant qu’invité. | À confirmer | À vérifier |
 | [P11-01](docs/parity/GIT.md) | Ouvrir le panneau Git depuis un sous-dossier. | À confirmer | À vérifier |
-| [P11-02](docs/parity/GIT.md) | Indexer et désindexer des chemins. | À confirmer | À vérifier |
+| [P11-02](docs/parity/GIT.md) | Indexer et désindexer des chemins. | Oui | Oui |
 | [P11-03](docs/parity/GIT.md) | Annuler une modification locale. | À confirmer | À vérifier |
-| [P11-04](docs/parity/GIT.md) | Créer un commit depuis le panneau. | À confirmer | À vérifier |
+| [P11-04](docs/parity/GIT.md) | Créer un commit depuis le panneau. | Oui | Oui |
 | [P11-05](docs/parity/GIT.md) | Comparer les deux versions d’un fichier. | À confirmer | À vérifier |
 | [P11-06](docs/parity/GIT.md) | Publier une branche, pousser et récupérer des changements. | À confirmer | À vérifier |
 | [P11-07](docs/parity/GIT.md) | Modifier et valider dans une copie de travail. | À confirmer | À vérifier |

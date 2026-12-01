@@ -217,6 +217,13 @@ impl State {
             force_exit: false,
         }
     }
+    pub(super) fn running_agent(&self) -> bool {
+        self.active_launch
+            .as_ref()
+            .or(self.pending_launch.as_ref())
+            .is_some_and(|plan| matches!(plan.launch, Launch::Agent(_)))
+    }
+
     pub fn busy(&self) -> bool {
         self.runtime.phase() != Phase::Closed
     }

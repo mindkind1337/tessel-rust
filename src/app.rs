@@ -21,6 +21,8 @@ mod linear_task;
 mod native_terminals;
 #[path = "app/new_task.rs"]
 mod new_task;
+#[path = "app/quit_confirmation.rs"]
+mod quit_confirmation;
 #[path = "app/task_launch.rs"]
 mod task_launch;
 #[path = "app/task_review.rs"]
@@ -839,6 +841,7 @@ pub struct Tessel {
     pending_close: Option<usize>,
     remaining_close_requests: Vec<u64>,
     pending_exit: bool,
+    skip_running_quit_prompt: bool,
     restore_preview: Option<Workspace>,
     file_action: Option<crate::file_actions::Action>,
     file_action_pending: bool,
@@ -1097,6 +1100,7 @@ impl Tessel {
             pending_close: None,
             remaining_close_requests: Vec::new(),
             pending_exit: false,
+            skip_running_quit_prompt: false,
             restore_preview: None,
             file_action: None,
             file_action_pending: false,
@@ -3511,16 +3515,40 @@ impl Tessel {
         self.save();
         Some(id)
     }
+    fn running_at_quit(&self) -> quit_confirmation::Running {
+        let mut running = quit_confirmation::Running::default();
+        for session in &self.sessions {
+            if session.native_host.is_some()
+                || !(session.terminal_running() || session.ssh_retry.pending())
+            {
+                continue;
+            }
+            match &session.launch {
+                Launch::Agent(_) => running.agents += 1,
+                Launch::Shell | Launch::Ssh(_) => running.terminals += 1,
+                Launch::CodexChat | Launch::ClaudeChat => {}
+            }
+        }
+        running.agents += self.chats.iter().filter(|c| c.busy()).count()
+            + self.claude_chats.iter().filter(|c| c.busy()).count();
+        if self.floating.busy() {
+            if self.floating.running_agent() {
+                running.agents += 1;
+            } else {
+                running.terminals += 1;
+            }
+        }
+        running
+    }
+
     fn running_sessions_require_confirm(&self) -> bool {
         self.state.general_prefs.confirm_quit_running
-            && (self
-                .sessions
-                .iter()
-                .any(|s| s.terminal_running() || s.ssh_retry.pending())
-                || self.floating.busy()
-                || self.chats.iter().any(crate::chat::Chat::busy)
-                || self.claude_chats.iter().any(crate::claude::Chat::busy)
-                || self.share.hosting())
+            && (self.running_at_quit().any()
+                || self.share.hosting()
+                || self
+                    .sessions
+                    .iter()
+                    .any(|s| s.native_host.is_some() && s.terminal_running()))
     }
 
     fn session_is_running_agent(&self, id: u64) -> bool {
@@ -13274,15 +13302,41 @@ impl Tessel {
         }
         if self.pending_exit {
             let model_busy = self.model_discovery.as_ref().is_some_and(|d| d.active());
-            egui::Modal::new(egui::Id::new("close-app")).show(ctx, |ui| {
-                ui.label(tr(if self.native_exit_pending() {
+            let response = egui::Modal::new(egui::Id::new("close-app")).show(ctx, |ui| {
+                ui.heading(tr("Quit Tessel?"));
+                let running = self.running_at_quit();
+                if running.any() {
+                    ui.label(running.message(self.state.language == crate::i18n::Language::French));
+                }
+                if self.native_exit_pending() || !running.any() || self.documents.iter().any(Document::dirty) {
+                    ui.label(tr(if self.native_exit_pending() {
                     "There are unsaved files or sessions. Local sessions end; native remote terminals remain on the host."
                 } else {
                     "There are unsaved files or sessions. Closing ends sessions."
-                }));
+                    }));
+                }
+                if self.running_sessions_require_confirm() {
+                    ui.checkbox(&mut self.skip_running_quit_prompt, tr("Don't ask again"));
+                }
+                let running_only = running.any()
+                    && !self.documents.iter().any(Document::dirty)
+                    && !self.native_exit_pending()
+                    && !self.exit_background_busy()
+                    && !self.remote.needs_close_confirmation()
+                    && !self.floating.exit_pending && !self.floating.exit_failed
+                    && !self.share.hosting();
+                if running_only {
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("Cancel")).clicked() {
+                            self.cancel_quit_prompt();
+                        } else if ui.button(tr("Quit")).clicked() {
+                            self.finish_exit(ctx);
+                        }
+                    });
+                    return;
+                }
                 if ui.button(tr("Keep working")).clicked() {
-                    self.pending_exit = false;
-                    self.floating.cancel_exit();
+                    self.cancel_quit_prompt();
                 }
                 if self.floating.exit_pending { ui.label(tr("Closing the floating terminal…")); }
                 if self.floating.exit_failed {
@@ -13314,8 +13368,30 @@ impl Tessel {
                     self.finish_exit(ctx);
                 }
             });
+            if self.pending_exit
+                && !self.allow_exit
+                && !self.floating.exit_pending
+                && response.should_close()
+            {
+                self.cancel_quit_prompt();
+            }
         }
     }
+    fn cancel_quit_prompt(&mut self) {
+        self.pending_exit = false;
+        self.skip_running_quit_prompt = false;
+        self.floating.cancel_exit();
+    }
+
+    fn confirm_window_exit(&mut self, ctx: &egui::Context) {
+        if std::mem::take(&mut self.skip_running_quit_prompt) {
+            self.state.general_prefs.confirm_quit_running = false;
+            self.save();
+        }
+        self.allow_exit = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
     fn finish_exit(&mut self, ctx: &egui::Context) {
         if !self.drain_floating_for_exit() {
             return;
@@ -13325,8 +13401,7 @@ impl Tessel {
         #[cfg(not(windows))]
         {
             self.save();
-            self.allow_exit = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.confirm_window_exit(ctx);
         }
     }
     fn exit_background_busy(&self) -> bool {
@@ -16988,6 +17063,29 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quit_confirmation_remembers_the_checked_choice_only_when_quitting() {
+        let temp = tempfile::tempdir().unwrap();
+        let state_dir = temp.path().join("state");
+        let open = || Tessel::new_for_gpui_in_dir(Some(state_dir.clone()), false, || {});
+        let mut app = open();
+        app.skip_running_quit_prompt = true;
+        app.pending_exit = true;
+        app.cancel_quit_prompt();
+        assert!(!app.pending_exit && !app.skip_running_quit_prompt);
+        assert!(app.state.general_prefs.confirm_quit_running);
+        app.confirm_window_exit(&egui::Context::default());
+        drop(app);
+        let mut app = open();
+        assert!(app.store.is_some() && app.state.general_prefs.confirm_quit_running);
+        app.skip_running_quit_prompt = true;
+        app.confirm_window_exit(&egui::Context::default());
+        assert!(app.allow_exit);
+        drop(app);
+        let restored = open();
+        assert!(restored.store.is_some() && !restored.state.general_prefs.confirm_quit_running);
+    }
 
     #[test]
     fn quit_confirmation_tracks_running_terminals_and_skips_sleeping_and_exited_panes() {

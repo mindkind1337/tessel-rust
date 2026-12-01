@@ -17,3 +17,16 @@ Premier inventaire au commit Vue `36f02bab`. Les références sont relatives à 
 | P11-11 · Annoter une sélection dans un diff. | Vérifier les limites de ligne au clavier, l’édition et la suppression des notes, ainsi que leur isolation par dépôt. | `renderer/src/__tests__/sourceControlModel.spec.js` |
 | P11-12 · Parcourir le graphe des commits puis ouvrir un fichier. | Comparer les branches aux fusions, les repères HEAD et les onglets distincts pour deux révisions du même fichier. | `renderer/src/__tests__/sourceControlModel.spec.js` |
 | P11-13 · Afficher les copies de travail sur un hôte distant. | Comparer l’ordre, les états verrouillé et détaché, et le comportement hors connexion. | `main/__tests__/remoteGitWorktrees.spec.js` |
+
+## Indexation et commit (P11-02 et P11-04)
+
+Comparaison du 1er décembre sur des dépôts Git temporaires. La suite Vue `sourceControl.spec.js` utilise le dépôt réel pour indexer, désindexer et commiter. Les deux interfaces Rust utilisent les opérations de `src/git.rs` depuis leur panneau Git.
+
+| Cas | Vérification côté Rust |
+| --- | --- |
+| Espaces, caractères spéciaux et suppression suivie | `stage_file_rejects_escape_and_preserves_literal_names_and_deletions` et `multi_file_stage_validates_every_path_before_mutating_the_index` vérifient le contenu de l’index. |
+| Désindexer avant le premier commit et après celui-ci | `unstage_preserves_working_bytes_before_and_after_the_first_commit` lit les octets de la copie de travail et l’état de l’index. |
+| N’enregistrer que la version indexée | `commit_staged_preserves_unstaged_work_and_literal_multiline_message` relit le blob commité, le fichier sur disque et le texte du dernier commit. Le même test vérifie les refus pour un index ou un message vide. |
+| Soumettre depuis le panneau | Le test GPUI `native_scm_real_hook_refusal_keeps_message_then_success_clears_once` soumet le brouillon, observe un refus réel de Git, puis la réussite du second essai. La suite Compatibility `ui_scm_changes_panel` exerce la commande de commit depuis le panneau. |
+
+Ces résultats couvrent les critères fonctionnels des deux lignes. La présentation visuelle du panneau, les branches distantes et les opérations depuis Live Share ont leurs propres vérifications.
