@@ -2344,6 +2344,19 @@ fn render_tasks_board_tab(
                 .flex_col()
                 .gap(px(6.))
                 .child(title);
+            if column == 1
+                && let Some(notice) = task
+                    .timeline
+                    .pane_id
+                    .and_then(|pane| sp.task_limits.get(&pane))
+            {
+                content = content.child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(tokens.warn)
+                        .child(notice.clone()),
+                );
+            }
             if !editing {
                 if task.report.is_some()
                     && let Some(handle) = task_card_input.report_handle(id)

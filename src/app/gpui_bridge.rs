@@ -604,6 +604,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub expanded_commits: BTreeSet<String>,
     pub commit_files: BTreeMap<String, Vec<crate::side_panels_model::CommitChangedFile>>,
     pub tasks: Vec<crate::workspace::Task>,
+    pub task_limits: BTreeMap<u64, String>,
     pub task_agents: Vec<crate::task_agents_model::Choice>,
     pub new_task_title: String,
     pub task_board: crate::native_task_board::State,
@@ -5244,6 +5245,8 @@ impl Tessel {
             },
             tasks,
             new_task_title: self.gpui_extra.new_task_title.clone(),
+            task_limits: self
+                .task_limit_notices(active_pid.filter(|_| visible == Some(SideTab::Tasks))),
             task_agents: active_pid
                 .map(|p| self.task_agent_choices(p))
                 .unwrap_or_default(),

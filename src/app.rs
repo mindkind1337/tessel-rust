@@ -9065,6 +9065,14 @@ impl Tessel {
         self.overlay = None;
         self.view = View::Files;
     }
+    fn task_limit_notices(&self, project: Option<u64>) -> std::collections::BTreeMap<u64, String> {
+        let french = self.state.language == crate::i18n::Language::French;
+        self.chats
+            .iter()
+            .filter(|chat| Some(chat.project) == project)
+            .filter_map(|chat| Some((chat.pane, chat.task_limit_notice(french)?)))
+            .collect()
+    }
     fn task_agent_choices(&self, project: u64) -> Vec<crate::task_agents_model::Choice> {
         crate::task_agents_model::from_sessions(
             project,
@@ -9091,6 +9099,7 @@ impl Tessel {
             self.tasks_board.reset();
             self.tasks_board_project = project;
         }
+        let limits = self.task_limit_notices(project);
         let cards: Vec<_> = project
             .into_iter()
             .flat_map(|id| self.state.task_board_cards(id))
@@ -9105,6 +9114,12 @@ impl Tessel {
                     title: task.title.clone(),
                     column: task.column,
                     pane: task.timeline.pane_id,
+                    usage_limit: task
+                        .timeline
+                        .pane_id
+                        .filter(|_| task.column == 1)
+                        .and_then(|id| limits.get(&id))
+                        .cloned(),
                     timing: timing.text,
                     timing_title: timing.tooltip,
                     report: task

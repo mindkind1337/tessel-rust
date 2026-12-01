@@ -119,6 +119,7 @@ fn sample_tasks() -> Vec<TaskCard> {
             title: "Audit reference CSS".into(),
             column: 0,
             pane: None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(),
             report: None,
@@ -128,6 +129,7 @@ fn sample_tasks() -> Vec<TaskCard> {
             title: "Build native TasksBoard".into(),
             column: 1,
             pane: None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(),
             report: None,
@@ -137,6 +139,7 @@ fn sample_tasks() -> Vec<TaskCard> {
             title: "Verify Clippy zero warnings".into(),
             column: 2,
             pane: None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(),
             report: None,
@@ -406,6 +409,7 @@ fn moving_tasks_respects_0_to_3_bounds_via_vector_buttons_drag_drop_and_out_of_r
             title: "First todo card".into(),
             column: 0,
             pane: None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(),
             report: None,
@@ -415,6 +419,7 @@ fn moving_tasks_respects_0_to_3_bounds_via_vector_buttons_drag_drop_and_out_of_r
             title: "Corrupt column card".into(),
             column: 99,
             pane: None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(), // clamped to column 3 (Done)
             report: None,
@@ -967,6 +972,7 @@ fn narrow_280px_and_wide_920px_layouts_never_overflow_or_force_880px_parent_widt
             title: "super_long_unbroken_rust_identifier_that_must_wrap_cleanly_inside_a_280px_side_panel_without_forcing_880px_width".into(),
             column: 0,
             pane:None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(),
             report: None,
@@ -976,6 +982,7 @@ fn narrow_280px_and_wide_920px_layouts_never_overflow_or_force_880px_parent_widt
             title: "Vérifier le rendu étroit en français sans débordement horizontal".into(),
             column: 2,
             pane:None,
+            usage_limit: None,
             timing: String::new(),
             timing_title: String::new(),
             report: None,
@@ -1073,6 +1080,45 @@ fn narrow_280px_and_wide_920px_layouts_never_overflow_or_force_880px_parent_widt
         done_r.min.y > todo_r.max.y && (done_r.min.x - todo_r.min.x).abs() <= 2.0,
         "wide layout must preserve stacked status sections: todo={todo_r:?}, done={done_r:?}"
     );
+}
+
+#[test]
+fn usage_limit_notice_is_painted_above_timing_on_an_assigned_card() {
+    let ctx = egui::Context::default();
+    let mut board = TasksBoard::new();
+    let mut tasks = sample_tasks();
+    tasks.truncate(1);
+    let notice = "Blocked: usage limit · resets 8:47 PM";
+    tasks[0].column = 1;
+    tasks[0].pane = Some(42);
+    tasks[0].usage_limit = Some(notice.into());
+    tasks[0].timing = "Started 09:15 AM".into();
+    let render = |board: &mut TasksBoard| {
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(280., 800.))),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    board.show(
+                        ui,
+                        TasksBoardInput {
+                            agents: &[],
+                            tasks: &tasks,
+                            french: false,
+                            project_selected: true,
+                        },
+                    );
+                });
+            },
+        )
+    };
+    render(&mut board);
+    let frame = render(&mut board);
+    let warning = find_painted_text_rect(&frame.shapes, notice).unwrap();
+    let time = find_painted_text_rect(&frame.shapes, &tasks[0].timing).unwrap();
+    assert!(warning.bottom() <= time.top());
 }
 
 #[test]

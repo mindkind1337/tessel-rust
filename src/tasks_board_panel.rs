@@ -36,6 +36,7 @@ pub struct TaskCard {
     pub title: String,
     pub column: usize,
     pub pane: Option<u64>,
+    pub usage_limit: Option<String>,
     pub timing: String,
     pub timing_title: String,
     pub report: Option<CardReport>,
@@ -1608,6 +1609,15 @@ impl TasksBoard {
         let title_galley = layout_card_title(ui, &card.title, text_wrap_w, fg);
 
         let title_h = title_galley.size().y.max(16.0_f32);
+        let limit_galley = card.usage_limit.as_ref().map(|notice| {
+            ui.painter().layout(
+                notice.clone(),
+                FontId::proportional(11.),
+                ui.visuals().warn_fg_color,
+                text_wrap_w,
+            )
+        });
+        let limit_h = limit_galley.as_ref().map_or(0., |g| g.size().y + 6.);
         let timing_galley = (!card.timing.is_empty()).then(|| {
             ui.painter().layout(
                 card.timing.clone(),
@@ -1624,12 +1634,13 @@ impl TasksBoard {
         } else {
             0.
         };
-        let card_h = 10.0_f32 + title_h + 28.0 + timing_h + report_h + 8.0_f32 + foot_h + 8.0_f32;
+        let card_h =
+            10.0_f32 + title_h + 28.0 + limit_h + timing_h + report_h + 8.0_f32 + foot_h + 8.0_f32;
         let (_, card_rect) = ui.allocate_space(Vec2::new(full_w, card_h));
         let report_rect = Rect::from_min_size(
             Pos2::new(
                 card_rect.min.x + left_text_pad,
-                card_rect.min.y + 10. + title_h + 28. + timing_h,
+                card_rect.min.y + 10. + title_h + 28. + limit_h + timing_h,
             ),
             Vec2::new(text_wrap_w, report_h),
         );
@@ -1823,10 +1834,20 @@ impl TasksBoard {
             },
         );
 
+        if let Some(galley) = limit_galley {
+            cp.galley(
+                Pos2::new(
+                    card_rect.min.x + left_text_pad,
+                    card_rect.min.y + 10. + title_h + 28. + 6.,
+                ),
+                galley,
+                ui.visuals().warn_fg_color,
+            );
+        }
         if let Some(galley) = timing_galley {
             let pos = Pos2::new(
                 card_rect.min.x + left_text_pad,
-                card_rect.min.y + 10.0 + title_h + 28.0 + 6.0,
+                card_rect.min.y + 10.0 + title_h + 28.0 + limit_h + 6.0,
             );
             let rect = Rect::from_min_size(pos, galley.size());
             cp.galley(pos, galley, ui.visuals().weak_text_color());

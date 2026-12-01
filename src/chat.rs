@@ -213,6 +213,7 @@ pub struct Chat {
     pending: HashMap<u64, (String, Instant)>,
     next_id: u64,
     pub status: String,
+    usage_limit: Option<String>,
     pub error: String,
     #[cfg(test)]
     test_outgoing: Option<std::sync::mpsc::SyncSender<Value>>,
@@ -268,6 +269,52 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 100 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
+// Codex's failed-turn envelope is scoped to the current thread and turn by frame().
+fn codex_usage_limit(error: &Value) -> Option<String> {
+    use std::sync::LazyLock;
+    static HIT: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new("(?i)you['’]ve hit your usage limit").unwrap());
+    static RESETS: LazyLock<[(regex::Regex, &'static str); 3]> = LazyLock::new(|| {
+        [
+        (regex::Regex::new(r"(?i)try again at\s+([0-9]{1,2}(?::[0-9]{2})?\s*(?:[ap]m|[ap]\.m\.))").unwrap(), ""),
+        (regex::Regex::new(r"(?i)try again in\s+((?:\d+\s*(?:days?|hours?|hrs?|minutes?|mins?)\s*,?\s*(?:and\s*)?)+)").unwrap(), "in "),
+        (regex::Regex::new(r"(?:try again on|Try again on)\s+([A-Z][a-z]{2,8}\.? \d{1,2}(?:,? \d{1,2}(?::\d{2})?\s*[ap]m)?)").unwrap(), ""),
+    ]
+    });
+    let message: String = error["message"]
+        .as_str()
+        .unwrap_or_default()
+        .chars()
+        .take(2000)
+        .collect();
+    let kind = error
+        .get("codexErrorInfo")
+        .or_else(|| error.get("codex_error_info"))
+        .and_then(Value::as_str);
+    if !matches!(
+        kind,
+        Some(
+            "usageLimitExceeded"
+                | "usageLimitReached"
+                | "usage_limit_exceeded"
+                | "usage_limit_reached"
+        )
+    ) && !HIT.is_match(&message)
+    {
+        return None;
+    }
+    for (regex, prefix) in RESETS.iter() {
+        if let Some(found) = regex.captures(&message) {
+            let reset = found[1]
+                .trim_end_matches(|c: char| c.is_whitespace() || c == ',')
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            return Some(format!("{prefix}{reset}"));
+        }
+    }
+    Some(String::new())
+}
 impl Chat {
     #[cfg(feature = "visual-test")]
     pub fn questions_fixture(project: u64, cwd: PathBuf) -> Self {
@@ -289,6 +336,7 @@ impl Chat {
             connecting: None,
             pending: HashMap::new(),
             next_id: 1,
+            usage_limit: None,
             status: "Not connected".into(),
             error: String::new(),
             #[cfg(test)]
@@ -523,6 +571,24 @@ impl Chat {
             self.error = tr("Invalid model or effort").into();
         }
     }
+    pub fn task_limit_notice(&self, french: bool) -> Option<String> {
+        let reset = self.usage_limit.as_ref()?;
+        if self.starting_turn || self.turn.is_some() {
+            return None;
+        }
+        let label = if french {
+            "Bloquée : limite d'utilisation"
+        } else {
+            "Blocked: usage limit"
+        };
+        Some(if reset.is_empty() {
+            label.to_owned()
+        } else if french {
+            format!("{label} · réinitialisation {reset}")
+        } else {
+            format!("{label} · resets {reset}")
+        })
+    }
     pub fn busy(&self) -> bool {
         self.rpc.is_some() || self.connecting.is_some()
     }
@@ -732,6 +798,7 @@ impl Chat {
                     if !self.starting_turn {
                         return;
                     }
+                    self.usage_limit = None;
                     self.approvals.clear();
                     self.questions.clear();
                     self.tool_calls.clear();
@@ -748,6 +815,12 @@ impl Chat {
                     {
                         return;
                     }
+                    self.usage_limit =
+                        if p.pointer("/turn/status").and_then(Value::as_str) == Some("failed") {
+                            p.pointer("/turn/error").and_then(codex_usage_limit)
+                        } else {
+                            None
+                        };
                     self.task_completion.finish(
                         p.pointer("/turn/status").and_then(Value::as_str) == Some("completed")
                             && p.pointer("/turn/error").is_none_or(Value::is_null),
@@ -1938,6 +2011,46 @@ mod tests {
         assert!(safe_posture(
             &json!({"approvalPolicy":"on-request","sandbox":{"type":"workspaceWrite"},"approvalsReviewer":"user"})
         ));
+    }
+    #[test]
+    fn usage_limit_notice_requires_current_failed_turn_and_clears_on_restart() {
+        let mut chat = Chat::new(1, PathBuf::from("."));
+        chat.thread_id = Some("owner".into());
+        chat.turn = Some("a".into());
+        let failed = |turn, error| json!({"method":"turn/completed","params":{"threadId":"owner","turn":{"id":turn,"status":"failed","error":error}}});
+        let error =
+            json!({"codexErrorInfo":"usageLimitExceeded","message":"Try again in 2 days 3 hours."});
+        chat.frame(failed("stale", error.clone()));
+        assert_eq!(chat.task_limit_notice(false), None);
+        chat.frame(failed("a", error));
+        assert_eq!(
+            chat.task_limit_notice(false).as_deref(),
+            Some("Blocked: usage limit · resets in 2 days 3 hours")
+        );
+        assert_eq!(
+            chat.task_limit_notice(true).as_deref(),
+            Some("Bloquée : limite d'utilisation · réinitialisation in 2 days 3 hours")
+        );
+        chat.starting_turn = true;
+        chat.frame(
+            json!({"method":"turn/started","params":{"threadId":"owner","turn":{"id":"b"}}}),
+        );
+        chat.frame(failed(
+            "b",
+            json!({"message":"Rate limits apply to the API."}),
+        ));
+        assert_eq!(chat.task_limit_notice(false), None);
+        assert_eq!(
+            codex_usage_limit(
+                &json!({"message":"You’ve hit your usage limit. Try again at 8:47 PM."})
+            )
+            .as_deref(),
+            Some("8:47 PM")
+        );
+        assert_eq!(
+            codex_usage_limit(&json!({"codex_error_info":"usage_limit_reached"})).as_deref(),
+            Some("")
+        );
     }
     #[test]
     fn failed_turn_does_not_look_successful() {
