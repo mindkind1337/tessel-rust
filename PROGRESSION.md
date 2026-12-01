@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 224/268 (83.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 226/271 (83.4 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 14/203 (6.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les tests de connexion sont propres à chaque profil SSH. Deux entrées vers le même serveur peuvent être testées indépendamment. Un profil modifié ou remplacé pendant le test ne reçoit plus le résultat périmé.
+Un terminal SSH persistant peut retrouver son shell après la disparition du dossier de départ du profil. Le nouveau shell d’un profil sans persistance repart dans le dossier configuré.
 
-Vérification avec OpenSSH Windows, un serveur WSL temporaire et des clés de test. Les paramètres affichent la réussite, le refus de clé, le client absent ou le délai expiré. Le test de concurrence vérifie aussi le double clic et la suppression suivie d’une recréation.
+Une coupure réelle du transport local relie Windows OpenSSH à un serveur WSL isolé. Les tests vérifient le PID du shell, le dossier courant et la sortie du terminal avec et sans tmux. Huit répétitions consécutives du test persistant ont également vérifié la première commande. Les 38 tests Vue de référence couvrent notamment la création et le rattachement tmux ainsi que la reprise après déconnexion.
 
 ## Travail ouvert
 
-44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -41,6 +41,7 @@ Vérification avec OpenSSH Windows, un serveur WSL temporaire et des clés de te
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

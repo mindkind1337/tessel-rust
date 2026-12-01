@@ -243,7 +243,14 @@ pub fn tmux_server_options(version: Option<TmuxVersion>) -> Vec<String> {
         "set -g focus-events on".to_owned(),
         "set -g mouse on".to_owned(),
         "set -g set-clipboard on".to_owned(),
-        r"set -ga terminal-overrides ',xterm-256color:RGB:Ms=\E]52;%p1%s;%p2%s\007'".to_owned(),
+        // Windows OpenSSH uses xterm-256color through ConPTY. Prevent duplicate
+        // device-attribute replies reaching the shell by suppressing tmux's VT100
+        // probes. Select ASCII before clearing, and retain bracketed paste.
+        if cfg!(windows) {
+            r"set -ga terminal-overrides ',xterm-256color:RGB:Ms=\E]52;%p1%s;%p2%s\007:XT@:clear=\E(B\E[H\E[2J:Enbp=\E[?2004h:Dsbp=\E[?2004l'"
+        } else {
+            r"set -ga terminal-overrides ',xterm-256color:RGB:Ms=\E]52;%p1%s;%p2%s\007'"
+        }.to_owned(),
         r##"bind-key -n WheelUpPane if-shell -Ft= "#{mouse_any_flag}" "send-keys -M" "if-shell -Ft= '#{alternate_on}' 'send-keys PPage' 'copy-mode -e; send-keys -M'""##.to_owned(),
         r##"bind-key -n WheelDownPane if-shell -Ft= "#{mouse_any_flag}" "send-keys -M" "if-shell -Ft= '#{alternate_on}' 'send-keys NPage' 'send-keys -M'""##.to_owned(),
     ];
@@ -294,20 +301,12 @@ pub fn build_tmux_wrap_command(
     validate_remote_folder_arg(folder)?;
 
     let options = tmux_server_options(version).join(r" \; ");
-    let start = tmux_start(binary_expr, pane_id, reattach, &options);
-    if folder.is_empty() {
-        Ok(start)
-    } else {
-        Ok(format!(
-            "cd -- {} || exit 1; {start}",
-            remote_folder_operand(folder)
-        ))
-    }
+    Ok(tmux_start(binary_expr, pane_id, reattach, &options, folder))
 }
 
 // One tmux command queue applies the global options before the first window
 // exists, including when there is no server listening on this socket yet.
-fn tmux_start(binary: &str, pane: &str, reattach: bool, options: &str) -> String {
+fn tmux_start(binary: &str, pane: &str, reattach: bool, options: &str, folder: &str) -> String {
     let name = tmux_session_name(pane);
     let cleanup = if reattach {
         String::new()
@@ -318,10 +317,32 @@ fn tmux_start(binary: &str, pane: &str, reattach: bool, options: &str) -> String
         )
     };
     let flags = if reattach { "-A -D " } else { "" };
-    format!(
-        r"{cleanup}exec {binary} -u -L {TMUX_SOCKET} {options} \; new-session {flags}-s {}",
-        posix_quote(&name)
-    )
+    let target = posix_quote(&name);
+    let queue = format!(r"exec {binary} -u -L {TMUX_SOCKET} {options} \;");
+    let start = format!("{cleanup}{queue} new-session {flags}-s {target}");
+    if folder.is_empty() {
+        return start;
+    }
+    let folder = remote_folder_operand(folder);
+    if reattach {
+        // If the starting directory has disappeared, only attach to a live
+        // session. Never create a replacement shell in the wrong directory.
+        let exact = posix_quote(&format!("={name}"));
+        format!(
+            "if cd -- {folder} 2>/dev/null; then {start}; else {queue} attach-session -d -t {exact}; fi"
+        )
+    } else {
+        format!("cd -- {folder} || exit 1; {start}")
+    }
+}
+
+fn folder_login(folder: &str) -> String {
+    let shell = r#"exec "${SHELL:-/bin/sh}" -l"#;
+    if folder.is_empty() {
+        shell.to_owned()
+    } else {
+        format!("cd -- {} && {shell}", remote_folder_operand(folder))
+    }
 }
 
 /// Builds the remote cleanup command run when the user explicitly closes an SSH pane.
@@ -354,27 +375,21 @@ pub fn build_ssh_launch_remote_script(
         if folder.is_empty() {
             return Ok(None);
         }
-        return Ok(Some(format!(
-            "cd -- {} && exec \"${{SHELL:-/bin/sh}}\" -l",
-            remote_folder_operand(folder)
-        )));
+        return Ok(Some(folder_login(folder)));
     }
 
-    let cd_prefix = if folder.is_empty() {
-        String::new()
-    } else {
-        format!("cd -- {} || exit 1; ", remote_folder_operand(folder))
-    };
+    let login = folder_login(folder);
     let options = tmux_server_options(None).join(r" \; ");
     let attach_step = tmux_start(
         r#""$_t_tmux""#,
         pane_id.unwrap_or(alias),
         reattach,
         r#""$@""#,
+        folder,
     );
 
     let script = format!(
-        "{cd_prefix}_t_tmux=''; \
+        "_t_tmux=''; \
          if command -v tmux >/dev/null 2>&1; then _t_tmux='tmux'; \
          elif [ -x \"$HOME/.tessel-server/bin/tmux\" ] && [ ! -L \"$HOME/.tessel-server/bin/tmux\" ]; then \
          _t_tmux=\"$HOME/.tessel-server/bin/tmux\"; fi; \
@@ -385,7 +400,7 @@ pub fn build_ssh_launch_remote_script(
          set -- \"$@\" \\; set -g prefix None ;; esac; \
          {attach_step}; \
          fi; \
-         exec \"${{SHELL:-/bin/sh}}\" -l"
+         {login}"
     );
     Ok(Some(script))
 }

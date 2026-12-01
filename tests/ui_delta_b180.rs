@@ -72,6 +72,11 @@ fn lot_b180_tmux_options_and_fresh_vs_reattach_commands() {
     let again = build_tmux_wrap_command(OWN_TMUX, "p1", "", None, true).unwrap();
     assert!(again.contains("new-session -A -D -s 'tessel-p1'"));
     assert!(!again.contains("kill-session"));
+    let moved = build_tmux_wrap_command("tmux", "p1", "/srv/app", None, true).unwrap();
+    let (available, missing) = moved.split_once("; else ").unwrap();
+    assert!(available.contains("new-session -A -D"));
+    assert!(missing.contains("attach-session -d -t '=tessel-p1'"));
+    assert!(!missing.contains("new-session"));
     assert!(build_tmux_wrap_command("rm -rf /", "p1", "", None, true).is_err());
     assert!(build_tmux_wrap_command("tmux", "p1", "/srv/../etc", None, true).is_err());
     assert!(
@@ -97,7 +102,7 @@ fn lot_b180_tmux_options_and_fresh_vs_reattach_commands() {
         let home = build_ssh_launch_remote_script("dev", "~", persistent, Some("p2"), true)
             .unwrap()
             .unwrap();
-        assert!(home.starts_with("cd -- ~ "));
+        assert!(home.contains("cd -- ~ "));
         let nested = build_ssh_launch_remote_script(
             "dev",
             "~/Client's project/$archive",
@@ -107,7 +112,7 @@ fn lot_b180_tmux_options_and_fresh_vs_reattach_commands() {
         )
         .unwrap()
         .unwrap();
-        assert!(nested.starts_with(r"cd -- ~/'Client'\''s project/$archive' "));
+        assert!(nested.contains(r"cd -- ~/'Client'\''s project/$archive' "));
     }
     let wrapped = build_ssh_launch_remote_script("dev", "/srv", true, Some("p2"), true)
         .unwrap()

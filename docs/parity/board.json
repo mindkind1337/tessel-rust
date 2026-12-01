@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 6,
+    "To do": 7,
     "Doing": 21,
     "Review": 17,
-    "Done": 224
+    "Done": 226
   },
   "open": [
     {
@@ -37,6 +37,11 @@
       "state": "To do",
       "id": "task-145-123205",
       "title": "Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue"
+    },
+    {
+      "state": "To do",
+      "id": "task-212-935354",
+      "title": "Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11)"
     },
     {
       "state": "Doing",

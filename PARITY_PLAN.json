@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "397afe3",
+  "last_verified_rust_commit": "b81025d",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -343,6 +343,13 @@
       "completed": "Les tests de connexion sont propres à chaque profil SSH. Deux entrées vers le même serveur peuvent être testées indépendamment. Un profil modifié ou remplacé pendant le test ne reçoit plus le résultat périmé.",
       "validation": "Vérification avec OpenSSH Windows, un serveur WSL temporaire et des clés de test. Les paramètres affichent la réussite, le refus de clé, le client absent ou le délai expiré. Le test de concurrence vérifie aussi le double clic et la suppression suivie d’une recréation.",
       "remaining": "La reconnexion des terminaux persistants et les indicateurs d’activité des hôtes restent suivis séparément."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b609",
+      "completed": "Un terminal SSH persistant peut retrouver son shell après la disparition du dossier de départ du profil. Le nouveau shell d’un profil sans persistance repart dans le dossier configuré.",
+      "validation": "Une coupure réelle du transport local relie Windows OpenSSH à un serveur WSL isolé. Les tests vérifient le PID du shell, le dossier courant et la sortie du terminal avec et sans tmux. Huit répétitions consécutives du test persistant ont également vérifié la première commande. Les 38 tests Vue de référence couvrent notamment la création et le rattachement tmux ainsi que la reprise après déconnexion.",
+      "remaining": "SSH-11 reste ouvert pour reproduire la coupure depuis l’application Windows empaquetée."
     }
   ],
   "domains": [
@@ -703,10 +710,15 @@
       "id": "SSH-11",
       "domain": "P08",
       "scenario": "Drop transport during a persistent terminal with output and an active remote process. Reconnect and inspect process identity, visible history and working directory.",
-      "acceptance": "Rust has transport-loss fixtures. Reproduce from the packaged desktop against a disposable SSH server and record observed behavior with persistence on and off.",
+      "acceptance": "Transport tests verify remote PID, working directory and terminal output with persistence on and off. The persistent test removes the starting folder before reattachment. Repeat the interruption from the packaged desktop to certify this scenario.",
       "implementation_complete": false,
       "parity_verified": false,
-      "source": "docs/parity/SSH.md"
+      "source": "docs/parity/SSH.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/SSH.md",
+        "src/ssh_reconnect.rs::ssh_reconnect_after_transport_loss_keeps_the_remote_process_and_honors_exit_255",
+        "src/ssh_reconnect.rs::ssh_reconnect_preserves_searchable_output_after_real_transport_loss"
+      ]
     },
     {
       "id": "SSH-12",

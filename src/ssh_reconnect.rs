@@ -478,6 +478,32 @@ pub(crate) mod openssh_tests {
         terminal
     }
 
+    /// Read back state from the interactive remote shell, rather than matching echoed input.
+    fn shell_state(terminal: &mut Terminal, root: &str, enter_subdir: bool) -> (u32, String) {
+        let setup = if enter_subdir {
+            r#"mkdir -p "$HOME/work dir" && cd "$HOME/work dir" && "#
+        } else {
+            ""
+        };
+        terminal.run_quick_command(
+            &format!(r#"{setup}printf '%s\n' "$$" "$PWD" > "$HOME/state.tmp" && mv "$HOME/state.tmp" "$HOME/shell-state""#),
+            true,
+        ).unwrap();
+        let values = wsl(&[
+            "sh",
+            "-c",
+            r#"i=0
+                until test -f "$1/shell-state"; do
+                    i=$((i+1)); test "$i" -lt 100 || exit 1; sleep 0.05
+                done
+                cat "$1/shell-state" && rm -- "$1/shell-state""#,
+            "sh",
+            root,
+        ]);
+        let (pid, cwd) = values.split_once('\n').unwrap();
+        (pid.parse().unwrap(), cwd.to_owned())
+    }
+
     #[test]
     #[ignore = "requires WSL with OpenSSH server and public-key login to self"]
     fn ssh_reconnect_preserves_searchable_output_after_real_transport_loss() {
@@ -492,6 +518,8 @@ pub(crate) mod openssh_tests {
         wait_until(&mut first, |t| {
             t.ssh_channel.as_ref().unwrap().opened.is_some() && t.output().contains('$')
         });
+        let (first_pid, cwd) = shell_state(&mut first, &fixture.0, true);
+        assert_eq!(cwd, format!("{}/work dir", fixture.0));
         first
             .run_quick_command(r#"seq 1 80 | sed 's/^/history-line-/'"#, true)
             .unwrap();
@@ -515,6 +543,9 @@ pub(crate) mod openssh_tests {
         wait_until(&mut next, |t| {
             t.ssh_channel.as_ref().unwrap().opened.is_some() && t.output().contains('$')
         });
+        let (new_pid, cwd) = shell_state(&mut next, &fixture.0, false);
+        assert_ne!(new_pid, first_pid);
+        assert_eq!(cwd, fixture.0);
         assert!(!next.output().contains("history-line-42"));
         next.gpui_find_set_query("history-line-42".into());
         assert!(next.output().contains("history-line-42"));
@@ -670,9 +701,11 @@ pub(crate) mod openssh_tests {
     fn ssh_reconnect_after_transport_loss_keeps_the_remote_process_and_honors_exit_255() {
         let (fixture, _local, config) = isolated_server();
         let root = fixture.0.as_str();
+        let initial_dir = format!("{root}/Client's project");
+        wsl(&["mkdir", "--", &initial_dir]);
         let host = Launch::ssh(Host {
             alias: "fixture".into(),
-            folder: "~".into(),
+            folder: initial_dir.clone(),
             ..Default::default()
         });
         let id = crate::claude::uuid().unwrap();
@@ -694,6 +727,14 @@ pub(crate) mod openssh_tests {
             t.ssh_channel.as_ref().unwrap().opened.is_some() && t.output().contains('$')
         });
         assert_clean_command(&mut first, root, "initial");
+        assert_eq!(shell_state(&mut first, root, false).1, initial_dir);
+        let original = shell_state(&mut first, root, true);
+        assert_eq!(original.1, format!("{root}/work dir"));
+        first
+            .run_quick_command("printf '%s%s\\n' before- disconnect", true)
+            .unwrap();
+        wait_until(&mut first, |t| t.output().contains("before-disconnect"));
+        wsl(&["rmdir", "--", &initial_dir]);
         let first_pid = pid();
         assert!(first_pid.parse::<u32>().is_ok());
         wsl(&[
@@ -710,15 +751,19 @@ pub(crate) mod openssh_tests {
         let channel = first.ssh_channel.as_ref().unwrap();
         assert!(!retry.due(now, channel, first.exit_code()));
         assert!(retry.due(now + Duration::from_secs(1), channel, first.exit_code()));
+        retry.retain_output(&mut first);
         first.stop_for_restart().unwrap();
         drop(first);
         let mut second = start(retry.automatic());
+        retry.restore_output(&mut second, true);
         assert!(!second.accepts_broadcast_input());
         wait_until(&mut second, |t| {
             t.ssh_channel.as_ref().unwrap().opened.is_some() && t.output().contains('$')
         });
         assert!(second.accepts_broadcast_input());
         assert_eq!(pid(), first_pid);
+        assert_eq!(shell_state(&mut second, root, false), original);
+        wait_until(&mut second, |t| t.output().contains("before-disconnect"));
         assert_clean_command(&mut second, root, "reattached");
         // End the remote session directly. tmux reports success when its last
         // pane closes; check a remote program's explicit 255 separately below.
