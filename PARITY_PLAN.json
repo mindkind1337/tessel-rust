@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "d9c0077",
+  "last_verified_rust_commit": "deb5bec",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -364,6 +364,13 @@
       "completed": "Le parcours de réveil SSH est vérifié sur le paquet Windows b610 avec et sans persistance. Le relevé des doublons et de la limite de 500 profils SSH concorde avec les tests Vue et Rust.",
       "validation": "Trois répétitions dans chaque mode. Un serveur TCP local observe le début du protocole SSH après le clic dans le terminal restauré. Après la fermeture avant authentification, aucune nouvelle connexion dans les trois secondes observées.",
       "remaining": "SSH-11 reste ouvert pour la coupure après authentification et la vérification du processus, du dossier et de la sortie dans le paquet."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b612",
+      "completed": "Les aperçus CSV et TSV utilisent les noms de colonnes du fichier et affichent 5 000 lignes de données en plus de l’en-tête. Le nombre de lignes restantes est indiqué et la vue source conserve le fichier entier.",
+      "validation": "Comparaison sur deux fichiers synthétiques de 5 003 lignes de données. Vue affiche la ligne 5 000 en dernier et signale les trois lignes supplémentaires. Rust vérifie le tableau, le rendu Compatibility et le retour au texte complet dans l’éditeur.",
+      "remaining": "Les autres parcours de prévisualisation et la reconnexion SSH depuis le paquet Windows restent suivis séparément."
     }
   ],
   "domains": [
@@ -1217,9 +1224,14 @@
       "domain": "P15",
       "scenario": "Prévisualiser un CSV et un TSV de grande taille.",
       "acceptance": "Comparer en-têtes et cellules, vérifier le nombre de lignes omises et retrouver toutes les lignes en vue source.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_delimited_capacity.spec.js",
+        "src/gpui_ui/tests.rs::delimited_preview_keeps_header_and_5000_data_rows_with_full_source"
+      ]
     },
     {
       "id": "P14-DM-01",

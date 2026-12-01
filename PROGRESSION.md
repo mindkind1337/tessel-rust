@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 229/274 (83.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 230/275 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 14/203 (6.9%) |
+| Parcours inventoriés avec parité vérifiée | 15/203 (7.4%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le parcours de réveil SSH est vérifié sur le paquet Windows b610 avec et sans persistance. Le relevé des doublons et de la limite de 500 profils SSH concorde avec les tests Vue et Rust.
+Les aperçus CSV et TSV utilisent les noms de colonnes du fichier et affichent 5 000 lignes de données en plus de l’en-tête. Le nombre de lignes restantes est indiqué et la vue source conserve le fichier entier.
 
-Trois répétitions dans chaque mode. Un serveur TCP local observe le début du protocole SSH après le clic dans le terminal restauré. Après la fermeture avant authentification, aucune nouvelle connexion dans les trois secondes observées.
+Comparaison sur deux fichiers synthétiques de 5 003 lignes de données. Vue affiche la ligne 5 000 en dernier et signale les trois lignes supplémentaires. Rust vérifie le tableau, le rendu Compatibility et le retour au texte complet dans l’éditeur.
 
 ## Travail ouvert
 
@@ -103,7 +103,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
-| Documents | 13 | 0 | 0/13 (0%) | HTML trust, PDF, images, Markdown, office documents |
+| Documents | 13 | 1 | 1/13 (8%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
@@ -178,7 +178,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P15-10](docs/parity/DOCUMENTS.md) | Afficher un fichier HTML en texte et en aperçu, puis suivre un lien. | À confirmer | À vérifier |
 | [P15-11](docs/parity/DOCUMENTS.md) | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | À confirmer | À vérifier |
 | [P15-12](docs/parity/DOCUMENTS.md) | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | À confirmer | À vérifier |
-| [P15-13](docs/parity/DOCUMENTS.md) | Prévisualiser un CSV et un TSV de grande taille. | À confirmer | À vérifier |
+| [P15-13](docs/parity/DOCUMENTS.md) | Prévisualiser un CSV et un TSV de grande taille. | Oui | Oui |
 | [P14-DM-01](docs/parity/BROWSER_DESIGN.md) | Capturer la page visible avec la caméra du navigateur. | À confirmer | À vérifier |
 | [P14-DM-02](docs/parity/BROWSER_DESIGN.md) | Sélectionner et annoter un élément de page. | À confirmer | À vérifier |
 | [P14-DM-03](docs/parity/BROWSER_DESIGN.md) | Copier et transmettre les annotations à un agent choisi. | À confirmer | À vérifier |

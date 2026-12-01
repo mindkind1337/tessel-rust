@@ -2851,6 +2851,52 @@ fn gpui_native_chat_approvals_questions_and_mode_switch_roundtrip() {
 }
 
 #[test]
+fn delimited_preview_keeps_header_and_5000_data_rows_with_full_source() {
+    use std::fmt::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+    app.apply_gpui_action(GpuiAction::AddProjectPath(dir.path().into()));
+    for (extension, delim) in [("csv", ','), ("tsv", '\t')] {
+        let path = dir.path().join(format!("records.{extension}"));
+        let mut source = format!("Name{delim}Value\n");
+        for n in 1..=5003 {
+            writeln!(source, "entry{delim}{n}").unwrap();
+        }
+        std::fs::write(&path, &source).unwrap();
+        app.apply_gpui_action(GpuiAction::OpenDocumentPath(path));
+        let preview = app.gpui_snapshot(960., 640., 4.).active_document.unwrap();
+        let sheet = preview.sheet.unwrap();
+        assert_eq!(sheet.body_start(), 1);
+        assert_eq!(sheet.row_number(sheet.body_start()), 1);
+        assert_eq!(sheet.column_title(1), "Value");
+        assert_eq!(sheet.rows[sheet.body_start()..].len(), 5000);
+        assert_eq!(sheet.rows.last().unwrap()[1], "5000");
+        assert_eq!(
+            sheet.omitted_data_notice(false).unwrap(),
+            "3 more rows in Source."
+        );
+        let context = eframe::egui::Context::default();
+        let frame = context.run(eframe::egui::RawInput::default(), |ctx| {
+            eframe::egui::CentralPanel::default().show(ctx, |ui| {
+                crate::rich_previews::show_sheet_grid(ui, extension, &sheet);
+            });
+        });
+        for expected in ["Name", "Value", "entry"] {
+            assert!(
+                frame.shapes.iter().any(|shape| matches!(
+                    &shape.shape, eframe::egui::Shape::Text(t) if t.galley.text() == expected
+                )),
+                "missing painted table text: {expected}"
+            );
+        }
+        app.apply_gpui_action(GpuiAction::ToggleActiveDocumentPreview);
+        let editor = app.gpui_snapshot(960., 640., 4.).active_document.unwrap();
+        assert!(!editor.preview_mode);
+        assert_eq!(editor.text.as_str(), source);
+    }
+}
+
+#[test]
 fn gpui_document_editor_rich_previews_and_mermaid_layouts_work_end_to_end() {
     let temp = tempfile::tempdir().expect("tempdir");
     let proj_dir = temp.path().join("editor-repo");

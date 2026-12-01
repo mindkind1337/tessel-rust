@@ -922,12 +922,48 @@ fn paint_arrowhead(
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SheetTable {
+    pub first_row_is_header: bool,
     pub rows: Vec<Vec<String>>,
     pub start_row: usize,
     pub start_col: usize,
     pub truncated_rows: usize,
     pub truncated_cols: usize,
     pub delimiter_label: &'static str,
+}
+
+impl SheetTable {
+    pub fn body_start(&self) -> usize {
+        usize::from(self.first_row_is_header && !self.rows.is_empty())
+    }
+
+    pub fn row_number(&self, row: usize) -> usize {
+        self.start_row + row + 1 - self.body_start()
+    }
+
+    pub fn column_title(&self, col: usize) -> String {
+        if self.first_row_is_header {
+            self.rows
+                .first()
+                .and_then(|header| header.get(col))
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            sheet_col_letter(self.start_col + col)
+        }
+    }
+
+    pub fn omitted_data_notice(&self, french: bool) -> Option<String> {
+        let count = self.truncated_rows;
+        if !self.first_row_is_header || count == 0 {
+            return None;
+        }
+        Some(match (french, count) {
+            (true, 1) => "1 ligne supplémentaire en vue source.".into(),
+            (true, _) => format!("{count} lignes supplémentaires en vue source."),
+            (false, 1) => "1 more row in Source.".into(),
+            (false, _) => format!("{count} more rows in Source."),
+        })
+    }
 }
 
 #[must_use]
@@ -1034,7 +1070,7 @@ pub fn parse_delimited_sheet(raw: &str, explicit_delim: Option<u8>) -> SheetTabl
                 truncated_cols += 1;
                 cur_cell.clear();
             }
-            if rows.len() < MAX_SHEET_ROWS {
+            if rows.len() <= MAX_SHEET_ROWS {
                 rows.push(std::mem::take(&mut cur_row));
             } else {
                 truncated_rows += 1;
@@ -1050,7 +1086,7 @@ pub fn parse_delimited_sheet(raw: &str, explicit_delim: Option<u8>) -> SheetTabl
         } else {
             truncated_cols += 1;
         }
-        if rows.len() < MAX_SHEET_ROWS {
+        if rows.len() <= MAX_SHEET_ROWS {
             rows.push(cur_row);
         } else {
             truncated_rows += 1;
@@ -1058,6 +1094,7 @@ pub fn parse_delimited_sheet(raw: &str, explicit_delim: Option<u8>) -> SheetTabl
     }
 
     SheetTable {
+        first_row_is_header: true,
         rows,
         start_row: 0,
         start_col: 0,
@@ -1092,12 +1129,15 @@ pub fn show_sheet_grid(
             egui::RichText::new(format!(
                 "{} · {}×{}",
                 sheet.delimiter_label,
-                sheet.rows.len(),
+                sheet.rows.len() - sheet.body_start(),
                 total_cols
             ))
             .color(palette.text_dim),
         );
-        if sheet.truncated_rows > 0 || sheet.truncated_cols > 0 {
+        if let Some(notice) = sheet.omitted_data_notice(french) {
+            ui.colored_label(palette.warn, notice);
+        }
+        if (!sheet.first_row_is_header && sheet.truncated_rows > 0) || sheet.truncated_cols > 0 {
             ui.colored_label(
                 palette.warn,
                 if french {
@@ -1123,7 +1163,7 @@ pub fn show_sheet_grid(
             let addr = format!(
                 "{}{}",
                 sheet_col_letter(sheet.start_col + c),
-                sheet.start_row + r + 1
+                sheet.row_number(r)
             );
             ui.separator();
             ui.label(egui::RichText::new(addr).monospace().strong());
@@ -1134,12 +1174,13 @@ pub fn show_sheet_grid(
 
     let needle = filter.trim().to_lowercase();
     let visible_indices: Vec<usize> = if needle.is_empty() {
-        (0..sheet.rows.len()).collect()
+        (sheet.body_start()..sheet.rows.len()).collect()
     } else {
         sheet
             .rows
             .iter()
             .enumerate()
+            .skip(sheet.body_start())
             .filter(|(_, row)| row.iter().any(|cell| cell.to_lowercase().contains(&needle)))
             .map(|(idx, _)| idx)
             .collect()
@@ -1165,7 +1206,7 @@ pub fn show_sheet_grid(
                             ui.add_sized(
                                 [132.0_f32, 24.0_f32],
                                 egui::Label::new(
-                                    egui::RichText::new(sheet_col_letter(sheet.start_col + col))
+                                    egui::RichText::new(sheet.column_title(col))
                                         .monospace()
                                         .strong()
                                         .color(palette.text_strong),
@@ -1193,11 +1234,9 @@ pub fn show_sheet_grid(
                                 ui.add_sized(
                                     [54.0_f32, 22.0_f32],
                                     egui::Label::new(
-                                        egui::RichText::new(
-                                            (sheet.start_row + r_idx + 1).to_string(),
-                                        )
-                                        .monospace()
-                                        .color(palette.text_dim),
+                                        egui::RichText::new(sheet.row_number(r_idx).to_string())
+                                            .monospace()
+                                            .color(palette.text_dim),
                                     ),
                                 );
                                 for c_idx in 0..total_cols {

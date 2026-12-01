@@ -3,7 +3,7 @@ use super::{
     TesselGpuiRoot,
     theme::{GpuiThemeTokens, mono_font_family},
 };
-use crate::rich_previews::{MAX_SHEET_COLS, MAX_SHEET_ROWS, SheetTable, sheet_col_letter};
+use crate::rich_previews::{MAX_SHEET_COLS, MAX_SHEET_ROWS, SheetTable};
 use gpui::{
     Context, FontWeight, InteractiveElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px, uniform_list,
@@ -14,11 +14,12 @@ const CELL_WIDTH: f32 = 132.;
 const ROW_HEIGHT: f32 = 24.;
 
 fn dimensions(sheet: &SheetTable) -> (usize, usize, bool) {
-    let rows = sheet.rows.len().min(MAX_SHEET_ROWS);
+    let body_count = sheet.rows.len() - sheet.body_start();
+    let rows = body_count.min(MAX_SHEET_ROWS);
     let cols = sheet
         .rows
         .iter()
-        .take(rows)
+        .take(rows + sheet.body_start())
         .map(Vec::len)
         .max()
         .unwrap_or(0);
@@ -27,7 +28,7 @@ fn dimensions(sheet: &SheetTable) -> (usize, usize, bool) {
         cols.min(MAX_SHEET_COLS),
         sheet.truncated_rows > 0
             || sheet.truncated_cols > 0
-            || rows < sheet.rows.len()
+            || rows < body_count
             || cols > MAX_SHEET_COLS,
     )
 }
@@ -58,7 +59,7 @@ pub(crate) fn render(
                 .flex_shrink_0()
                 .px(px(6.))
                 .overflow_hidden()
-                .child(SharedString::from(sheet_col_letter(sheet.start_col + col))),
+                .child(SharedString::from(sheet.column_title(col))),
         );
     }
     // Only visible rows become GPUI elements. The bounded original cell strings remain intact.
@@ -70,12 +71,13 @@ pub(crate) fn render(
         cx.processor(move |_root, range: std::ops::Range<usize>, _, _cx| {
             range
                 .map(|row| {
+                    let row = data.body_start() + row;
                     let mut line = div()
                         .h(px(ROW_HEIGHT))
                         .w(px(width))
                         .flex()
                         .items_center()
-                        .bg(if row % 2 == 0 {
+                        .bg(if row.is_multiple_of(2) {
                             palette.term
                         } else {
                             palette.surface
@@ -89,7 +91,7 @@ pub(crate) fn render(
                                 .px(px(6.))
                                 .font_family(mono_font_family())
                                 .text_color(palette.text_dim)
-                                .child(SharedString::from((data.start_row + row + 1).to_string())),
+                                .child(SharedString::from(data.row_number(row).to_string())),
                         );
                     for col in 0..cols {
                         line = line.child(
@@ -135,13 +137,19 @@ pub(crate) fn render(
                     cols,
                     if french { "colonnes" } else { "columns" }
                 )))
-                .when(truncated, |el| {
-                    el.child(if french {
-                        " · Aperçu limité : le document contient davantage de données."
-                    } else {
-                        " · Preview limited: the document contains additional data."
-                    })
-                }),
+                .when_some(sheet.omitted_data_notice(french), |el, notice| {
+                    el.child(SharedString::from(format!(" · {notice}")))
+                })
+                .when(
+                    truncated && (!sheet.first_row_is_header || sheet.truncated_cols > 0),
+                    |el| {
+                        el.child(if french {
+                            " · Aperçu limité : le document contient davantage de données."
+                        } else {
+                            " · Preview limited: the document contains additional data."
+                        })
+                    },
+                ),
         )
         .child(
             div()
@@ -172,7 +180,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(dimensions(&sheet), (5000, 200, false));
-        assert_eq!(sheet_col_letter(199), "GR");
+        assert_eq!(sheet.column_title(199), "GR");
     }
     #[test]
     fn oversized_and_decoder_truncated_tables_report_the_limit() {

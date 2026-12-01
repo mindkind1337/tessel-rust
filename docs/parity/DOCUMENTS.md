@@ -1,6 +1,6 @@
 # Aperçus de documents
 
-Inventaire initial de P15, relevé le 1er décembre 2026 sur la [référence Vue](https://github.com/mindkind1337/tessel/tree/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src). Les composants se trouvent dans `components/` et les tests dans `__tests__/`. Chaque scénario attend une comparaison avec la même fixture synthétique ouverte dans Vue et Rust.
+Inventaire initial de P15, relevé le 1er décembre 2026 sur la [référence Vue](https://github.com/mindkind1337/tessel/tree/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src). Les composants se trouvent dans `components/` et les tests dans `__tests__/`. Les comparaisons utilisent les mêmes données synthétiques dans Vue et Rust.
 
 | Scénario | Parcours | Critère de validation | Source Vue |
 |---|---|---|---|
@@ -17,3 +17,9 @@ Inventaire initial de P15, relevé le 1er décembre 2026 sur la [référence Vue
 | P15-11 | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | Comparer l’aperçu assaini, les liens et le choix entre rendu volontaire et source pour un fichier volumineux. | RichView.vue |
 | P15-12 | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | Vérifier le rendu en thème clair et sombre et la présence d’un message pour une syntaxe invalide. | RichView.vue |
 | P15-13 | Prévisualiser un CSV et un TSV de grande taille. | Comparer en-têtes et cellules, vérifier le nombre de lignes omises et retrouver toutes les lignes en vue source. | RichView.vue |
+
+## P15-13 — Aperçus CSV et TSV
+
+Pour chacun des deux formats, le fichier de comparaison contient les colonnes Name et Value, puis 5 003 lignes numérotées. Le composant Vue affiche les deux en-têtes, 5 000 lignes et un avis pour les trois lignes restantes. Le test Rust ouvre les fichiers depuis le projet, vérifie les valeurs de la grille et les en-têtes peints dans Compatibility, puis revient en vue source et compare le texte entier. Le périmètre vérifié est le fichier local à deux colonnes.
+
+Le test Vue se rejoue en copiant [la fixture](../../tests/fixtures/vue_delimited_capacity.spec.js) dans src/renderer/src/__tests__ de la référence 36f02bab, puis en lançant Vitest sur ce fichier. Le test Rust est `delimited_preview_keeps_header_and_5000_data_rows_with_full_source`.

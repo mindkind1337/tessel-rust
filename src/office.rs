@@ -285,6 +285,7 @@ impl OfficeView {
             let sheet =
                 page.filter(|p| !p.rows.is_empty())
                     .map(|page| crate::rich_previews::SheetTable {
+                        first_row_is_header: false,
                         rows: page.rows.clone(),
                         start_row: page.start_row as usize,
                         start_col: page.start_col as usize,
@@ -431,6 +432,7 @@ impl OfficeView {
                     }
                     if !page.rows.is_empty() {
                         let sheet = crate::rich_previews::SheetTable {
+                            first_row_is_header: false,
                             rows: page.rows.clone(),
                             start_row: page.start_row as usize,
                             start_col: page.start_col as usize,
