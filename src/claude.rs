@@ -279,7 +279,7 @@ impl Chat {
             composer_id: self.composer_id,
             composer: self.composer.clone(),
             messages: self.transcript.iter().cloned().collect(),
-            images: self.gallery.live_chips(self.first_row),
+            images: self.gallery.chips(0, self.first_row),
             image_viewer: self.gallery.viewer.clone(),
             approval,
             questions,
@@ -1125,7 +1125,7 @@ impl Chat {
                 }
             }
         }
-        let images = self.gallery.live_chips(self.first_row);
+        let images = self.gallery.chips(0, self.first_row);
         let mut action = None;
         let jump_id = ui.make_persistent_id(("jump-latest", self.composer_id));
         let scroll = egui::ScrollArea::vertical()

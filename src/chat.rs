@@ -225,6 +225,7 @@ pub struct Chat {
     composer_id: u64,
     composer: String,
     transcript: VecDeque<(String, String)>,
+    first_live: usize,
     history: VecDeque<(String, String)>,
     pub(crate) gallery: images::Gallery,
     history_cursor: Option<String>,
@@ -365,6 +366,7 @@ impl Chat {
             composer_id: crate::chat::next_input_id(),
             composer: String::new(),
             transcript: VecDeque::new(),
+            first_live: 0,
             history: VecDeque::new(),
             gallery: Default::default(),
             history_cursor: None,
@@ -420,6 +422,22 @@ impl Chat {
                 || self.transcript.iter().map(|m| m.1.len()).sum::<usize>() > MAX_TRANSCRIPT)
         {
             self.transcript.pop_front();
+            self.gallery.forget(self.first_live);
+            self.first_live += 1;
+        }
+    }
+    fn record_tool_images(
+        &mut self,
+        row: images::Row,
+        tool: &images::CodexImages<'_>,
+        text: &mut String,
+    ) {
+        let skipped = self.gallery.record_codex(row, tool);
+        if skipped > 0 {
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(&format!("+{skipped} {}", tr("additional images")));
         }
     }
     fn history_page(&mut self) {
@@ -454,6 +472,7 @@ impl Chat {
                     continue;
                 }
                 let kind = item.get("type").and_then(Value::as_str).unwrap_or("event");
+                let tool = images::CodexImages::from_item(item);
                 let (role, text) = match kind {
                     "userMessage" => (
                         "You",
@@ -477,7 +496,10 @@ impl Chat {
                     "reasoning" => continue,
                     _ => (
                         "Tool / event",
-                        serde_json::to_string_pretty(item).unwrap_or_default(),
+                        tool.as_ref().map_or_else(
+                            || serde_json::to_string_pretty(item).unwrap_or_default(),
+                            |tool| tool.caption(item),
+                        ),
                     ),
                 };
                 let text = bounded_text(text, 64 * 1024);
@@ -490,8 +512,12 @@ impl Chat {
                         "History display limit reached; older records remain in Codex.".into();
                     break;
                 }
+                let row = images::Row::History(self.history.len());
+                let mut text = text;
                 if kind == "userMessage" {
-                    self.gallery.record(self.history.len(), &item["content"]);
+                    self.gallery.record(row, &item["content"]);
+                } else if let Some(tool) = &tool {
+                    self.record_tool_images(row, tool, &mut text);
                 }
                 self.history.push_front((role.into(), text));
             }
@@ -904,7 +930,12 @@ impl Chat {
                         if self.items.len() >= 200 {
                             self.items.clear();
                         }
-                        self.items.insert(id.into(), item.clone());
+                        let tool = images::CodexImages::from_item(item);
+                        if tool.is_none() {
+                            self.items.insert(id.into(), item.clone());
+                        } else {
+                            self.items.remove(id);
+                        }
                         if method == "item/started" || item["type"] != "agentMessage" {
                             self.task_completion.message("");
                         }
@@ -923,10 +954,16 @@ impl Chat {
                                 Some("agentMessage" | "userMessage" | "reasoning")
                             )
                         {
-                            self.push(
-                                "Tool / event",
-                                serde_json::to_string_pretty(item).unwrap_or_default(),
-                            );
+                            let text = if let Some(tool) = &tool {
+                                let mut caption = bounded_text(tool.caption(item), 64 * 1024);
+                                let row =
+                                    images::Row::Live(self.first_live + self.transcript.len());
+                                self.record_tool_images(row, tool, &mut caption);
+                                caption
+                            } else {
+                                serde_json::to_string_pretty(item).unwrap_or_default()
+                            };
+                            self.push("Tool / event", text);
                         }
                     }
                 }
@@ -1041,6 +1078,7 @@ impl Chat {
                 self.transcript.clear();
                 self.history.clear();
                 self.gallery = Default::default();
+                self.first_live = 0;
                 self.history_seen.clear();
                 self.history_cursor = None;
                 self.items.clear();
@@ -1251,7 +1289,7 @@ impl Chat {
             self.history_page();
         }
         let available = (ui.available_height() - 130.0).max(80.0);
-        let chips = self.gallery.chips(self.history.len());
+        let chips = self.gallery.chips(self.history.len(), self.first_live);
         let mut image_action = None;
         let jump_id = ui.make_persistent_id(("jump-latest", self.composer_id));
         let scroll = egui::ScrollArea::vertical()
@@ -1379,7 +1417,7 @@ impl Chat {
             composer_id: self.composer_id,
             composer: self.composer.clone(),
             messages,
-            images: self.gallery.chips(self.history.len()),
+            images: self.gallery.chips(self.history.len(), self.first_live),
             image_viewer: self.gallery.viewer.clone(),
             approval,
             questions,
@@ -2001,6 +2039,69 @@ mod tests {
         assert_eq!(params["model"], "pane-model");
         assert_eq!(params["effort"], "high");
         assert_eq!(params["threadId"], "resumed-thread");
+    }
+
+    #[test]
+    fn codex_tool_gallery_keeps_results_with_their_live_and_history_rows() {
+        let mut chat = Chat::new(9, ".".into());
+        chat.thread_id = Some("thread".into());
+        chat.turn = Some("turn".into());
+        let data = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+        let item = json!({"id":"mcp","type":"mcpToolCall","result":{"content":[{"type":"image","data":data,"mimeType":"image/gif"},{"type":"text","text":"tool caption"}]}});
+        let complete = |item: Value, turn: &str| json!({"method":"item/completed","params":{"threadId":"thread","turnId":turn,"item":item}});
+        chat.frame(complete(item.clone(), "stale"));
+        assert!(chat.transcript.is_empty());
+        chat.frame(complete(item.clone(), "turn"));
+        assert!(!chat.items.contains_key("mcp"));
+        let live_id = chat.gpui_snapshot().images[&0][0].id;
+        let dynamic = json!({"id":"dynamic","type":"dynamicToolCall","contentItems":[{"type":"inputText","text":"dynamic caption"},{"type":"inputImage","imageUrl":format!("data:image/gif;base64,{data}")}]});
+        let generated = json!({"id":"gen","type":"imageGeneration","result":data,"savedPath":"saved/landscape.gif","revisedPrompt":"generated caption"});
+        chat.hydrate_history(&json!({"data":[{"item":item},{"item":dynamic},{"item":generated}]}));
+        let view = chat.gpui_snapshot();
+        assert_eq!(
+            view.messages
+                .iter()
+                .map(|m| m.1.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "generated caption",
+                "dynamic caption",
+                "tool caption",
+                "tool caption"
+            ]
+        );
+        assert_eq!(view.images.len(), 4);
+        assert_eq!(view.images[&0][0].label, "landscape.gif");
+        assert_eq!(view.images[&3][0].id, live_id);
+        assert!(view.images.values().all(|v| v.len() == 1 && v[0].available));
+        use base64::Engine;
+        let expected = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .unwrap();
+        for chip in view.images.values().flatten() {
+            chat.gallery.apply(images::Action::Open(chip.id));
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                chat.poll();
+                if let Some(document) = chat.gallery.document(chip.id) {
+                    assert_eq!(
+                        std::fs::read(document.unwrap().path.as_path()).unwrap(),
+                        expected
+                    );
+                    break;
+                }
+                assert!(Instant::now() < deadline);
+                thread::sleep(Duration::from_millis(2));
+            }
+        }
+        for _ in 0..500 {
+            chat.push("Codex", "another message".into());
+        }
+        assert!(chat.gallery.viewer.is_none());
+        assert_eq!(chat.gpui_snapshot().images.len(), 3);
+        chat.frame(complete(json!({"type":"dynamicToolCall","id":"refused","contentItems":[{"type":"inputImage","imageUrl":"https://example.invalid/never-fetch"}]}),"turn"));
+        assert!(chat.transcript.back().unwrap().1.starts_with("+1 "));
+        assert_eq!(chat.gpui_snapshot().images.len(), 3);
     }
 
     #[test]

@@ -90,10 +90,93 @@ pub enum Action {
     Step(u64, bool),
 }
 
+#[derive(Clone, Copy, PartialOrd, Ord, PartialEq, Eq)]
+pub enum Row {
+    History(usize), // Counted from the newest resumed message.
+    Live(usize),    // Absolute position, including messages evicted from the front.
+}
+
+pub enum CodexImages<'a> {
+    Mcp(&'a [Value]),
+    Dynamic(&'a [Value]),
+    Generated {
+        data: &'a str,
+        name: Option<&'a str>,
+    },
+    Path(&'a str),
+}
+impl<'a> CodexImages<'a> {
+    pub fn from_item(item: &'a Value) -> Option<Self> {
+        match item["type"].as_str()? {
+            "mcpToolCall" => {
+                let parts = item["result"]["content"].as_array()?;
+                parts
+                    .iter()
+                    .any(|p| p["type"] == "image")
+                    .then_some(Self::Mcp(parts))
+            }
+            "dynamicToolCall" => {
+                let parts = item["contentItems"].as_array()?;
+                parts
+                    .iter()
+                    .any(|p| p["type"] == "inputImage")
+                    .then_some(Self::Dynamic(parts))
+            }
+            "imageGeneration" => {
+                let path = item["savedPath"].as_str().filter(|p| !p.is_empty());
+                match item["result"].as_str().filter(|data| !data.is_empty()) {
+                    Some(data) => Some(Self::Generated {
+                        data,
+                        name: path
+                            .and_then(|p| p.rsplit(['/', '\\']).next())
+                            .filter(|s| !s.is_empty()),
+                    }),
+                    None => path.map(Self::Path),
+                }
+            }
+            "imageView" => item["path"]
+                .as_str()
+                .filter(|p| !p.is_empty())
+                .map(Self::Path),
+            _ => None,
+        }
+    }
+    pub fn caption(&self, item: &Value) -> String {
+        if let Some(error) = item["error"]["message"].as_str() {
+            return error.to_owned();
+        }
+        let mut text = match self {
+            Self::Mcp(parts) | Self::Dynamic(parts) => parts
+                .iter()
+                .filter_map(|p| match p["type"].as_str() {
+                    Some("text" | "inputText") => {
+                        Some(p["text"].as_str().unwrap_or_default().to_owned())
+                    }
+                    Some("image" | "inputImage") => None,
+                    kind => Some(format!("[{}]", kind.unwrap_or("content"))),
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => item["revisedPrompt"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
+        };
+        if text.is_empty()
+            && matches!(self, Self::Mcp(_))
+            && !item["result"]["structuredContent"].is_null()
+        {
+            text = item["result"]["structuredContent"].to_string();
+        }
+        if item["status"] == "failed" || item["success"] == false {
+            text = format!("{} {text}", crate::i18n::tr("Failed"));
+        }
+        text
+    }
+}
 #[derive(Default)]
 pub struct Gallery {
-    // Positions are counted from the newest history entry; prepending older pages preserves them.
-    rows: BTreeMap<usize, Vec<Image>>,
+    rows: BTreeMap<Row, Vec<Image>>,
     retained_bytes: usize,
     pub viewer: Option<Viewer>,
     pub tab_request: Option<u64>,
@@ -123,7 +206,7 @@ pub(crate) fn show_chips(ui: &mut egui::Ui, images: &[Chip]) -> Option<Action> {
 }
 
 impl Gallery {
-    pub fn record(&mut self, position: usize, content: &Value) {
+    pub fn record(&mut self, position: Row, content: &Value) {
         let Some(parts) = content.as_array() else {
             return;
         };
@@ -182,19 +265,13 @@ impl Gallery {
         }
     }
     pub fn record_claude(&mut self, position: usize, parts: &[Value]) -> usize {
-        use base64::{
-            Engine,
-            engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
-        };
-        let mut normalized = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        let mut skipped = 0;
-        for part in parts.iter().filter(|p| p["type"] == "image") {
-            if normalized.len() == 4 {
-                skipped += 1;
-                continue;
-            }
-            let parsed = (|| {
+        self.record_blocks(Row::Live(position), parts)
+    }
+
+    fn record_blocks(&mut self, position: Row, parts: &[Value]) -> usize {
+        self.record_inline(
+            position,
+            parts.iter().filter(|p| p["type"] == "image").map(|part| {
                 let (mime, raw) = match part.get("source") {
                     Some(src) if src["type"] == "base64" => {
                         (src["media_type"].as_str(), src["data"].as_str()?)
@@ -202,6 +279,30 @@ impl Gallery {
                     None => (part["mimeType"].as_str(), part["data"].as_str()?),
                     _ => return None,
                 };
+                Some((mime, raw, None))
+            }),
+        )
+    }
+
+    fn record_inline<'a>(
+        &mut self,
+        position: Row,
+        parts: impl Iterator<Item = Option<(Option<&'a str>, &'a str, Option<&'a str>)>>,
+    ) -> usize {
+        use base64::{
+            Engine,
+            engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
+        };
+        let mut normalized = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut skipped = 0;
+        for part in parts {
+            if normalized.len() == 4 {
+                skipped += 1;
+                continue;
+            }
+            let parsed = (|| {
+                let (mime, raw, name) = part?;
                 if !matches!(
                     mime,
                     None | Some("" | "image/png" | "image/gif" | "image/jpeg" | "image/webp")
@@ -233,9 +334,9 @@ impl Gallery {
                     image::ImageFormat::WebP => ("image/webp", "webp"),
                     _ => return None,
                 };
-                Some((bytes, mime, ext))
+                Some((bytes, mime, ext, name))
             })();
-            let Some((bytes, mime, ext)) = parsed else {
+            let Some((bytes, mime, ext, source_name)) = parsed else {
                 skipped += 1;
                 continue;
             };
@@ -251,25 +352,41 @@ impl Gallery {
                 }
                 name = format!("image-{n}.{ext}");
             }
-            normalized.push(serde_json::json!({"type":"image","url":url,"path":name}));
+            normalized.push(
+                serde_json::json!({"type":"image","url":url,"path":source_name.unwrap_or(&name)}),
+            );
         }
         self.record(position, &Value::Array(normalized));
         skipped
     }
 
-    pub fn live_chips(&self, first: usize) -> BTreeMap<usize, Vec<Chip>> {
-        self.rows
-            .range(first..)
-            .map(|(position, images)| {
-                (
-                    position - first,
-                    images.iter().map(|i| i.chip.clone()).collect(),
-                )
-            })
-            .collect()
+    pub fn record_codex(&mut self, row: Row, tool: &CodexImages<'_>) -> usize {
+        match tool {
+            CodexImages::Mcp(parts) => self.record_blocks(row, parts),
+            CodexImages::Dynamic(parts) => self.record_inline(
+                row,
+                parts
+                    .iter()
+                    .filter(|p| p["type"] == "inputImage")
+                    .map(|part| {
+                        let (mime, raw) = part["imageUrl"]
+                            .as_str()?
+                            .strip_prefix("data:")?
+                            .split_once(";base64,")?;
+                        Some((Some(mime), raw, None))
+                    }),
+            ),
+            CodexImages::Generated { data, name } => {
+                self.record_inline(row, std::iter::once(Some((None, *data, *name))))
+            }
+            CodexImages::Path(path) => {
+                self.record(row, &serde_json::json!([{"type":"localImage","path":path}]));
+                0
+            }
+        }
     }
     pub fn forget(&mut self, position: usize) {
-        if let Some(images) = self.rows.remove(&position) {
+        if let Some(images) = self.rows.remove(&Row::Live(position)) {
             for image in images {
                 self.retained_bytes -= image.data.as_ref().map_or(0, |data| data.len());
                 self.thumbnails.retain(|(id, _)| *id != image.chip.id);
@@ -280,14 +397,15 @@ impl Gallery {
             }
         }
     }
-    pub fn chips(&self, history_len: usize) -> BTreeMap<usize, Vec<Chip>> {
+    pub fn chips(&self, history_len: usize, first_live: usize) -> BTreeMap<usize, Vec<Chip>> {
         self.rows
             .iter()
-            .filter_map(|(i, v)| {
-                Some((
-                    history_len.checked_sub(i + 1)?,
-                    v.iter().map(|a| a.chip.clone()).collect(),
-                ))
+            .filter_map(|(row, images)| {
+                let index = match row {
+                    Row::History(n) => history_len.checked_sub(n + 1)?,
+                    Row::Live(n) => history_len + n.checked_sub(first_live)?,
+                };
+                Some((index, images.iter().map(|i| i.chip.clone()).collect()))
             })
             .collect()
     }

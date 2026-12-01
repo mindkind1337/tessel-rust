@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 23,
     "Review": 17,
-    "Done": 245
+    "Done": 246
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-258-189312",
-      "title": "Afficher les images des outils Codex en direct et dans l’historique, avec légendes et sans base64 dans le texte"
+      "id": "task-259-659267",
+      "title": "Ouvrir les images locales référencées par chemin dans la galerie, avec contrôle du fichier ouvert et tests des chemins réseau et des liens"
     },
     {
       "state": "Doing",
