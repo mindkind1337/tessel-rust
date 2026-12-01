@@ -140,11 +140,11 @@ impl Input {
                 cx.stop_propagation();
             }),
         )
-        .w_full()
+        .flex_1()
+        .min_w_0()
         .h(px(26.))
-        .px(px(8.))
         .py(px(3.))
-        .text_size(px(11.5))
+        .text_size(px(13.))
         .text_color(tokens.text_strong);
         let scope = b.scope;
         let state = b.state.clone();
@@ -189,10 +189,31 @@ impl Input {
             .flex_1()
             .min_w_0()
             .bg(tokens.term)
-            .rounded(px(4.))
+            .rounded(px(10.))
             .border_1()
             .border_color(tokens.border_strong)
-            .child(field)
+            .child({
+                let target = b.state.clone();
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(10.))
+                    .cursor_text()
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |root, _, window, cx| {
+                            if input(root, side).state() == Some(&target) {
+                                begin_edit_for(root, side, cx);
+                                root.focus_input = FocusInputTarget::BrowserUrl;
+                                window.focus(&target.read(cx).focus_handle(cx), cx);
+                            }
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .child(super::icons::GpuiIcon::Globe.render(15., tokens.text_dim))
+                    .child(field)
+            })
             .when(b.too_long, |el| {
                 el.child(
                     div()

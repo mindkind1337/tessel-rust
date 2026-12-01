@@ -96,3 +96,19 @@ Visible differences remain. In the Vue reference the tool buttons occupy two row
 ![Native GPUI browser toolbar at narrow width](captures/2026-12-01/gpui-browser-toolbar-b578.png)
 
 On Windows with pywin32 installed, run `python -B scripts/verify_gpui_browser_start.py <path-to-tessel-rust.exe>` against a visual-test build. The script serves the synthetic fixture over loopback, starts the binary on a separate desktop with a temporary profile, waits for the page to acknowledge its heading and CSS during animation frames and checks the native child window has a visible, nonzero viewport. It closes its test process and profile afterwards.
+
+### Browser panel comparison on 1 December (b589)
+
+The pinned Vue reference and the GPUI/WebView2 fixture both used a 2854 × 1498 client and the same local HTML. Both panel crops are 660 × 1370 physical pixels. Windows omitted the native page when capturing the GPUI parent window. The comparison below uses the parent toolbar captured before the camera click and the PNG saved by Tessel’s own camera button. Its 658 × 1148 pixels match the native child rectangle at (2196, 302) in the parent. The fixture copies these pixels into that rectangle without scaling. This measures the toolbar, the page and their placement. Desktop compositor clipping and occlusion still need a direct capture.
+
+![Rust browser toolbar and local fixture](captures/2026-12-01/gpui-browser-b589.png)
+
+| Measurement within the crop | Vue | GPUI |
+| --- | ---: | ---: |
+| First white page row | 283 | 222 |
+| First exact-color pixel of the blue horizontal rule (x, y) | (69, 465) | (60, 387) |
+| Last exact-color pixel of the rule (x, y) | (592, 466) | (601, 392) |
+
+The page starts 61 physical pixels higher in Rust. Vue wraps additional controls onto a second toolbar row. The native field now includes the leading globe and uses the reference’s 13 px text and 10 px corner radius. The fixture’s different content margins and rule width remain visible even after accounting for toolbar height.
+
+To reproduce the Rust crop with a visual-test binary on Windows at 200% desktop scaling, run `python -B scripts/verify_gpui_browser_start.py <path-to-tessel-rust.exe> --comparison <output.png>` with pywin32 and Pillow installed.

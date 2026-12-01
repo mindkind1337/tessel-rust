@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "378eb62",
+  "last_verified_rust_commit": "34fb556",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -231,6 +231,13 @@
       "completed": "Les cartes de terminal retirent leur avis à l’heure annoncée même si l’écran reste immobile. Une ligne repeinte conserve son échéance. Treize parcours Git et dix parcours de distribution et de mise à jour portent l’inventaire à 153 scénarios dans treize domaines.",
       "validation": "Les échéances de référence ont été produites avec la fonction Vue, notamment pour les changements d’heure et d’année. Le test de terminal contrôle le retrait à échéance puis le retour d’une nouvelle limite après effacement.",
       "remaining": "Comparer le comportement avec les hooks des agents, les règles personnalisées et une session réelle. La comparaison Git dans les deux interfaces reste ouverte."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b589",
+      "completed": "Le champ d’adresse GPUI central et latéral reprend le globe, la taille du texte et les coins arrondis de Vue. Le navigateur dispose maintenant d’une comparaison à taille égale. Dix parcours d’interface et huit de langue et d’accessibilité portent l’inventaire à 171 scénarios dans quinze domaines.",
+      "validation": "Le serveur local vérifie le rendu de la page dans WebView2. La comparaison assemble la capture du cadre GPUI et celle du contenu enregistrée par le bouton caméra aux coordonnées mesurées du contrôle natif. Les deux panneaux comparés mesurent 660 × 1370 pixels.",
+      "remaining": "La disposition des boutons, le rendu de la page et les états des permissions du navigateur présentent encore des écarts ou demandent une comparaison. La composition finale du bureau Windows reste à vérifier séparément."
     }
   ],
   "domains": [
@@ -1837,6 +1844,168 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/PACKAGING_UPDATE.md"
+    },
+    {
+      "id": "P02-01",
+      "domain": "P02",
+      "scenario": "Changer le thème de l’application.",
+      "acceptance": "Comparer les couleurs de surface, de bordure et de texte sur les mêmes écrans, puis la persistance au redémarrage.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-02",
+      "domain": "P02",
+      "scenario": "Redimensionner la barre d’outils.",
+      "acceptance": "Comparer les actions visibles, leur ordre et les commandes placées dans le menu de débordement.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-03",
+      "domain": "P02",
+      "scenario": "Rétrécir puis agrandir la barre d’état.",
+      "acceptance": "Comparer les libellés de statut aux seuils de 900 et 500 pixels logiques, les icônes seules et les éléments masqués dans les réglages.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-04",
+      "domain": "P02",
+      "scenario": "Ouvrir la palette de commandes au clavier.",
+      "acceptance": "Comparer l’emplacement, le focus de recherche, la ligne sélectionnée, les raccourcis affichés et la fermeture.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-05",
+      "domain": "P02",
+      "scenario": "Ouvrir le menu contextuel d’un volet au bord de la fenêtre.",
+      "acceptance": "Comparer la position, la sélection, les séparateurs, les états désactivés et la fermeture par clic extérieur.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-06",
+      "domain": "P02",
+      "scenario": "Parcourir les onglets du panneau latéral en largeur réduite.",
+      "acceptance": "Comparer l’indicateur de sélection, le débordement des libellés et la largeur laissée au contenu.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-07",
+      "domain": "P02",
+      "scenario": "Changer de vue dans un volet contenant plusieurs onglets.",
+      "acceptance": "Comparer le texte tronqué, les icônes, l’onglet actif et les boutons de fermeture.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-08",
+      "domain": "P02",
+      "scenario": "Ouvrir une boîte de confirmation.",
+      "acceptance": "Comparer le fond atténué, les dimensions et les actions principales et secondaires au clavier et à la souris.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-09",
+      "domain": "P02",
+      "scenario": "Ouvrir et refermer une liste de sélection.",
+      "acceptance": "Vérifier le thème du menu, la valeur sélectionnée, le placement et la restitution du focus.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P02-10",
+      "domain": "P02",
+      "scenario": "Afficher une page dans le navigateur latéral et central.",
+      "acceptance": "Comparer les barres et la page à taille de fenêtre égale, le champ d’adresse, le retour à la ligne des boutons et les limites du contenu.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/APPLICATION_UI.md"
+    },
+    {
+      "id": "P20-01",
+      "domain": "P20",
+      "scenario": "Lancer en langue système puis choisir explicitement le français ou l’anglais.",
+      "acceptance": "Comparer la priorité des langues et la mise à jour des menus pendant la session.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-02",
+      "domain": "P20",
+      "scenario": "Passer les réglages du français à l’anglais.",
+      "acceptance": "Comparer les titres, groupes et choix visibles avant et après le changement.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-03",
+      "domain": "P20",
+      "scenario": "Rechercher un réglage en français et par son titre anglais.",
+      "acceptance": "Vérifier les résultats pour les lignes traduites et les noms de pages.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-04",
+      "domain": "P20",
+      "scenario": "Afficher les messages localisés avec variables, pluriels et traduction manquante.",
+      "acceptance": "Comparer l’interpolation, le choix de la forme et le retour au texte anglais.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-05",
+      "domain": "P20",
+      "scenario": "Comparer les libellés français dans toute l’interface.",
+      "acceptance": "Vérifier la couverture des clés utilisées, la conservation des variables et la terminologie des panneaux.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-06",
+      "domain": "P20",
+      "scenario": "Lire une heure de reprise de quota selon les paramètres régionaux.",
+      "acceptance": "Comparer heure seule, jour de semaine et date plus éloignée selon la langue et le fuseau.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-07",
+      "domain": "P20",
+      "scenario": "Parcourir une liste de sélection au clavier et avec les technologies d’assistance.",
+      "acceptance": "Vérifier les noms, le lien avec la liste, l’option active, les éléments désactivés et l’état ouvert ou fermé.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
+    },
+    {
+      "id": "P20-08",
+      "domain": "P20",
+      "scenario": "Activer la réduction des animations.",
+      "acceptance": "Comparer les indicateurs d’activité de l’agent dans le tableau de bord et vérifier que l’état reste lisible.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LOCALIZATION_ACCESSIBILITY.md"
     }
   ],
   "visual_checkpoint": {
@@ -1844,6 +2013,6 @@
     "settings": "compared",
     "files": "compared",
     "terminal": "compared",
-    "browser": "pending"
+    "browser": "compared"
   }
 }

@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 195/239 (81.6 %) |
-| Domaines avec un premier inventaire de scénarios | 13/20 (65 %) |
-| Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
+| Cartes clôturées dans le tableau de Hopper | 199/243 (81.9 %) |
+| Domaines avec un premier inventaire de scénarios | 15/20 (75 %) |
+| Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
 
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les cartes de terminal retirent leur avis à l’heure annoncée même si l’écran reste immobile. Une ligne repeinte conserve son échéance. Treize parcours Git et dix parcours de distribution et de mise à jour portent l’inventaire à 153 scénarios dans treize domaines.
+Le champ d’adresse GPUI central et latéral reprend le globe, la taille du texte et les coins arrondis de Vue. Le navigateur dispose maintenant d’une comparaison à taille égale. Dix parcours d’interface et huit de langue et d’accessibilité portent l’inventaire à 171 scénarios dans quinze domaines.
 
-Les échéances de référence ont été produites avec la fonction Vue, notamment pour les changements d’heure et d’année. Le test de terminal contrôle le retrait à échéance puis le retour d’une nouvelle limite après effacement.
+Le serveur local vérifie le rendu de la page dans WebView2. La comparaison assemble la capture du cadre GPUI et celle du contenu enregistrée par le bouton caméra aux coordonnées mesurées du contrôle natif. Les deux panneaux comparés mesurent 660 × 1370 pixels.
 
 ## Travail ouvert
 
@@ -81,14 +81,14 @@ Les échéances de référence ont été produites avec la fonction Vue, notamme
 
 ## Scénarios et critères restants
 
-[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Distribution et mises à jour](docs/parity/PACKAGING_UPDATE.md) · [Contrôle de version Git](docs/parity/GIT.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Langue et accessibilité](docs/parity/LOCALIZATION_ACCESSIBILITY.md) · [Interface de l’application](docs/parity/APPLICATION_UI.md) · [Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Distribution et mises à jour](docs/parity/PACKAGING_UPDATE.md) · [Contrôle de version Git](docs/parity/GIT.md) · [Fichiers distants](docs/parity/REMOTE_FILES.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
 | Domaine | Scénarios inventoriés | Implémentations confirmées | Comparaisons validées | Critère à couvrir |
 |---|---:|---:|---:|---|
 | Native application | 0 | — | À inventorier | Rust GUI and backend; no Electron/Vue runtime |
-| Exact UI parity | 0 | — | À inventorier | Same chrome, project sidebar, pane grids/tabs, side panels, menus, themes, shortcuts and behavior as Tessel |
+| Exact UI parity | 10 | 0 | 0/10 (0%) | Same chrome, project sidebar, pane grids/tabs, side panels, menus, themes, shortcuts and behavior as Tessel |
 | Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
@@ -106,7 +106,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Live Share | 0 | — | À inventorier | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 0 | — | À inventorier | Match existing service contracts; token isolation and consent |
 | Packaging/update | 10 | 0 | 0/10 (0%) | Native installer, integrity verification, safe restart, CI artifacts |
-| Localization/accessibility | 0 | — | À inventorier | EN/FR; keyboard navigation; screen reader acceptance |
+| Localization/accessibility | 8 | 0 | 0/8 (0%) | EN/FR; keyboard navigation; screen reader acceptance |
 
 ## Suivi par scénario
 
@@ -265,5 +265,23 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P19-08](docs/parity/PACKAGING_UPDATE.md) | Vérifier les nouveaux commits dans une copie de développement. | À confirmer | À vérifier |
 | [P19-09](docs/parity/PACKAGING_UPDATE.md) | Mettre à jour une copie de développement modifiée. | À confirmer | À vérifier |
 | [P19-10](docs/parity/PACKAGING_UPDATE.md) | Déterminer si un redémarrage de développement est nécessaire. | À confirmer | À vérifier |
+| [P02-01](docs/parity/APPLICATION_UI.md) | Changer le thème de l’application. | À confirmer | À vérifier |
+| [P02-02](docs/parity/APPLICATION_UI.md) | Redimensionner la barre d’outils. | À confirmer | À vérifier |
+| [P02-03](docs/parity/APPLICATION_UI.md) | Rétrécir puis agrandir la barre d’état. | À confirmer | À vérifier |
+| [P02-04](docs/parity/APPLICATION_UI.md) | Ouvrir la palette de commandes au clavier. | À confirmer | À vérifier |
+| [P02-05](docs/parity/APPLICATION_UI.md) | Ouvrir le menu contextuel d’un volet au bord de la fenêtre. | À confirmer | À vérifier |
+| [P02-06](docs/parity/APPLICATION_UI.md) | Parcourir les onglets du panneau latéral en largeur réduite. | À confirmer | À vérifier |
+| [P02-07](docs/parity/APPLICATION_UI.md) | Changer de vue dans un volet contenant plusieurs onglets. | À confirmer | À vérifier |
+| [P02-08](docs/parity/APPLICATION_UI.md) | Ouvrir une boîte de confirmation. | À confirmer | À vérifier |
+| [P02-09](docs/parity/APPLICATION_UI.md) | Ouvrir et refermer une liste de sélection. | À confirmer | À vérifier |
+| [P02-10](docs/parity/APPLICATION_UI.md) | Afficher une page dans le navigateur latéral et central. | À confirmer | À vérifier |
+| [P20-01](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Lancer en langue système puis choisir explicitement le français ou l’anglais. | À confirmer | À vérifier |
+| [P20-02](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Passer les réglages du français à l’anglais. | À confirmer | À vérifier |
+| [P20-03](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Rechercher un réglage en français et par son titre anglais. | À confirmer | À vérifier |
+| [P20-04](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Afficher les messages localisés avec variables, pluriels et traduction manquante. | À confirmer | À vérifier |
+| [P20-05](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Comparer les libellés français dans toute l’interface. | À confirmer | À vérifier |
+| [P20-06](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Lire une heure de reprise de quota selon les paramètres régionaux. | À confirmer | À vérifier |
+| [P20-07](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Parcourir une liste de sélection au clavier et avec les technologies d’assistance. | À confirmer | À vérifier |
+| [P20-08](docs/parity/LOCALIZATION_ACCESSIBILITY.md) | Activer la réduction des animations. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

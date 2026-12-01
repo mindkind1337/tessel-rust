@@ -1128,6 +1128,17 @@ fn side_browser_address_reflows_at_the_reference_breakpoint(cx: &mut gpui::TestA
         let mut ui = gpui::VisualTestContext::from_window(view.into(), cx);
         let back = ui.debug_bounds("side-browser-back").unwrap();
         let address = ui.debug_bounds("side-browser-address").unwrap();
+        assert_eq!(address.size.height, gpui::px(28.));
+        view.update(cx, |root, w, cx| w.focus(&root.focus_handle, cx))
+            .unwrap();
+        ui.simulate_click(
+            address.origin + gpui::point(gpui::px(17.), gpui::px(14.)),
+            Default::default(),
+        );
+        view.update(cx, |root, w, cx| {
+            assert!(root.side_browser_input.focused(w, cx))
+        })
+        .unwrap();
         if narrow {
             assert!(address.top() >= back.bottom());
             assert!(address.size.width >= gpui::px(width - 22.));
