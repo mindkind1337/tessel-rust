@@ -35,6 +35,7 @@ pub fn snapshot(state: &Workspace) -> Vec<SharedTask> {
         .iter()
         .filter_map(|task| {
             Some(SharedTask {
+                column_since_ms: task.timeline.column_since_ms.unwrap_or(0),
                 project_id: task.project,
                 id: task.id.to_string(),
                 title: task.title.clone(),

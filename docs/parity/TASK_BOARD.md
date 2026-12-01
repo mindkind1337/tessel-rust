@@ -17,3 +17,7 @@ Référence Vue au commit `36f02bab`. Les comportements proviennent de `src/rend
 | P10-11 | Observer le chargement, une lecture en échec puis le tableau vide. | Distinguer les trois états et vérifier que le tableau local reste utilisable après un échec de lecture. |
 | P10-12 | Consulter le tableau partagé en lecture seule puis arrêter le partage. | Seules les cartes de la source distante sont visibles. Vérifier les commandes disponibles et le message de fin de partage. |
 | P10-13 | Modifier une carte partagée selon les permissions de la source. | Vérifier que chaque mutation autorisée est envoyée à sa source et que le tableau local reste intact. |
+
+### P10-10 · Ordre d’arrivée
+
+Vue groupe les cartes dans `TaskBoard.vue` puis applique un tri stable par `columnSince`, avec zéro pour les dates absentes. Le test Rust `task_board_column_arrival_order_survives_reload_and_ties` vérifie la liste utilisée par Compatibility et celle transmise à GPUI après un déplacement. Pour Live Share, `task_board_arrival_order_preserves_guest_limit_and_stable_ties` vérifie que le classement intervient après la sélection des 500 cartes autorisées. La comparaison des dates et durées affichées reste ouverte.

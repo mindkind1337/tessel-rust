@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 183/226 (81.0 %) |
+| Cartes clôturées dans le tableau de Hopper | 184/227 (81.1 %) |
 | Domaines avec un premier inventaire de scénarios | 8/20 (40 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-La grille Compatibility garde le focus sur le séparateur pendant le redimensionnement au clavier. Le parcours P06-03 est vérifié dans Vue, GPUI et Compatibility. Le suivi inclut 13 parcours du tableau de tâches.
+Les colonnes du tableau local et partagé classent les cartes par date d’arrivée. Les cartes anciennes sans date et les cartes arrivées au même instant conservent leur ordre relatif.
 
-Deux tests de fenêtres Rust vérifient les orientations, le focus et la sauvegarde. Le composant Vue au commit de référence donne les mêmes proportions dans les deux orientations.
+La suite Vue du tableau compte 26 tests. Les contrôles Rust couvrent la réouverture du projet, le déplacement, les égalités et le classement après application de la limite de partage.
 
 ## Travail ouvert
 

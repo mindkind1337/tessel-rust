@@ -19,6 +19,8 @@ const PER_SECOND: usize = 4;
 #[derive(Debug, Clone, Serialize)]
 pub struct SharedTask {
     #[serde(skip)]
+    pub column_since_ms: u64,
+    #[serde(skip)]
     pub project_id: u64,
     pub id: String,
     pub title: String,
@@ -125,6 +127,8 @@ impl TaskBoard {
             self.cards.push(card);
         }
         self.cards.reverse();
+        // Apply presentation order after selecting the bounded guest snapshot.
+        self.cards.sort_by_key(|card| card.column_since_ms);
     }
 
     fn snapshot(&self, project: u64) -> Result<Value> {
@@ -419,6 +423,7 @@ mod tests {
     }
     fn card(project_id: u64, id: u64) -> SharedTask {
         SharedTask {
+            column_since_ms: 0,
             project_id,
             id: id.to_string(),
             title: "Actual board".into(),
@@ -442,6 +447,27 @@ mod tests {
         assert!(authorize(&host.inner.lock().unwrap(), "guest", Some(1), true).is_ok());
         (cmd, rx)
     }
+    #[test]
+    fn task_board_arrival_order_preserves_guest_limit_and_stable_ties() {
+        let (_dir, host) = fixture();
+        let mut cards: Vec<_> = (1..=501).map(|id| card(1, id)).collect();
+        cards[0].column_since_ms = 900;
+        cards[1].column_since_ms = 50;
+        cards[2].column_since_ms = 50;
+        host.publish_tasks(cards);
+        let guard = host.inner.lock().unwrap();
+        let ids = guard
+            .task_board
+            .cards
+            .iter()
+            .map(|card| card.id.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(ids.len(), 500);
+        assert!(!ids.contains(&"1"));
+        assert_eq!(&ids[..2], &["4", "5"]);
+        assert_eq!(&ids[498..], &["2", "3"]);
+    }
+
     #[test]
     fn shared_board_never_reads_or_rewrites_legacy_project_file() {
         let (dir, host) = fixture();

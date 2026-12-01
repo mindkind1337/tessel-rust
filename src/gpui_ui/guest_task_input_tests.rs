@@ -47,6 +47,7 @@ fn joined_guest(
     .unwrap();
     let cards: Vec<_> = (1..=2)
         .map(|id| SharedTask {
+            column_since_ms: 0,
             project_id: id,
             id: id.to_string(),
             title: format!("Card {id}"),
@@ -271,6 +272,7 @@ fn native_guest_task_input_scopes_edits_and_keeps_newer_draft_after_ack(cx: &mut
         };
         assert_eq!(title, "Créer 😀");
         cards.push(SharedTask {
+            column_since_ms: 0,
             project_id: 1,
             id: "3".into(),
             title: title.clone(),

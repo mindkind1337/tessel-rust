@@ -11,6 +11,7 @@ fn shared_board_title_cache_reuses_unchanged_cards_and_drops_old_entries() {
         .collect();
     let mut cards: Vec<_> = (1..=1500)
         .map(|id| SharedTask {
+            column_since_ms: 0,
             id: id.to_string(),
             project_id: (id - 1) / 500 + 1,
             title: format!("Card {id}: password=synthetic"),

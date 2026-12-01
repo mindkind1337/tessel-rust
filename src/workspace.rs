@@ -875,6 +875,17 @@ impl Default for Workspace {
 }
 
 impl Workspace {
+    pub fn task_board_cards(&self, project: u64) -> Vec<&Task> {
+        let mut cards: Vec<_> = self
+            .tasks
+            .iter()
+            .filter(|task| task.project == project)
+            .collect();
+        // Vue treats a missing columnSince as zero and keeps source order on ties.
+        cards.sort_by_key(|task| task.timeline.column_since_ms.unwrap_or(0));
+        cards
+    }
+
     pub fn normalize_pane_numbers(&mut self) {
         let numbers = crate::pane_numbers::numbers(
             self.sessions

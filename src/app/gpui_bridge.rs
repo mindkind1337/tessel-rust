@@ -4994,9 +4994,8 @@ impl Tessel {
             .filter(|_| visible == Some(SideTab::Tasks))
             .map(|pid| {
                 self.state
-                    .tasks
-                    .iter()
-                    .filter(|t| t.project == pid)
+                    .task_board_cards(pid)
+                    .into_iter()
                     .cloned()
                     .collect()
             })
@@ -10787,6 +10786,55 @@ mod panel_snapshot_tests {
         app.apply_gpui_action(GpuiAction::ConfirmModalPrimary);
         assert!(!app.transcript_trash_busy && path.exists());
         assert!(app.error.contains("no longer available"));
+    }
+
+    #[test]
+    fn task_board_column_arrival_order_survives_reload_and_ties() {
+        use crate::tasks_board_panel::TasksBoardAction;
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join("state");
+        let mut app = Tessel::new_for_gpui_in_dir(Some(state.clone()), false, || {});
+        app.apply_gpui_action(GpuiAction::AddProjectPath(temp.path().into()));
+        app.apply_gpui_action(GpuiAction::SelectSideTab(SideTab::Tasks));
+        for title in ["First", "Second", "Legacy", "Tied"] {
+            app.apply_gpui_action(GpuiAction::TasksBoard(TasksBoardAction::Add(title.into())));
+        }
+        for (card, arrival) in app
+            .state
+            .tasks
+            .iter_mut()
+            .zip([Some(30), Some(10), None, Some(10)])
+        {
+            card.column = 1;
+            card.timeline.column_since_ms = arrival;
+        }
+        app.save();
+        drop(app);
+        let mut app = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
+        let pid = app.state.active_project.unwrap();
+        let titles = |cards: Vec<&crate::workspace::Task>| {
+            cards
+                .iter()
+                .map(|card| card.title.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            titles(app.state.task_board_cards(pid)),
+            ["Legacy", "Second", "Tied", "First"]
+        );
+        let id = app.state.tasks[1].id;
+        for column in [0, 1] {
+            app.apply_gpui_action(GpuiAction::TasksBoard(TasksBoardAction::Move {
+                id,
+                column,
+            }));
+        }
+        let snapshot = app.gpui_snapshot(960., 640., 4.);
+        assert_eq!(
+            titles(snapshot.side_panels.tasks.iter().collect()),
+            ["Legacy", "Tied", "First", "Second"]
+        );
+        assert_eq!(app.state.tasks[0].title, "First");
     }
 
     #[test]

@@ -492,6 +492,7 @@ fn compatibility_guest_board_add_is_pending_without_waiting_for_host_commit() {
     )
     .unwrap();
     host.publish_tasks(vec![share::SharedTask {
+        column_since_ms: 0,
         project_id: 1,
         id: "1".into(),
         title: "Visible fixture card".into(),

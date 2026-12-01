@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "afc729f",
+  "last_verified_rust_commit": "6bf6840",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -182,6 +182,13 @@
       "completed": "La grille Compatibility garde le focus sur le séparateur pendant le redimensionnement au clavier. Le parcours P06-03 est vérifié dans Vue, GPUI et Compatibility. Le suivi inclut 13 parcours du tableau de tâches.",
       "validation": "Deux tests de fenêtres Rust vérifient les orientations, le focus et la sauvegarde. Le composant Vue au commit de référence donne les mêmes proportions dans les deux orientations.",
       "remaining": "Les 13 parcours du tableau de tâches attendent une comparaison de bout en bout. Douze domaines attendent leur premier inventaire."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b582",
+      "completed": "Les colonnes du tableau local et partagé classent les cartes par date d’arrivée. Les cartes anciennes sans date et les cartes arrivées au même instant conservent leur ordre relatif.",
+      "validation": "La suite Vue du tableau compte 26 tests. Les contrôles Rust couvrent la réouverture du projet, le déplacement, les égalités et le classement après application de la limite de partage.",
+      "remaining": "P10-10 comprend aussi les libellés de date et de durée. Leur rendu reste à comparer dans les deux interfaces Rust."
     }
   ],
   "domains": [
