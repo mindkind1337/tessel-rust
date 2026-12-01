@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 30 novembre",
   "counts": {
     "To do": 5,
-    "Doing": 17,
+    "Doing": 19,
     "Review": 17,
-    "Done": 160
+    "Done": 161
   },
   "open": [
     {
@@ -117,6 +117,16 @@
       "state": "Doing",
       "id": "task-93-856985",
       "title": "Produire la première comparaison du shell sur profils isolés"
+    },
+    {
+      "state": "Doing",
+      "id": "task-106-358546",
+      "title": "Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-114-682604",
+      "title": "Corriger la détection du dépôt de développement quand plusieurs worktrees Rust partagent le dossier target"
     },
     {
       "state": "Review",

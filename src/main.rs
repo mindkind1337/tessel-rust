@@ -321,6 +321,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match gpui_ui::run_gpui_app() {
             Ok(()) => return Ok(()),
             Err(err) => {
+                #[cfg(feature = "visual-test")]
+                if std::env::var_os("TESSEL_GPUI_SCREENSHOT").is_some() {
+                    return Err(err.into());
+                }
                 eprintln!(
                     "[Tessel] GPUI primary renderer unavailable ({err}); falling back to Compatibility (egui/OpenGL) renderer."
                 );

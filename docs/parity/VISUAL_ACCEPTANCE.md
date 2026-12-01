@@ -48,8 +48,24 @@ Sources: [native startup](../../src/main.rs), [Compatibility fixtures and writer
 |---|---|
 | ![Vue first open](captures/2026-11-30/vue-first-open.png) | ![Rust Compatibility first open](captures/2026-11-30/compat-first-open-b569.png) |
 
-Both captures are English and 2560 × 1600 physical pixels. The reference ran the real Vue renderer with its demo backend in a temporary checkout. The fixture supplied an empty workspace list, no teams, a 280 px sidebar, a 330 px Files panel and English settings. The demo playback timer was disabled. Edge ran headless at 1280 × 800 CSS pixels with a scale factor of 2 and local resources only. Compatibility used a new data directory and its settled screenshot hook. Its capture includes the native build label b569. No personal workspace or account was used.
+Both captures are English and 2560 × 1600 physical pixels. The reference ran the real Vue renderer with its demo backend in a temporary checkout. The fixture supplied an empty workspace list, no teams, a 280 px sidebar, a 330 px Files panel and English settings. The demo playback timer was disabled. Edge ran headless at 1280 × 800 CSS pixels with a scale factor of 2 and local resources only. Compatibility used a new data directory and its settled screenshot hook. The capture was made from the checkout at b569. The development toolbar also probes Git near the executable; when worktrees share a Cargo target directory, its checkout and update labels can differ from the compiled revision. No personal workspace or account was used.
 
-With these initial conditions Vue created a workspace with six terminal panes. Rust showed the new-project launcher. The pinned desktop renderer confirms this behavior in App.vue, restoreOrSeedLayout: after restoration yields no workspace, it creates workspace 1 and calls buildGrid(3, 2, ws). The Rust fresh-profile launcher is a confirmed startup difference. The Vue demo supplies simulated shell operations. GPUI still needs its own runtime capture.
+With these initial conditions Vue created a workspace with six terminal panes. Rust showed the new-project launcher. The pinned desktop renderer confirms this behavior in App.vue, restoreOrSeedLayout: after restoration yields no workspace, it creates workspace 1 and calls buildGrid(3, 2, ws). Build b569 therefore differed from Vue on a fresh profile. The Vue demo supplies simulated shell operations. At b569 GPUI had no recorded runtime capture.
 
 The panel boundaries exposed a separate code difference. Vue uses 280 and 330 logical pixels for its default left and right panels. The previous GPUI defaults were 248 and 340, and Compatibility used 420 for the right panel. Rust now uses the existing port of the Vue width limits when resizing the sidebar and constraining the GPUI right panel.
+
+## Fresh-profile regression
+
+Build with the visual-test feature and run scripts/verify-first-open.ps1 with -Binary pointing at that executable. The script uses a temporary profile. It verifies that the first window saves six folderless shell identities in two rows of three, that the tree and identities survive restart, and that reopening a saved empty workspace leaves it empty. Use -Renderer compat or -Renderer gpui to exercise each runtime. The GPUI capture reads the native rendered scene from a hidden window. Terminal text and native child browser windows require separate acceptance checks.
+
+![Compatibility first-launch grid](captures/2026-11-30/compat-first-grid.png)
+
+### Vue and GPUI at the same client size
+
+| Vue demo renderer, pinned desktop source | Native GPUI, first launch |
+| --- | --- |
+| ![Vue workspace and grid](captures/2026-11-30/vue-first-grid-gpui-size.png) | ![Native GPUI workspace and grid](captures/2026-11-30/gpui-first-grid.png) |
+
+The GPUI frame measured 2854 × 1498 physical pixels. The Vue capture used 1427 × 749 CSS pixels and device scale 2. Both opened in English with six terminals. The native runtime checks confirmed equal row heights, equal column widths, the first pane selected, stable pane identities on restart and an intentionally empty layout staying empty. The Vue source builds equal row and column sizes and initially selects the first leaf.
+
+The Vue sidebar names Workspace 1 and the selected shell. GPUI groups the panes under Unassigned Sessions and labels them Terminal. The toolbar actions, file-panel tabs, empty explorer and status bar also differ. These captures cover one shell configuration. French, compact sizing, matching shell contents and the remaining screens still require comparison.

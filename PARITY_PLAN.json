@@ -64,9 +64,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-93-856985",
+    "card": "task-106-358546",
     "area": "Shell",
-    "status": "Deux captures de diagnostic du premier lancement sont disponibles. Vérifier le démarrage Electron avec les mêmes données et comparer GPUI."
+    "status": "La grille initiale est publiée. Comparer le projet sans dossier dans la barre latérale, le volet actif et les terminaux après restauration."
   },
   "reports": [
     {
@@ -103,6 +103,20 @@
       "completed": "Les panneaux Rust reprennent les largeurs initiales de Vue (280 et 330 px). Deux captures du premier lancement documentent un écart entre le simulateur Vue et Compatibility.",
       "validation": "Captures en anglais, 2560 × 1600 px, avec profils synthétiques. Les deux applications ont affiché des espaces de travail différents.",
       "remaining": "Vérifier le comportement du bureau Electron et capturer GPUI avec le même état avant de valider le shell."
+    },
+    {
+      "date": "2026-11-30",
+      "build": "b571 (4c2e4fc)",
+      "completed": "Le premier lancement de Rust crée six terminaux locaux sans dossier de projet dans une grille 3 × 2.",
+      "validation": "Sur Compatibility, trois lancements du binaire ont confirmé la grille initiale, la conservation des identifiants et de la disposition, puis la réouverture d’un espace enregistré vide.",
+      "remaining": "Comparer le volet actif, la barre latérale et le comportement des processus restaurés avec Vue."
+    },
+    {
+      "date": "2026-11-30",
+      "build": "b572",
+      "completed": "Le démarrage et la restauration ont été vérifiés dans les deux interfaces Rust. La première comparaison Vue et GPUI à taille égale est publiée.",
+      "validation": "Six lancements isolés, trois par interface : grille 3 × 2, largeur des colonnes, hauteur des rangées, sélection du premier volet, persistance des identifiants et réouverture d’une disposition enregistrée vide. Captures Vue et GPUI à 2854 × 1498 px.",
+      "remaining": "Les titres des terminaux, la représentation du projet sans dossier, les outils et le panneau Fichiers diffèrent encore. Aucun des cinq écrans n’est entièrement validé."
     }
   ],
   "domains": [
@@ -563,6 +577,15 @@
       "source": "docs/parity/PROJECTS.md"
     },
     {
+      "id": "P04-14",
+      "domain": "P04",
+      "scenario": "Premier lancement, grille de six terminaux sans dossier et restauration.",
+      "acceptance": "Comparer la grille 3 × 2, le projet affiché, le focus et la restauration des terminaux dans les deux interfaces.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
       "id": "P14-DL-01",
       "domain": "P14",
       "scenario": "Téléchargement manuel dans un onglet propriétaire",
@@ -607,5 +630,12 @@
       "parity_verified": false,
       "source": "docs/parity/BROWSER_DOWNLOADS.md"
     }
-  ]
+  ],
+  "visual_checkpoint": {
+    "shell": "compared",
+    "settings": "pending",
+    "files": "pending",
+    "terminal": "pending",
+    "browser": "pending"
+  }
 }

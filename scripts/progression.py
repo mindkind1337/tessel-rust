@@ -12,11 +12,15 @@ counts = board["counts"]
 done = counts["Done"]
 total = sum(counts.values())
 domains = {s["domain"] for s in plan["scenarios"]}
+visual = list(plan["visual_checkpoint"].values())
+compared = sum(state in {"compared", "verified"} for state in visual)
+verified = visual.count("verified")
 lines = ["# Conversion de Tessel en Rust", "", f"Suivi du {board['date']} · Début le 2 novembre 2026.",
          "", "| Indicateur | Progression |", "|---|---|",
          f"| Cartes clôturées dans le tableau de Hopper | {done}/{total} ({100*done/total:.1f} %) |",
          f"| Domaines avec un premier inventaire de scénarios | {len(domains)}/{len(plan['domains'])} ({100*len(domains)/len(plan['domains']):.0f} %) |",
-         "| Comparaisons visuelles appariées au premier point de contrôle | 0/5 (0 %) |",
+         f"| Écrans comparés à taille égale (Vue et GPUI) | {compared}/{len(visual)} ({100*compared/len(visual):.0f} %) |",
+         f"| Écrans entièrement validés | {verified}/{len(visual)} ({100*verified/len(visual):.0f} %) |",
          "| Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |",
          "", "Les cartes varient en taille et comprennent des travaux de suivi. Le taux de clôture mesure le tableau. "
          "Le pourcentage de parité dépend des scénarios vérifiés dans les deux versions.",

@@ -4,9 +4,10 @@ Suivi du 2026-11-30 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 160/199 (80.4 %) |
+| Cartes clôturées dans le tableau de Hopper | 161/202 (79.7 %) |
 | Domaines avec un premier inventaire de scénarios | 3/20 (15 %) |
-| Comparaisons visuelles appariées au premier point de contrôle | 0/5 (0 %) |
+| Écrans comparés à taille égale (Vue et GPUI) | 1/5 (20 %) |
+| Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
 
 Les cartes varient en taille et comprennent des travaux de suivi. Le taux de clôture mesure le tableau. Le pourcentage de parité dépend des scénarios vérifiés dans les deux versions.
@@ -23,13 +24,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les panneaux Rust reprennent les largeurs initiales de Vue (280 et 330 px). Deux captures du premier lancement documentent un écart entre le simulateur Vue et Compatibility.
+Le démarrage et la restauration ont été vérifiés dans les deux interfaces Rust. La première comparaison Vue et GPUI à taille égale est publiée.
 
-Captures en anglais, 2560 × 1600 px, avec profils synthétiques. Les deux applications ont affiché des espaces de travail différents.
+Six lancements isolés, trois par interface : grille 3 × 2, largeur des colonnes, hauteur des rangées, sélection du premier volet, persistance des identifiants et réouverture d’une disposition enregistrée vide. Captures Vue et GPUI à 2854 × 1498 px.
 
 ## Travail ouvert
 
-39 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+41 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -55,6 +56,8 @@ Captures en anglais, 2560 × 1600 px, avec profils synthétiques. Les deux appli
 | task-12-685389 | M3 — Auditer les 20 domaines et établir les scénarios de parité complets (cible 30 novembre) | En cours |
 | task-13-672313 | M4 — Comparaisons visuelles et runtime Vue/Rust : shell, réglages, Files, terminal, navigateur (cible 2 décembre) | En cours |
 | task-93-856985 | Produire la première comparaison du shell sur profils isolés | En cours |
+| task-106-358546 | Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue | En cours |
+| task-114-682604 | Corriger la détection du dépôt de développement quand plusieurs worktrees Rust partagent le dossier target | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

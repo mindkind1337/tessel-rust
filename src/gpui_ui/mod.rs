@@ -2221,7 +2221,12 @@ pub fn run_gpui_app() -> Result<(), String> {
             };
             cx.bind_keys(default_bindings().as_keybindings(Some(DEFAULT_INPUT_CONTEXT)));
             let bounds = Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
+            let capture_path = cfg!(feature = "visual-test")
+                .then(|| std::env::var_os("TESSEL_GPUI_SCREENSHOT"))
+                .flatten();
             let options = WindowOptions {
+                show: capture_path.is_none(),
+                focus: capture_path.is_none(),
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
                     title: Some(SharedString::new_static("Tessel Rust")),
@@ -2240,7 +2245,30 @@ pub fn run_gpui_app() -> Result<(), String> {
                 window.focus(&focus, cx);
                 view
             }) {
-                Ok(_) => {
+                Ok(handle) => {
+                    #[cfg(feature = "visual-test")]
+                    if let Some(path) = capture_path {
+                        cx.defer(move |cx| {
+                            let window_handle: gpui::AnyWindowHandle = handle.into();
+                            let result = window_handle
+                                .update(cx, |_, window, cx| {
+                                    window.draw(cx).clear(cx);
+                                    window.render_to_image().and_then(|image| {
+                                        image.save(path)?;
+                                        Ok(())
+                                    })
+                                })
+                                .and_then(|result| result);
+                            if let Err(error) = result
+                                && let Ok(mut slot) = open_error_slot.lock()
+                            {
+                                *slot = Some(format!("GPUI capture failed: {error}"));
+                            }
+                            cx.quit();
+                        });
+                        return;
+                    }
+                    let _ = handle;
                     cx.activate(true);
                 }
                 Err(err) => {
