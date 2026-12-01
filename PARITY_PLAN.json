@@ -64,9 +64,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-3-19649",
-    "area": "SSH",
-    "status": "Hopper poursuit seul. 31 scénarios inventoriés dans trois domaines. Prochain point visuel : comparer le shell sur deux profils synthétiques."
+    "card": "task-93-856985",
+    "area": "Shell",
+    "status": "Deux captures de diagnostic du premier lancement sont disponibles. Vérifier le démarrage Electron avec les mêmes données et comparer GPUI."
   },
   "reports": [
     {
@@ -96,6 +96,13 @@
       "completed": "Les formulaires SSH répartissent une adresse collée entre hôte, utilisateur et port en quittant le champ. Cinq scénarios de téléchargement sont ajoutés au suivi.",
       "validation": "Test clavier GPUI sur Tab, 7 tests du modèle SSH, 10 tests Compatibility et Clippy strict réussis.",
       "remaining": "Première comparaison visuelle appariée à produire. 17 domaines attendent leur premier inventaire."
+    },
+    {
+      "date": "2026-11-30",
+      "build": "b570",
+      "completed": "Les panneaux Rust reprennent les largeurs initiales de Vue (280 et 330 px). Deux captures du premier lancement documentent un écart entre le simulateur Vue et Compatibility.",
+      "validation": "Captures en anglais, 2560 × 1600 px, avec profils synthétiques. Les deux applications ont affiché des espaces de travail différents.",
+      "remaining": "Vérifier le comportement du bureau Electron et capturer GPUI avec le même état avant de valider le shell."
     }
   ],
   "domains": [

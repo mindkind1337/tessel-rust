@@ -15,13 +15,6 @@ pub const PANE_NAV_HEIGHT_PX: f32 = 30.0;
 pub const STATUSBAR_HEIGHT_PX: f32 = 24.0;
 
 pub const SIDEBAR_RAIL_WIDTH_PX: f32 = 52.0;
-pub const SIDEBAR_DEFAULT_WIDTH_PX: f32 = 248.0;
-pub const SIDEBAR_MIN_WIDTH_PX: f32 = 180.0;
-pub const SIDEBAR_MAX_WIDTH_PX: f32 = 420.0;
-
-pub const RIGHT_PANEL_DEFAULT_WIDTH_PX: f32 = 340.0;
-pub const RIGHT_PANEL_MIN_WIDTH_PX: f32 = 280.0;
-pub const RIGHT_PANEL_MAX_WIDTH_PX: f32 = 720.0;
 
 pub const SPLIT_DIVIDER_PX: f32 = 4.0;
 

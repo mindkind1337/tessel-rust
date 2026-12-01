@@ -23,9 +23,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les formulaires SSH répartissent une adresse collée entre hôte, utilisateur et port en quittant le champ. Cinq scénarios de téléchargement sont ajoutés au suivi.
+Les panneaux Rust reprennent les largeurs initiales de Vue (280 et 330 px). Deux captures du premier lancement documentent un écart entre le simulateur Vue et Compatibility.
 
-Test clavier GPUI sur Tab, 7 tests du modèle SSH, 10 tests Compatibility et Clippy strict réussis.
+Captures en anglais, 2560 × 1600 px, avec profils synthétiques. Les deux applications ont affiché des espaces de travail différents.
 
 ## Travail ouvert
 

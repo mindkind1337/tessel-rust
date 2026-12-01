@@ -77,9 +77,7 @@ use std::{
     time::Duration,
 };
 use theme::{
-    BROADCAST_BANNER_HEIGHT_PX, GpuiThemeTokens, RIGHT_PANEL_DEFAULT_WIDTH_PX,
-    RIGHT_PANEL_MAX_WIDTH_PX, RIGHT_PANEL_MIN_WIDTH_PX, SIDEBAR_DEFAULT_WIDTH_PX,
-    SIDEBAR_MAX_WIDTH_PX, SIDEBAR_MIN_WIDTH_PX, SIDEBAR_RAIL_WIDTH_PX, SPLIT_DIVIDER_PX,
+    BROADCAST_BANNER_HEIGHT_PX, GpuiThemeTokens, SIDEBAR_RAIL_WIDTH_PX, SPLIT_DIVIDER_PX,
     STATUSBAR_HEIGHT_PX, TOOLBAR_HEIGHT_PX, VIEW_TABS_HEIGHT_PX, ui_font_family,
 };
 
@@ -393,8 +391,8 @@ impl TesselGpuiRoot {
             focus_handle,
             view_tabs_focus: cx.focus_handle(),
             focus_input: FocusInputTarget::None,
-            left_width: SIDEBAR_DEFAULT_WIDTH_PX,
-            right_width: RIGHT_PANEL_DEFAULT_WIDTH_PX,
+            left_width: crate::palette::SIDEBAR_DEFAULT_WIDTH as f32,
+            right_width: crate::palette::TASK_PANEL_DEFAULT_WIDTH as f32,
             active_drag: None,
             repaint_flag,
             presented_images: crate::gpui_pixels::PresentedImages::default(),
@@ -1388,8 +1386,10 @@ impl TesselGpuiRoot {
                 start_x,
                 start_width,
             } => {
-                let next = (start_width + (f32::from(event.position.x) - start_x))
-                    .clamp(SIDEBAR_MIN_WIDTH_PX, SIDEBAR_MAX_WIDTH_PX);
+                let next = crate::palette::clamp_sidebar_width(
+                    (start_width + f32::from(event.position.x) - start_x).round() as i32,
+                    viewport_w.round() as i32,
+                ) as f32;
                 if (next - self.left_width).abs() > 0.5 {
                     self.left_width = next;
                     cx.notify();
@@ -1417,8 +1417,12 @@ impl TesselGpuiRoot {
                 }
             }
             DragTarget::RightPanel => {
-                let next = (viewport_w - f32::from(event.position.x))
-                    .clamp(RIGHT_PANEL_MIN_WIDTH_PX, RIGHT_PANEL_MAX_WIDTH_PX);
+                let next = crate::palette::clamp_task_panel_width(
+                    (viewport_w - f32::from(event.position.x)).round() as i32,
+                    viewport_w.round() as i32,
+                    !self.app.state.panels.left_open,
+                    crate::palette::clamp_sidebar_width(self.left_width as i32, viewport_w as i32),
+                ) as f32;
                 if (next - self.right_width).abs() > 0.5 {
                     self.right_width = next;
                     cx.notify();
@@ -1488,7 +1492,7 @@ impl Render for TesselGpuiRoot {
 
         let prelim = self.app.gpui_snapshot(960.0, 640.0, SPLIT_DIVIDER_PX);
         let left_px = if prelim.toolbar.left_open {
-            self.left_width
+            crate::palette::clamp_sidebar_width(self.left_width as i32, viewport_w as i32) as f32
         } else {
             SIDEBAR_RAIL_WIDTH_PX
         };
@@ -1496,7 +1500,12 @@ impl Render for TesselGpuiRoot {
             if prelim.right_fullscreen {
                 (viewport_w - left_px).max(0.0)
             } else {
-                self.right_width
+                crate::palette::clamp_task_panel_width(
+                    self.right_width as i32,
+                    viewport_w as i32,
+                    !prelim.toolbar.left_open,
+                    left_px as i32,
+                ) as f32
             }
         } else {
             0.0
@@ -2121,8 +2130,8 @@ impl Render for TesselGpuiRoot {
                 &self.task_decision_inputs,
                 focus_input,
                 &tokens,
-                self.left_width,
-                self.right_width,
+                left_px,
+                right_px,
                 grid_h,
                 window,
                 cx,

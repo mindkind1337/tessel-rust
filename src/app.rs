@@ -5575,7 +5575,11 @@ impl Tessel {
         if self.state.panels.left_open {
             egui::SidePanel::left("projects")
                 .default_width(280.0)
-                .width_range(220.0..=500.0)
+                .width_range(
+                    220.0
+                        ..=crate::palette::sidebar_max_width(ctx.content_rect().width() as i32)
+                            as f32,
+                )
                 .resizable(true)
                 .show(ctx, |ui| {
                     if panel_disabled {
@@ -6443,7 +6447,7 @@ impl Tessel {
                 .resizable(false)
         } else {
             egui::SidePanel::right("tools-panel")
-                .default_width(420.0)
+                .default_width(crate::palette::TASK_PANEL_DEFAULT_WIDTH as f32)
                 .width_range(260.0..=max_width)
         };
         let changes_badge = self.scm_state.badge_count();

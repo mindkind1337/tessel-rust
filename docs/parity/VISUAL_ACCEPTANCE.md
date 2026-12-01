@@ -41,3 +41,15 @@ The reference entry point is `npm run dev` in a **separate checkout** of the pin
 For each screen retain reference and candidate PNGs, client bounds in physical pixels, Windows display scaling, language, theme, sampled focus/hover state, fixture inputs and both Git commits. Require equivalent client bounds before creating a difference image. Record cursor blinking or time-dependent labels as explicit regions. Inspect every unmasked discrepancy and attach the issue or fix to its scenario. Repeat the reference/candidate pair for English and French and compact and normal widths. Record actual captures and paths before moving any scenario into the verified count.
 
 Sources: [native startup](../../src/main.rs), [Compatibility fixtures and writer](../../src/app.rs), [GPUI interaction tests](../../src/gpui_ui/tests.rs), [capture script](../../scripts/capture-model-picker.ps1), [isolated reference notes](../../MIGRATION.md#isolated-visual-reference). Vue source locations at the pinned commit are `src/main/index.js`, `package.json` and `launch.mjs`.
+
+## First-open comparison, November 30
+
+| Vue renderer at 36f02bab | Rust Compatibility at b569 |
+|---|---|
+| ![Vue first open](captures/2026-11-30/vue-first-open.png) | ![Rust Compatibility first open](captures/2026-11-30/compat-first-open-b569.png) |
+
+Both captures are English and 2560 × 1600 physical pixels. The reference ran the real Vue renderer with its demo backend in a temporary checkout. The fixture supplied an empty workspace list, no teams, a 280 px sidebar, a 330 px Files panel and English settings. The demo playback timer was disabled. Edge ran headless at 1280 × 800 CSS pixels with a scale factor of 2 and local resources only. Compatibility used a new data directory and its settled screenshot hook. Its capture includes the native build label b569. No personal workspace or account was used.
+
+With these initial conditions Vue created a workspace with six terminal panes. Rust showed the new-project launcher. The pinned desktop renderer confirms this behavior in App.vue, restoreOrSeedLayout: after restoration yields no workspace, it creates workspace 1 and calls buildGrid(3, 2, ws). The Rust fresh-profile launcher is a confirmed startup difference. The Vue demo supplies simulated shell operations. GPUI still needs its own runtime capture.
+
+The panel boundaries exposed a separate code difference. Vue uses 280 and 330 logical pixels for its default left and right panels. The previous GPUI defaults were 248 and 340, and Compatibility used 420 for the right panel. Rust now uses the existing port of the Vue width limits when resizing the sidebar and constraining the GPUI right panel.
