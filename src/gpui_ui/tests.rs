@@ -3981,6 +3981,22 @@ fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let copy = visual.debug_bounds("chat-image-copy").unwrap();
+    visual.simulate_click(copy.center(), Default::default());
+    cx.run_until_parked();
+    let copied = cx.update(|cx| cx.read_from_clipboard()).unwrap();
+    let [gpui::ClipboardEntry::Image(png)] = copied.entries() else {
+        panic!("expected one clipboard image");
+    };
+    let image = image::load_from_memory(&png.bytes).unwrap().to_rgba8();
+    assert_eq!(image.dimensions(), (1, 1));
+    let saved = dir.path().join("original.gif");
+    crate::download_name::TEST_DOWNLOAD_DESTINATION.set(Some(saved.clone()));
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let button = visual.debug_bounds("chat-image-save").unwrap();
+    visual.simulate_click(button.center(), Default::default());
+    assert!(std::fs::read(saved).unwrap().starts_with(b"GIF89a"));
     cx.simulate_keystrokes(window.into(), "right");
     assert_eq!(
         window
@@ -3997,4 +4013,35 @@ fn history_image_gallery_click_and_escape(cx: &mut gpui::TestAppContext) {
             .update(cx, |root, _, _| snapshot(root).image_viewer.is_none())
             .unwrap()
     );
+    // Reopen the first image and follow the editor-tab command through its UI.
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let chip = visual.debug_bounds("chat-image-chip-0-0").unwrap();
+    visual.simulate_click(chip.center(), Default::default());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let state = window
+            .update(cx, |root, _, cx| {
+                let s = snapshot(root);
+                cx.notify();
+                s
+            })
+            .unwrap();
+        if state.image_viewer.and_then(|v| v.pixels).is_some() {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let open = visual.debug_bounds("chat-image-tab").unwrap();
+    visual.simulate_click(open.center(), Default::default());
+    window
+        .update(cx, |root, _, _| {
+            let s = root.app.gpui_snapshot(960., 640., 4.);
+            assert_eq!(s.center_mode, GpuiCenterMode::DocumentEditor);
+            assert_eq!(s.active_document.unwrap().image_dims, Some([1, 1]));
+        })
+        .unwrap();
 }

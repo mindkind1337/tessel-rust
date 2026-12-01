@@ -2210,6 +2210,33 @@ impl Tessel {
             );
         }
     }
+    fn open_chat_image_tab(&mut self, pane: u64, id: u64) {
+        let Some(chat) = self
+            .chats
+            .iter_mut()
+            .find(|c| c.pane == pane && Some(c.project) == self.state.active_project)
+        else {
+            return;
+        };
+        if self.documents.len() >= 24 {
+            self.error = tr("Close an editor tab before opening another file.").to_owned();
+            return;
+        }
+        let Some(result) = chat.gallery.document(id) else {
+            return;
+        };
+        match result {
+            Ok(mut doc) => {
+                doc.project = Some(chat.project);
+                self.documents.push(doc);
+                self.active_document = self.documents.len() - 1;
+                self.view = View::Files;
+                chat.gallery.apply(crate::chat::images::Action::Close(id));
+            }
+            Err(error) => self.error = error,
+        }
+    }
+
     fn open_chat_citation(&mut self, pane: u64, link: &crate::chat::citations::FileLink) {
         let path = &link.path;
         let Some(project) = self.state.active() else {
@@ -7380,6 +7407,7 @@ impl Tessel {
             .collect();
         let mut team_membership_changed = false;
         let mut chat_citation = None;
+        let mut chat_image_tab = None;
         let mut deferred_teams_action: Option<crate::teams_ui::TeamsUiAction> = None;
         let ctx_menu_was_just_opened = std::mem::take(&mut self.pane_context_menu_just_opened);
         for tile in &geometry.tiles {
@@ -7920,6 +7948,7 @@ impl Tessel {
                                                 {
                                                     chat.defaults = self.state.agent_model_defaults.get("codex").and_then(crate::agent_model_defaults::Defaults::values);
                                                     if let Some(path) = chat.show(ui) { chat_citation = Some((id, path)); }
+                                                    if let Some(image)=chat.gallery.tab_request.take(){chat_image_tab=Some((id,image));}
                                                     if std::mem::take(&mut chat.options_commit) && chat.options.value() != session.session_options {
                                                         session.session_options = chat.options.value();
                                                         native_options_changed = true;
@@ -8174,6 +8203,9 @@ impl Tessel {
         }
         if team_membership_changed {
             self.save();
+        }
+        if let Some((pane, image)) = chat_image_tab {
+            self.open_chat_image_tab(pane, image);
         }
         if let Some((pane, path)) = chat_citation {
             self.open_chat_citation(pane, &path);

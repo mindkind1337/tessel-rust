@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 243/291 (83.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 244/292 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les messages utilisateur de l’historique Codex conservent leurs images incorporées. Les deux interfaces offrent des miniatures et une galerie par message.
+La galerie peut copier les pixels, enregistrer les octets originaux dans un fichier choisi et ouvrir une copie temporaire dans un onglet image.
 
-Comparaison de deux pièces jointes dans Chromium, test Rust de pagination, dimensions, zoom et navigation, et test de la fenêtre GPUI.
+Comparaison Chromium avec les interfaces de presse-papiers et de fichiers simulées. Tests Rust du PNG, du fichier original, de l’annulation, des collisions et du nettoyage de la copie temporaire. Ouverture de l’onglet par clic dans GPUI.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Comparaison de deux pièces jointes dans Chromium, test Rust de pagination, dime
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-256-856485 | Pièces jointes du chat : copier les pixels, enregistrer l’original et ouvrir une copie dans un onglet image (P15-09) | À faire |
+| task-257-539300 | Galerie du chat Claude : associer les images intégrées aux messages et aux résultats d’outils puis vérifier leur affichage dans les deux interfaces | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

@@ -1,4 +1,8 @@
 {
+  "Open in image tab": "Ouvrir dans un onglet image",
+  "Save image as…": "Enregistrer l’image sous…",
+  "Copy image": "Copier l’image",
+  "Saved to": "Enregistré dans",
   "This Markdown file is over 600 KB. Rendering it can freeze Tessel for a moment.": "Ce fichier Markdown dépasse 600 Ko. Son rendu peut figer Tessel un moment.",
   "This Markdown file is over 1 MB. Open Source to read it as text.": "Ce fichier Markdown dépasse 1 Mo. Ouvrez la source pour le lire en texte.",
   "Render anyway": "Afficher quand même",

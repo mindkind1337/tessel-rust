@@ -830,7 +830,63 @@ fn image_viewer(
             .child(format!("{} / {}", viewer.position, viewer.count))
         })
         .when_some(viewer.pixels.as_ref(), |el, p| {
+            let pixels = p.clone();
             el.child(format!("{} × {}", p.size[0], p.size[1]))
+                .child(
+                    div()
+                        .id("chat-image-copy")
+                        .debug_selector(|| "chat-image-copy".into())
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            let pixels = pixels.clone();
+                            cx.spawn(async move |root, cx| {
+                                let result = cx
+                                    .background_executor()
+                                    .spawn(async move { pixels.png() })
+                                    .await;
+                                let _ = root.update(cx, |root, cx| match result {
+                                    Ok(bytes) => cx.write_to_clipboard(ClipboardItem::new_image(
+                                        &gpui::Image::from_bytes(gpui::ImageFormat::Png, bytes),
+                                    )),
+                                    Err(error) => root.app.gpui_report_error(&error.to_string()),
+                                });
+                            })
+                            .detach();
+                        }))
+                        .child(if french {
+                            "Copier l’image"
+                        } else {
+                            "Copy image"
+                        }),
+                )
+                .child(
+                    div()
+                        .id("chat-image-tab")
+                        .debug_selector(|| "chat-image-tab".into())
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |root, _, _, cx| {
+                            root.dispatch(GpuiAction::ChatImage(pane, Action::OpenTab(id)), cx)
+                        }))
+                        .child(if french {
+                            "Ouvrir dans un onglet image"
+                        } else {
+                            "Open in image tab"
+                        }),
+                )
+                .child(
+                    div()
+                        .id("chat-image-save")
+                        .debug_selector(|| "chat-image-save".into())
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |root, _, _, cx| {
+                            root.dispatch(GpuiAction::ChatImage(pane, Action::Save(id)), cx)
+                        }))
+                        .child(if french {
+                            "Enregistrer l’image sous…"
+                        } else {
+                            "Save image as…"
+                        }),
+                )
         })
         .child(
             div()
@@ -848,7 +904,10 @@ fn image_viewer(
         .flex_col()
         .bg(tokens.surface)
         .text_color(tokens.text)
-        .child(header);
+        .child(header)
+        .when_some(viewer.save_notice.as_ref(), |el, notice| {
+            el.child(notice.clone())
+        });
     if let Some(p) = &viewer.pixels
         && let Some(image) = p.gpui()
     {

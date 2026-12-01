@@ -172,6 +172,8 @@ pub(crate) struct DisplayText {
 
 #[derive(Clone, Debug, Default)]
 pub struct EditorTools {
+    // Own the private copy until its image tab closes.
+    _chat_image_directory: Option<std::sync::Arc<tempfile::TempDir>>,
     local_markdown: bool,
     pub(crate) markdown: Option<std::sync::Arc<crate::markdown_preview::Markdown>>,
     latest_open_request: u64,
@@ -955,6 +957,32 @@ impl Document {
             force_large_markdown_render: false,
             sheet_cache: None,
         }
+    }
+
+    pub(crate) fn chat_image_copy(
+        name: &std::ffi::OsStr,
+        bytes: Vec<u8>,
+        pixels: &eframe::egui::ColorImage,
+    ) -> Result<Self> {
+        if Path::new(name).file_name() != Some(name) {
+            return Err("Invalid image filename.".into());
+        }
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("tessel-chat-image-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        let directory = builder.tempdir().map_err(|e| e.to_string())?;
+        let root = directory.path().canonicalize().map_err(|e| e.to_string())?;
+        let path = root.join(name);
+        save_download(&path, &bytes).map_err(|e| e.to_string())?;
+        let mut doc = Self::binary_preview(&root, path);
+        doc.original = bytes;
+        doc.image = Some(pixels.clone());
+        doc.tools._chat_image_directory = Some(std::sync::Arc::new(directory));
+        Ok(doc)
     }
 
     fn binary_preview(root: &Path, path: PathBuf) -> Self {

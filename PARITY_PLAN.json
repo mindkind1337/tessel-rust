@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "da0a136",
+  "last_verified_rust_commit": "a6326b4",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-240-595984",
     "area": "Visionneuse des images du chat",
-    "status": "Miniatures et galerie des images incorporées dans les messages utilisateur de l’historique Codex. Restent les actions de copie, enregistrement et ouverture en onglet ainsi que les autres sources de pièces jointes."
+    "status": "Les trois commandes de la galerie Codex sont raccordées. Restent les images Claude, les résultats d’outils et les références de fichiers."
   },
   "reports": [
     {
@@ -483,6 +483,13 @@
       "completed": "Les messages utilisateur de l’historique Codex conservent leurs images incorporées. Les deux interfaces offrent des miniatures et une galerie par message.",
       "validation": "Comparaison de deux pièces jointes dans Chromium, test Rust de pagination, dimensions, zoom et navigation, et test de la fenêtre GPUI.",
       "remaining": "P15-09 reste ouvert pour les commandes de la galerie et les autres sources de pièces jointes."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b629",
+      "completed": "La galerie peut copier les pixels, enregistrer les octets originaux dans un fichier choisi et ouvrir une copie temporaire dans un onglet image.",
+      "validation": "Comparaison Chromium avec les interfaces de presse-papiers et de fichiers simulées. Tests Rust du PNG, du fichier original, de l’annulation, des collisions et du nettoyage de la copie temporaire. Ouverture de l’onglet par clic dans GPUI.",
+      "remaining": "Vérifier les pièces jointes Claude, les résultats d’outils et les images identifiées par un chemin avant de clore P15-09."
     }
   ],
   "domains": [

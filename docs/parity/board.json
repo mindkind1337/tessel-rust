@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 23,
     "Review": 17,
-    "Done": 243
+    "Done": 244
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-256-856485",
-      "title": "Pièces jointes du chat : copier les pixels, enregistrer l’original et ouvrir une copie dans un onglet image (P15-09)"
+      "id": "task-257-539300",
+      "title": "Galerie du chat Claude : associer les images intégrées aux messages et aux résultats d’outils puis vérifier leur affichage dans les deux interfaces"
     },
     {
       "state": "Doing",

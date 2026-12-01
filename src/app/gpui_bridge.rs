@@ -6727,10 +6727,12 @@ impl Tessel {
                 }
             }
             GpuiAction::ChatImage(pane_id, action) => {
-                if self.gpui_chat_input_allowed(pane_id)
-                    && let Some(chat) = self.chats.iter_mut().find(|c| c.pane == pane_id)
-                {
-                    chat.gallery.apply(action);
+                if self.gpui_chat_input_allowed(pane_id) {
+                    if let crate::chat::images::Action::OpenTab(id) = action {
+                        self.open_chat_image_tab(pane_id, id);
+                    } else if let Some(chat) = self.chats.iter_mut().find(|c| c.pane == pane_id) {
+                        chat.gallery.apply(action);
+                    }
                 }
             }
             GpuiAction::ChatLoadOlder(pane_id) => {

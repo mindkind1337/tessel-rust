@@ -151,6 +151,11 @@ impl Markdown {
 }
 
 pub(crate) fn embedded_image(src: &str) -> Option<eframe::egui::ColorImage> {
+    let (ext, bytes) = embedded_image_bytes(src)?;
+    crate::raster_preview::decode(ext, &bytes).ok()
+}
+
+pub(crate) fn embedded_image_bytes(src: &str) -> Option<(&str, Vec<u8>)> {
     use base64::Engine;
     let (header, data) = src.strip_prefix("data:image/")?.split_once(',')?;
     let mut fields = header.split(';');
@@ -168,7 +173,7 @@ pub(crate) fn embedded_image(src: &str) -> Option<eframe::egui::ColorImage> {
     } else {
         bytes
     };
-    crate::raster_preview::decode(ext, &bytes).ok()
+    Some((ext, bytes))
 }
 
 fn read_image(root: &Path, path: &Path, src: &str) -> Option<egui::ColorImage> {

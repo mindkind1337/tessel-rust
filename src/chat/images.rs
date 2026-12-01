@@ -40,6 +40,23 @@ impl PartialEq for Pixels {
 }
 impl Eq for Pixels {}
 impl Pixels {
+    pub fn png(&self) -> Result<Vec<u8>, image::ImageError> {
+        use image::ImageEncoder;
+        let mut bytes = Vec::new();
+        let rgba: Vec<u8> = self
+            .decoded
+            .pixels
+            .iter()
+            .flat_map(|p| p.to_srgba_unmultiplied())
+            .collect();
+        image::codecs::png::PngEncoder::new(&mut bytes).write_image(
+            &rgba,
+            self.size[0] as u32,
+            self.size[1] as u32,
+            image::ExtendedColorType::Rgba8,
+        )?;
+        Ok(bytes)
+    }
     pub fn gpui(&self) -> Option<Arc<gpui::RenderImage>> {
         self.native
             .get_or_init(|| crate::gpui_pixels::from_color_image(&self.decoded))
@@ -60,11 +77,14 @@ pub struct Viewer {
     pub failed: bool,
     pub position: usize,
     pub count: usize,
+    pub save_notice: Option<String>,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
     Open(u64),
     Close(u64),
+    Save(u64),
+    OpenTab(u64),
     Zoom(u64),
     Step(u64, bool),
 }
@@ -75,6 +95,7 @@ pub struct Gallery {
     rows: BTreeMap<usize, Vec<Image>>,
     retained_bytes: usize,
     pub viewer: Option<Viewer>,
+    pub tab_request: Option<u64>,
     pending: Option<crate::native_connection::Pending<Pixels>>,
     thumbnails: std::collections::VecDeque<(u64, Arc<str>)>,
     loading_thumb: Option<crate::native_connection::Pending<Pixels>>,
@@ -148,6 +169,26 @@ impl Gallery {
             })
             .collect()
     }
+    fn original(&self, id: u64) -> Option<(std::path::PathBuf, Vec<u8>)> {
+        let v = self
+            .viewer
+            .as_ref()
+            .filter(|v| v.chip.id == id && v.pixels.is_some())?;
+        let image = self.rows.values().flatten().find(|i| i.chip.id == id)?;
+        let (ext, bytes) = crate::markdown_preview::embedded_image_bytes(image.data.as_deref()?)?;
+        let mut name = std::path::PathBuf::from(crate::download_name::suggest(&v.chip.label));
+        name.set_extension(ext);
+        Some((name, bytes))
+    }
+    pub fn document(&self, id: u64) -> Option<Result<crate::files::Document, String>> {
+        let (name, bytes) = self.original(id)?;
+        let p = self.viewer.as_ref()?.pixels.as_ref()?;
+        Some(crate::files::Document::chat_image_copy(
+            name.as_os_str(),
+            bytes,
+            &p.decoded,
+        ))
+    }
     pub fn apply(&mut self, action: Action) {
         match action {
             Action::Open(id) => {
@@ -186,7 +227,32 @@ impl Gallery {
                     failed: self.pending.is_none(),
                     position: position + 1,
                     count: entries.len(),
+                    save_notice: None,
                 });
+            }
+            Action::OpenTab(id) => {
+                if self
+                    .viewer
+                    .as_ref()
+                    .is_some_and(|v| v.chip.id == id && v.pixels.is_some())
+                {
+                    self.tab_request = Some(id);
+                }
+            }
+            Action::Save(id) => {
+                let Some((name, bytes)) = self.original(id) else {
+                    return;
+                };
+                let Some(dest) =
+                    crate::download_name::choose_download_destination(name.as_os_str())
+                else {
+                    return;
+                };
+                self.viewer.as_mut().unwrap().save_notice =
+                    Some(match crate::files::save_download(&dest, &bytes) {
+                        Ok(()) => format!("{} {}", crate::i18n::tr("Saved to"), dest.display()),
+                        Err(error) => error.to_string(),
+                    });
             }
             Action::Step(id, forward) => {
                 let Some(v) = self
@@ -307,11 +373,23 @@ impl Gallery {
                 }
                 if let Some(p) = &v.pixels {
                     ui.label(format!("{} × {}", p.size[0], p.size[1]));
+                    if ui.button(crate::i18n::tr("Copy image")).clicked() {
+                        ctx.copy_image(p.decoded.clone());
+                    }
+                    if ui.button(crate::i18n::tr("Open in image tab")).clicked() {
+                        action = Some(Action::OpenTab(id));
+                    }
+                    if ui.button(crate::i18n::tr("Save image as…")).clicked() {
+                        action = Some(Action::Save(id));
+                    }
                 }
                 if ui.button(crate::i18n::tr("Close")).clicked() {
                     action = Some(Action::Close(id));
                 }
             });
+            if let Some(notice) = &v.save_notice {
+                ui.label(notice);
+            }
             if let Some(p) = &v.pixels {
                 let tex = p.egui(ui);
                 let response = if v.original_size {

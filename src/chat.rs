@@ -2055,6 +2055,38 @@ mod tests {
             assert!(Instant::now() < deadline);
             thread::sleep(Duration::from_millis(5));
         }
+        let dir = tempfile::tempdir().unwrap();
+        let saved = dir.path().join("full.svg");
+        let original = percent_encoding::percent_decode_str(first.split_once(',').unwrap().1)
+            .collect::<Vec<_>>();
+        crate::download_name::TEST_DOWNLOAD_DESTINATION.set(Some(saved.clone()));
+        chat.gallery.apply(Action::Save(ids[0]));
+        assert_eq!(std::fs::read(&saved).unwrap(), original);
+        std::fs::write(&saved, b"keep").unwrap();
+        crate::download_name::TEST_DOWNLOAD_DESTINATION.set(Some(saved.clone()));
+        chat.gallery.apply(Action::Save(ids[0]));
+        assert_eq!(std::fs::read(&saved).unwrap(), b"keep");
+        chat.gallery.apply(Action::Save(ids[0])); // cancel
+        assert!(chat.gallery.document(ids[2]).is_none());
+        let tab = chat.gallery.document(ids[0]).unwrap().unwrap();
+        assert_eq!(std::fs::read(&tab.path).unwrap(), original);
+        let private = tab.root.clone();
+        assert_eq!(tab.image.as_ref().unwrap().size, [256, 32]);
+        drop(tab);
+        assert!(!private.exists());
+        let png = chat
+            .gallery
+            .viewer
+            .as_ref()
+            .unwrap()
+            .pixels
+            .as_ref()
+            .unwrap()
+            .png()
+            .unwrap();
+        let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert_eq!(decoded.dimensions(), (256, 32));
+        assert_eq!(decoded.get_pixel(190, 10).0, [255, 0, 0, 255]);
         chat.gallery.apply(Action::Zoom(ids[0]));
         assert!(chat.gallery.viewer.as_ref().unwrap().original_size);
         chat.gallery.apply(Action::Step(ids[0], false));
