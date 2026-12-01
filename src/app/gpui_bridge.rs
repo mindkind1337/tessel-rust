@@ -646,6 +646,7 @@ pub(crate) struct GpuiBuiltinAgentDetail {
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub(crate) struct GpuiSettingsSnapshot {
+    pub follow_system_language: bool,
     pub active_page_id: String,
     pub search_query: String,
     pub groups: Vec<SettingsNavGroupRow>,
@@ -1463,6 +1464,7 @@ pub(crate) enum GpuiAction {
     SetLanguage {
         french: bool,
     },
+    UseSystemLanguage,
     SetRenderer(RendererPreference),
     ZoomFont(i8),
     CycleKeepAwake,
@@ -5638,6 +5640,7 @@ impl Tessel {
         };
 
         GpuiSettingsSnapshot {
+            follow_system_language: self.state.follow_system_language,
             active_page_id,
             search_query: self.gpui_extra.settings_search.clone(),
             groups,
@@ -9238,8 +9241,13 @@ impl Tessel {
                 } else {
                     crate::i18n::Language::English
                 };
-                if self.state.language != lang {
-                    self.state.language = lang;
+                if self.state.set_language_preference(Some(lang)) {
+                    self.refresh_language();
+                    self.save();
+                }
+            }
+            GpuiAction::UseSystemLanguage => {
+                if self.state.set_language_preference(None) {
                     self.refresh_language();
                     self.save();
                 }

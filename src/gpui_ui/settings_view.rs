@@ -619,9 +619,17 @@ fn render_general_page(
                 .flex()
                 .gap(px(6.0))
                 .child(setting_btn(
+                    "gpui-st-lang-system",
+                    if french { "Système" } else { "System" }.to_owned(),
+                    s.follow_system_language,
+                    tokens,
+                    GpuiAction::UseSystemLanguage,
+                    cx,
+                ))
+                .child(setting_btn(
                     "gpui-st-lang-en",
                     "English".to_owned(),
-                    !french,
+                    !s.follow_system_language && !french,
                     tokens,
                     GpuiAction::SetLanguage { french: false },
                     cx,
@@ -629,7 +637,7 @@ fn render_general_page(
                 .child(setting_btn(
                     "gpui-st-lang-fr",
                     "Français".to_owned(),
-                    french,
+                    !s.follow_system_language && french,
                     tokens,
                     GpuiAction::SetLanguage { french: true },
                     cx,

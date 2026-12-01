@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 212/258 (82.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 213/259 (82.2 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 8/203 (3.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les nouveaux profils Rust choisissent la première langue prise en charge parmi les préférences système. Le bureau démarre en français sur le poste de comparaison. Les profils existants reprennent leur langue enregistrée.
+Les réglages GPUI et Compatibility permettent de revenir à la langue du système. Le mode automatique est conservé à la réouverture et lors de la restauration des réglages. Les anciens profils gardent leur choix enregistré.
 
-23 tests de référence Vue et 1 213 tests du binaire Rust réussis, dont 122 de Live Share. 44 tests du binaire sont marqués ignorés. Rust couvre la priorité des langues, les variantes régionales, le repli vers l’anglais et la persistance d’un choix manuel. Sur le bureau GPUI réel, un profil neuf en français et un profil enregistré en anglais ont été ouverts avec les mêmes préférences Windows.
+Les tests simulent les clics sur les trois boutons GPUI et sur la case Compatibility, puis vérifient la préférence enregistrée. La réouverture actualise une langue automatique mise en cache et conserve un choix manuel identique à la langue système. Le ZIP b597 téléchargé depuis GitHub a passé le contrôle de son empreinte et le test du bureau Windows.
 
 ## Travail ouvert
 
@@ -42,7 +42,6 @@ Les nouveaux profils Rust choisissent la première langue prise en charge parmi 
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-197-981596 | Rattacher les six terminaux du premier lancement à l’espace de travail initial comme dans Vue | À faire |
-| task-199-854838 | Permettre de revenir à la langue système dans les réglages et de suivre un changement de langue Windows | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -64,6 +63,7 @@ Les nouveaux profils Rust choisissent la première langue prise en charge parmi 
 | task-106-358546 | Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue | En cours |
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
+| task-200-381267 | Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

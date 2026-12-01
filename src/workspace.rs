@@ -780,6 +780,7 @@ pub struct Workspace {
     #[serde(default)]
     pub renderer: RendererPreference,
     pub language: crate::i18n::Language,
+    pub follow_system_language: bool,
     pub columns: usize,
     pub broadcast: bool,
     pub panels: Panels,
@@ -843,6 +844,7 @@ impl Default for Workspace {
             file_icons: FileIconStyle::default(),
             renderer: Default::default(),
             language: Default::default(),
+            follow_system_language: false,
             columns: 1,
             broadcast: false,
             panels: Default::default(),
@@ -875,6 +877,16 @@ impl Default for Workspace {
 }
 
 impl Workspace {
+    pub fn set_language_preference(&mut self, preference: Option<crate::i18n::Language>) -> bool {
+        let follow_system = preference.is_none();
+        let language = preference.unwrap_or_else(|| {
+            crate::i18n::Language::from_preferred(crate::regional_date::preferred_languages())
+        });
+        let changed = self.language != language || self.follow_system_language != follow_system;
+        self.follow_system_language = follow_system;
+        self.language = language;
+        changed
+    }
     pub fn task_board_cards(&self, project: u64) -> Vec<&Task> {
         let mut cards: Vec<_> = self
             .tasks
@@ -1708,9 +1720,7 @@ impl Store {
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (
                 Workspace {
-                    language: crate::i18n::Language::from_preferred(
-                        crate::regional_date::preferred_languages(),
-                    ),
+                    follow_system_language: true,
                     ..Workspace::default()
                 },
                 true,
@@ -1718,6 +1728,9 @@ impl Store {
             Err(e) => return Err(e.to_string()),
         };
         let mut warning = String::new();
+        if state.follow_system_language {
+            state.set_language_preference(None);
+        }
         state.normalize_pane_numbers();
         if !state.task_history_migrated {
             match crate::task_history::load_legacy(dir) {
@@ -2058,6 +2071,7 @@ mod tests {
     fn language_survives_restart_and_old_workspaces_keep_their_default() {
         let old: Workspace = serde_json::from_str("{}").unwrap();
         assert_eq!(old.language, crate::i18n::Language::English);
+        assert!(!old.follow_system_language);
         let dir = tempfile::tempdir().unwrap();
         let (store, mut state) = Store::open(dir.path()).unwrap();
         let system =
@@ -2067,11 +2081,24 @@ mod tests {
             crate::i18n::Language::French => crate::i18n::Language::English,
             crate::i18n::Language::English => crate::i18n::Language::French,
         };
-        state.language = manual;
+        assert!(state.follow_system_language);
+        assert!(state.set_language_preference(Some(manual)));
         store.save(&state).unwrap();
         drop(store);
-        let (_, loaded) = Store::open(dir.path()).unwrap();
+        let (store, mut loaded) = Store::open(dir.path()).unwrap();
         assert_eq!(loaded.language, manual);
+        assert!(!loaded.follow_system_language);
+        assert!(loaded.set_language_preference(None));
+        assert_eq!(loaded.language, system);
+        assert!(loaded.set_language_preference(Some(system)));
+        assert!(!loaded.follow_system_language);
+        loaded.set_language_preference(None);
+        loaded.language = manual; // A cached effective language from another system.
+        store.save(&loaded).unwrap();
+        drop(store);
+        let (_, loaded) = Store::open(dir.path()).unwrap();
+        assert!(loaded.follow_system_language);
+        assert_eq!(loaded.language, system);
         assert!(loaded.sessions.is_empty());
     }
     #[test]

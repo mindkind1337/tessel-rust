@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 8,
-    "Doing": 21,
+    "To do": 7,
+    "Doing": 22,
     "Review": 17,
-    "Done": 212
+    "Done": 213
   },
   "open": [
     {
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-197-981596",
       "title": "Rattacher les six terminaux du premier lancement à l’espace de travail initial comme dans Vue"
-    },
-    {
-      "state": "To do",
-      "id": "task-199-854838",
-      "title": "Permettre de revenir à la langue système dans les réglages et de suivre un changement de langue Windows"
     },
     {
       "state": "Doing",
@@ -152,6 +147,11 @@
       "state": "Doing",
       "id": "task-163-448570",
       "title": "Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-200-381267",
+      "title": "Vérifier la publication des ZIP Windows b597 à b599 dans GitHub Actions"
     },
     {
       "state": "Review",

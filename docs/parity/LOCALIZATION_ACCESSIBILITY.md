@@ -2,11 +2,13 @@
 
 ## Langue du premier lancement
 
-Sur le poste Windows de comparaison, les langues d’affichage sont `fr-FR` puis `en-US`. Vue et GPUI ouvrent un profil vierge en français. Rust examine les langues dans l’ordre, accepte les variantes régionales de l’anglais et du français, puis utilise l’anglais si la liste est vide ou sans langue prise en charge. Au redémarrage, le profil reprend la langue enregistrée. Le choix « Système » permettant de suivre une modification ultérieure de Windows reste à porter.
+Sur le poste Windows de comparaison, les langues d’affichage sont `fr-FR` puis `en-US`. Vue et GPUI ouvrent un profil vierge en français. Rust examine les langues dans l’ordre, accepte les variantes régionales de l’anglais et du français, puis utilise l’anglais si la liste est vide ou sans langue prise en charge. Au redémarrage, le profil reprend la langue enregistrée. Le choix « Système » relit les langues de Windows à chaque démarrage. Un choix manuel reste actif même si la langue sélectionnée correspond déjà à celle du système. Les profils enregistrés avant b600 conservent leur langue et peuvent activer le suivi dans les réglages.
 
 Les deux suites de référence Vue couvrent 23 tests. Les tests Rust vérifient les priorités inversées, les langues non prises en charge, les variantes régionales et la réouverture après un choix manuel. Le [panneau gauche au premier lancement](captures/2026-12-01/gpui-fresh-sidebar-fr.png) a été capturé sur un bureau isolé, avec six sessions et sans réglages préexistants.
 
 ## Parcours à comparer
+
+Le test GPUI clique successivement sur English, Français et Système dans la page Général. Après chaque clic, il contrôle la langue utilisée par la fenêtre et le mode enregistré sur disque. Le test Compatibility clique sur la case de langue système et rouvre le profil. Un test de stockage recharge aussi un profil automatique dont la langue en cache diffère de la langue de Windows. La comparaison des menus traduits du parcours P20-01 reste ouverte.
 
 Premier inventaire du domaine P20 au commit Vue `36f02bab`. Les chemins sont relatifs à `src/`.
 

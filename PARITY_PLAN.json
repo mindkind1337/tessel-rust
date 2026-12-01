@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "ca78ea7",
+  "last_verified_rust_commit": "1fc96fd",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -280,6 +280,13 @@
       "completed": "Les nouveaux profils Rust choisissent la première langue prise en charge parmi les préférences système. Le bureau démarre en français sur le poste de comparaison. Les profils existants reprennent leur langue enregistrée.",
       "validation": "23 tests de référence Vue et 1 213 tests du binaire Rust réussis, dont 122 de Live Share. 44 tests du binaire sont marqués ignorés. Rust couvre la priorité des langues, les variantes régionales, le repli vers l’anglais et la persistance d’un choix manuel. Sur le bureau GPUI réel, un profil neuf en français et un profil enregistré en anglais ont été ouverts avec les mêmes préférences Windows.",
       "remaining": "Ajouter le retour au mode Système dans les réglages. Regrouper les six terminaux sous le premier espace de travail et aligner les commandes du panneau gauche."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b600",
+      "completed": "Les réglages GPUI et Compatibility permettent de revenir à la langue du système. Le mode automatique est conservé à la réouverture et lors de la restauration des réglages. Les anciens profils gardent leur choix enregistré.",
+      "validation": "Les tests simulent les clics sur les trois boutons GPUI et sur la case Compatibility, puis vérifient la préférence enregistrée. La réouverture actualise une langue automatique mise en cache et conserve un choix manuel identique à la langue système. Le ZIP b597 téléchargé depuis GitHub a passé le contrôle de son empreinte et le test du bureau Windows.",
+      "remaining": "Comparer les menus traduits pendant la session, vérifier les ZIP b598 et b599 et regrouper les six terminaux du profil vierge sous le premier espace de travail."
     }
   ],
   "domains": [

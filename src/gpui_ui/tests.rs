@@ -1736,6 +1736,41 @@ fn view_tab_mouse_gestures_keep_preview_and_confirm_dirty_close(cx: &mut gpui::T
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn settings_language_buttons_persist_system_and_manual_choices(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().into()), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::OpenSettingsPage("general".into()));
+        root
+    });
+    let system_french =
+        crate::i18n::Language::from_preferred(crate::regional_date::preferred_languages())
+            == crate::i18n::Language::French;
+    for (button, automatic, french) in [
+        ("gpui-st-lang-en", false, false),
+        ("gpui-st-lang-fr", false, true),
+        ("gpui-st-lang-system", true, system_french),
+    ] {
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let center = visual.debug_bounds(button).unwrap().center();
+        visual.simulate_click(center, Default::default());
+        view.update(cx, |root, _, _| {
+            let snapshot = root.app.gpui_snapshot(960., 640., 4.);
+            assert_eq!(snapshot.french, french);
+            assert_eq!(snapshot.settings.unwrap().follow_system_language, automatic);
+        })
+        .unwrap();
+        let saved: crate::workspace::Workspace =
+            serde_json::from_slice(&std::fs::read(dir.path().join("workspace.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved.follow_system_language, automatic);
+    }
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn settings_search_edits_matching_rows_across_pages(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let view = cx.add_window(|_, cx| {

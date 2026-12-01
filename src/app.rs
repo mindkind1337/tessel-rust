@@ -9363,6 +9363,9 @@ impl Tessel {
         state.active_project = None;
         state.migrate_native_threads();
         state.prepare_task_change_from(state.task_cards_size()?)?;
+        if state.follow_system_language {
+            state.set_language_preference(None);
+        }
         self.save();
         let backup = self
             .store
@@ -9608,7 +9611,7 @@ impl Tessel {
                 let defaults = Workspace::default();
                 self.state.theme = defaults.theme;
                 self.state.dark = defaults.dark;
-                self.state.language = defaults.language;
+                self.state.set_language_preference(None);
                 self.state.font_size = defaults.font_size;
                 self.state.panels = defaults.panels;
                 self.state.launcher_prefs = defaults.launcher_prefs;
@@ -9901,6 +9904,22 @@ impl Tessel {
     }
     fn appearance_settings(&mut self, ui: &mut egui::Ui) {
         use crate::appearance_panel::{AppearanceAction, AppearanceInput};
+        let mut follow_system = self.state.follow_system_language;
+        let system_changed = ui
+            .checkbox(
+                &mut follow_system,
+                if self.state.language == crate::i18n::Language::French {
+                    "Utiliser la langue du système"
+                } else {
+                    "Use system language"
+                },
+            )
+            .changed();
+        if system_changed {
+            let preference = (!follow_system).then_some(self.state.language);
+            self.state.set_language_preference(preference);
+            self.refresh_language();
+        }
         let action = self.appearance_panel.show(
             ui,
             &AppearanceInput {
@@ -9922,8 +9941,7 @@ impl Tessel {
                 } else {
                     crate::i18n::Language::English
                 };
-                let changed = self.state.language != language;
-                self.state.language = language;
+                let changed = self.state.set_language_preference(Some(language));
                 self.refresh_language();
                 changed
             }
@@ -9935,6 +9953,7 @@ impl Tessel {
             }
             _ => false,
         };
+        changed |= system_changed;
         ui.add_space(16.0);
         let spec = crate::theme::active(ui.ctx()).spec();
         egui::Frame::new()
@@ -17101,6 +17120,64 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compatibility_language_checkbox_restores_system_preference() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().into()), false, || {});
+        app.state
+            .set_language_preference(Some(crate::i18n::Language::English));
+        app.refresh_language();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut frame = |events| {
+            ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| app.appearance_settings(ui));
+                },
+            )
+        };
+        let out = frame(vec![]);
+        let bounds = out
+            .platform_output
+            .accesskit_update
+            .unwrap()
+            .nodes
+            .into_iter()
+            .find_map(|(_, node)| {
+                (node.label() == Some("Use system language"))
+                    .then(|| node.bounds())
+                    .flatten()
+            })
+            .expect("system language checkbox");
+        let point = egui::pos2(
+            ((bounds.x0 + bounds.x1) / 2.) as f32,
+            ((bounds.y0 + bounds.y1) / 2.) as f32,
+        );
+        for pressed in [true, false] {
+            frame(vec![
+                egui::Event::PointerMoved(point),
+                egui::Event::PointerButton {
+                    pos: point,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]);
+        }
+        assert!(app.state.follow_system_language);
+        drop(app);
+        let (_, restored) = Store::open(dir.path()).unwrap();
+        assert!(restored.follow_system_language);
+        assert_eq!(
+            restored.language,
+            crate::i18n::Language::from_preferred(crate::regional_date::preferred_languages())
+        );
+    }
 
     #[test]
     fn quit_confirmation_remembers_the_checked_choice_only_when_quitting() {
