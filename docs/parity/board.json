@@ -5,7 +5,7 @@
     "To do": 6,
     "Doing": 23,
     "Review": 17,
-    "Done": 235
+    "Done": 236
   },
   "open": [
     {
@@ -150,8 +150,8 @@
     },
     {
       "state": "Doing",
-      "id": "task-225-792634",
-      "title": "Comparer les classeurs XLSX et ODS entre Vue et Rust, feuilles vides, cellules répétées et limites (P15-07)"
+      "id": "task-226-939453",
+      "title": "Comparer l’ajustement à la page PDF la plus large et le redimensionnement du volet (P15-01)"
     },
     {
       "state": "Review",

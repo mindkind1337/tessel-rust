@@ -427,44 +427,137 @@ fn ods_values_and_repeated_cells() {
 #[cfg(feature = "visual-test")]
 #[gpui::test]
 fn office_workbook_tabs_switch_between_data_and_an_empty_sheet(cx: &mut gpui::TestAppContext) {
+    for (extension, bytes) in [
+        (
+            "xlsx",
+            include_bytes!("../../tests/fixtures/workbooks/rows.xlsx").as_slice(),
+        ),
+        (
+            "ods",
+            include_bytes!("../../tests/fixtures/workbooks/rows.ods").as_slice(),
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(format!("rows.{extension}"));
+        std::fs::write(&path, bytes).unwrap();
+        let mut doc = crate::files::Document::open(dir.path(), &path).unwrap();
+        let office = doc.office.as_mut().unwrap();
+        office.book = Some(parse::parse(bytes, extension).unwrap());
+        let summary = office.gpui_poll_summary();
+        assert_eq!(summary.section_titles, ["Data", "Blank"]);
+        let sheet = summary.sheet.as_ref().unwrap();
+        assert_eq!(sheet.rows.len(), 5000);
+        assert_eq!(sheet.rows[4999], ["42", "42"]);
+        assert_eq!(sheet.row_number(4999), 5000);
+        assert_eq!(sheet.column_title(1), "B");
+        assert_eq!(summary.omitted_rows, 3);
+        assert_eq!(summary.omitted_cols, 0);
+        let window = cx.add_window(|_, cx| {
+            let mut root = crate::gpui_ui::TesselGpuiRoot::new_in_dir(
+                Some(dir.path().join("state")),
+                false,
+                cx,
+            );
+            root.app.install_editor_input_fixture(vec![doc], 0);
+            root
+        });
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+        assert!(visual.debug_bounds("office-row-limit").is_some());
+        let footer = visual.debug_bounds("office-section-tabs").unwrap();
+        assert!(visual.debug_bounds("office-empty-sheet").is_none());
+        let blank = visual.debug_bounds("office-section-1").unwrap().center();
+        visual.simulate_click(blank, Default::default());
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+        assert!(visual.debug_bounds("office-row-limit").is_none());
+        let empty = visual.debug_bounds("office-empty-sheet").unwrap();
+        assert!(empty.bottom() <= footer.top());
+        let first = visual.debug_bounds("office-section-0").unwrap().center();
+        visual.simulate_click(first, Default::default());
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+        assert!(visual.debug_bounds("office-empty-sheet").is_none());
+        assert_eq!(visual.debug_bounds("office-section-tabs").unwrap(), footer);
+        assert!(visual.debug_bounds("office-row-limit").is_some());
+    }
+}
+
+#[test]
+fn workbook_compatibility_footer_switches_real_sheets_and_counts_omitted_rows() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("fixture.xlsx");
-    let bytes = spreadsheet();
-    std::fs::write(&path, &bytes).unwrap();
-    let mut doc = crate::files::Document::open(dir.path(), &path).unwrap();
-    let mut book = parse::parse(&bytes, "xlsx").unwrap();
-    book.sections.push(Section {
-        title: "Blank".into(),
-        rows: vec![],
-        paragraphs: vec![],
-        omitted_rows: 0,
-        omitted_cols: 0,
-        start_row: 0,
-        start_col: 0,
-    });
-    doc.office.as_mut().unwrap().book = Some(book);
-    let window = cx.add_window(|_, cx| {
-        let mut root =
-            crate::gpui_ui::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
-        root.app.install_editor_input_fixture(vec![doc], 0);
-        root
-    });
-    cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
-    let footer = visual.debug_bounds("office-section-tabs").unwrap();
-    assert!(visual.debug_bounds("office-empty-sheet").is_none());
-    let blank = visual.debug_bounds("office-section-1").unwrap().center();
-    visual.simulate_click(blank, Default::default());
-    cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
-    let empty = visual.debug_bounds("office-empty-sheet").unwrap();
-    assert!(empty.bottom() <= footer.top());
-    let first = visual.debug_bounds("office-section-0").unwrap().center();
-    visual.simulate_click(first, Default::default());
-    cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
-    assert!(visual.debug_bounds("office-empty-sheet").is_none());
-    assert_eq!(visual.debug_bounds("office-section-tabs").unwrap(), footer);
+    for (ext, bytes) in [
+        (
+            "ods",
+            include_bytes!("../../tests/fixtures/workbooks/rows.ods").as_slice(),
+        ),
+        (
+            "xlsx",
+            include_bytes!("../../tests/fixtures/workbooks/rows.xlsx").as_slice(),
+        ),
+    ] {
+        let path = dir.path().join(format!("rows.{ext}"));
+        std::fs::write(&path, bytes).unwrap();
+        let mut view = OfficeView::open(&path).unwrap();
+        view.book = Some(parse::parse(bytes, ext).unwrap());
+        let ctx = egui::Context::default();
+        let mut draw = |click: Option<egui::Pos2>| {
+            let mut events = vec![];
+            if let Some(pos) = click {
+                events.push(egui::Event::PointerMoved(pos));
+                for pressed in [true, false] {
+                    events.push(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: Default::default(),
+                    });
+                }
+            }
+            let frame = ctx.run(
+                egui::RawInput {
+                    events,
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1200., 800.),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| view.show(ui));
+                },
+            );
+            frame
+                .shapes
+                .into_iter()
+                .filter_map(|item| match item.shape {
+                    egui::Shape::Text(t) => Some((
+                        t.galley.text().to_owned(),
+                        t.visual_bounding_rect().center(),
+                    )),
+                    _ => None,
+                })
+                .collect::<std::collections::HashMap<_, _>>()
+        };
+        draw(None);
+        let data = draw(None);
+        let french = crate::i18n::is_french();
+        let notice = if french {
+            "Seules les 5000 premières lignes sont affichées (3 de plus)."
+        } else {
+            "Only the first 5000 rows are shown (3 more)."
+        };
+        let blank = data["Blank"];
+        assert!(data.contains_key(if french { "Lecture seule" } else { "Read-only" }));
+        assert!(blank.y > data["42"].y);
+        assert!(data.contains_key(notice));
+        draw(Some(blank));
+        let empty = draw(None);
+        assert!(empty.contains_key(tr("This sheet is empty.")));
+        assert!(!empty.contains_key(notice));
+        draw(Some(empty["Data"]));
+        assert!(draw(None).contains_key(notice));
+    }
 }
 
 #[test]

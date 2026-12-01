@@ -1137,7 +1137,7 @@ pub fn show_sheet_grid(
         if let Some(notice) = sheet.omitted_data_notice(french) {
             ui.colored_label(palette.warn, notice);
         }
-        if (!sheet.first_row_is_header && sheet.truncated_rows > 0) || sheet.truncated_cols > 0 {
+        if sheet.first_row_is_header && sheet.truncated_cols > 0 {
             ui.colored_label(
                 palette.warn,
                 if french {

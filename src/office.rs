@@ -258,6 +258,25 @@ fn show_paragraphs(ui: &mut egui::Ui, paragraphs: &[Paragraph], open: &mut impl 
     }
 }
 
+pub(crate) fn workbook_limit_notice(rows: usize, cols: usize, french: bool) -> Option<String> {
+    use crate::rich_previews::MAX_SHEET_ROWS;
+    match (rows, cols, french) {
+        (0, 0, _) => None,
+        (_, 0, true) => Some(format!(
+            "Seules les {MAX_SHEET_ROWS} premières lignes sont affichées ({rows} de plus)."
+        )),
+        (_, 0, false) => Some(format!(
+            "Only the first {MAX_SHEET_ROWS} rows are shown ({rows} more)."
+        )),
+        (_, _, true) => Some(format!(
+            "Hors de la zone affichée : {rows} ligne(s), {cols} colonne(s)."
+        )),
+        (_, _, false) => Some(format!(
+            "Outside the displayed range: {rows} row(s), {cols} column(s)."
+        )),
+    }
+}
+
 pub(crate) fn heading_size(level: u8) -> f32 {
     match level {
         1 => 26.,
@@ -588,44 +607,34 @@ impl OfficeView {
                     });
                 return;
             }
+            let french = crate::i18n::is_french();
             let previous_section = self.selected;
-            egui::ScrollArea::horizontal()
-                .id_salt("office-tabs")
-                .show(ui, |ui| {
+            egui::TopBottomPanel::bottom(ui.id().with("office-tabs")).show_inside(ui, |ui| {
+                egui::ScrollArea::horizontal().show(ui, |ui| {
                     ui.horizontal(|ui| {
                         for (i, page) in book.sections.iter().enumerate() {
                             ui.selectable_value(&mut self.selected, i, &page.title);
                         }
+                        ui.small(if french { "Lecture seule" } else { "Read-only" });
                     });
                 });
+            });
             if previous_section != self.selected {
                 self.summary = None;
             }
-            let page = &book.sections[self.selected.min(book.sections.len() - 1)];
-            egui::ScrollArea::both()
-                .id_salt(("office-content", self.selected))
-                .show(ui, |ui| {
-                    show_paragraphs(ui, &page.paragraphs, &mut open);
-                    if page.rows.is_empty() {
-                        ui.label(tr("This sheet is empty."));
-                    }
-                    if !page.rows.is_empty() {
-                        let sheet = crate::rich_previews::SheetTable {
-                            first_row_is_header: false,
-                            rows: page.rows.clone(),
-                            start_row: page.start_row as usize,
-                            start_col: page.start_col as usize,
-                            truncated_rows: page.omitted_rows,
-                            truncated_cols: page.omitted_cols,
-                            delimiter_label: "Workbook sheet",
-                        };
-                        crate::rich_previews::show_sheet_grid(
-                            ui,
-                            ("office-sheet", self.selected),
-                            &sheet,
-                        );
-                    }
+            let summary = self.gpui_poll_summary();
+            if let Some(notice) =
+                workbook_limit_notice(summary.omitted_rows, summary.omitted_cols, french)
+            {
+                egui::TopBottomPanel::bottom(ui.id().with("office-limit")).show_inside(ui, |ui| {
+                    ui.small(notice);
                 });
+            }
+            if let Some(sheet) = &summary.sheet {
+                crate::rich_previews::show_sheet_grid(ui, ("office-sheet", self.selected), sheet);
+            } else if summary.omitted_rows == 0 && summary.omitted_cols == 0 {
+                ui.label(tr("This sheet is empty."));
+            }
         } else if !self.error.is_empty() {
             ui.colored_label(egui::Color32::LIGHT_RED, &self.error);
         } else if self.pending.is_none() {

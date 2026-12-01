@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "f86cd06",
+  "last_verified_rust_commit": "b9d1345",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -406,6 +406,13 @@
       "completed": "Les aperçus Word des deux interfaces Rust conservent le gras, l’italique et le soulignement par fragment de texte, y compris à l’intérieur des liens.",
       "validation": "Comparaison Vue et Rust sur le même DOCX avec un titre, deux niveaux de liste, un tableau et cinq mots aux styles distincts. Les tests examinent la police et les décorations en mode Compatibilité, les styles transmis à GPUI et la destination ouverte après un clic.",
       "remaining": "Les autres parcours de documents et la parité visuelle globale restent ouverts."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b618",
+      "completed": "Les onglets des classeurs restent sous la grille en mode Compatibilité. Les deux interfaces indiquent le nombre exact de lignes omises. La grille Compatibilité réutilise les cellules décodées entre les rafraîchissements.",
+      "validation": "Deux classeurs de 5 003 lignes avec une feuille vide, dont un ODS à lignes et cellules répétées. Comparaison Vue/Rust de la limite de 5 000, des valeurs, du pied de page et des changements de feuille.",
+      "remaining": "Les parcours PDF et les autres scénarios ouverts restent à valider."
     }
   ],
   "domains": [
@@ -1226,9 +1233,15 @@
       "domain": "P15",
       "scenario": "Ouvrir des classeurs XLSX et ODS avec plusieurs feuilles et des lignes répétées.",
       "acceptance": "Changer de feuille. Comparer cellules affichées, état vide, limite de lignes, nombre de lignes supplémentaires et mention lecture seule.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_workbook_rows.spec.js",
+        "src/office/tests.rs::office_workbook_tabs_switch_between_data_and_an_empty_sheet",
+        "src/office/tests.rs::workbook_compatibility_footer_switches_real_sheets_and_counts_omitted_rows"
+      ]
     },
     {
       "id": "P15-08",

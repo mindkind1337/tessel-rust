@@ -141,7 +141,7 @@ pub(crate) fn render(
                     el.child(SharedString::from(format!(" · {notice}")))
                 })
                 .when(
-                    truncated && (!sheet.first_row_is_header || sheet.truncated_cols > 0),
+                    truncated && sheet.first_row_is_header && sheet.truncated_cols > 0,
                     |el| {
                         el.child(if french {
                             " · Aperçu limité : le document contient davantage de données."
