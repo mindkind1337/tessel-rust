@@ -50,6 +50,28 @@ pub struct TerminalStyledSpan {
     pub selected: bool,
 }
 
+/// CSS-pixel dimensions of the Cascadia Mono cells used by the native terminal.
+#[derive(Clone, Copy, Debug)]
+pub struct TerminalCellMetrics {
+    pub font_size: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl TerminalCellMetrics {
+    pub fn new(font_size: f32, line_height: f32) -> Self {
+        // Cascadia Mono uses 2048 units per em, a 1200-unit advance, and
+        // ascent/descent of 1900/480. Chromium rounds the two vertical metrics separately.
+        let em = font_size / 2048.;
+        let base_height = (1900. * em).round() + (480. * em).round();
+        Self {
+            font_size,
+            width: 1200. * em,
+            height: base_height * line_height.clamp(1., 3.),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TerminalRenderSnapshot {
     pub rows: u16,
@@ -307,6 +329,8 @@ pub struct Terminal {
     output_revision: u64,
     last_output_at: Option<std::time::Instant>,
     size: (u16, u16),
+    #[cfg(test)]
+    pub(crate) gpui_resize_count: usize,
     scrollback_limit: usize,
     status: String,
     exited: bool,
@@ -370,18 +394,10 @@ impl Terminal {
         &mut self,
         width_px: f32,
         height_px: f32,
-        font_size: f32,
-        line_height_scale: f32,
+        cell: TerminalCellMetrics,
     ) {
-        let cell_w = (font_size * 0.60).max(5.0);
-        let scale = if line_height_scale.is_finite() {
-            line_height_scale.clamp(1.0, 3.0)
-        } else {
-            1.25
-        };
-        let row_h = (font_size * 1.28 * scale).max(10.0);
-        let cols = ((width_px.max(80.0) / cell_w).floor() as u16).clamp(20, 300);
-        let rows = ((height_px.max(40.0) / row_h).floor() as u16).clamp(5, 150);
+        let cols = ((width_px.max(80.) / cell.width).floor() as u16).clamp(20, 300);
+        let rows = ((height_px.max(40.) / cell.height).floor() as u16).clamp(5, 150);
         #[cfg(windows)]
         let accepts_resize = match &self.backend {
             backend::Backend::Native(native) => self.native_panel.accepts_resize(&native.phase()),
@@ -393,6 +409,10 @@ impl Terminal {
             && self.size != (rows, cols)
             && matches!(self.backend.resize(rows, cols), Ok(true))
         {
+            #[cfg(test)]
+            {
+                self.gpui_resize_count += 1;
+            }
             self.selection = None;
             self.parser.set_size(rows, cols);
             self.model_dirty = true;
@@ -1331,6 +1351,8 @@ impl Terminal {
             output_revision: 0,
             last_output_at: None,
             size: (30, 100),
+            #[cfg(test)]
+            gpui_resize_count: 0,
             scrollback_limit: scrollback,
             status: String::new(),
             exited: false,
@@ -2641,6 +2663,18 @@ pub fn configure_fonts(ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn terminal_cell_metrics_match_measured_cascadia_rows_and_preference() {
+        for (font_size, height) in [(10., 11.), (13., 15.), (15., 18.), (20., 24.), (28., 33.)] {
+            let standard = TerminalCellMetrics::new(font_size, 1.);
+            let spaced = TerminalCellMetrics::new(font_size, 1.5);
+            assert_eq!(standard.height, height);
+            assert_eq!(spaced.height, height * 1.5);
+            assert_eq!(spaced.width, standard.width);
+        }
+        assert_eq!(TerminalCellMetrics::new(13., 1.).width, 7.6171875);
+    }
+
     #[test]
     fn observed_model_cache_is_terminal_local_and_refreshes_only_from_output() {
         let models = crate::agent_model_catalog::models_for("codex", None);

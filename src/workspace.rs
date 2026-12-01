@@ -868,7 +868,7 @@ impl Default for Workspace {
             collapsed_project_groups: Default::default(),
             teams: Vec::new(),
             terminal_layouts: Default::default(),
-            font_size: 15.0,
+            font_size: crate::appearance_panel::DEFAULT_TERMINAL_FONT_SIZE,
             next_id: 1,
         }
     }

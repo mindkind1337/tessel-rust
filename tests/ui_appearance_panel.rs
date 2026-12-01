@@ -176,8 +176,8 @@ fn plain_render_all_seven_themes_palette_previews_localization_and_truthful_copy
     for (raw_size, expected_px) in [
         (4.0_f32, "10 px"),
         (99.0_f32, "28 px"),
-        (f32::NAN, "15 px"),
-        (f32::INFINITY, "15 px"),
+        (f32::NAN, "13 px"),
+        (f32::INFINITY, "13 px"),
     ] {
         let (out, act) = run_panel_frame(
             &ctx,
@@ -203,7 +203,7 @@ fn plain_render_all_seven_themes_palette_previews_localization_and_truthful_copy
     }
     assert_eq!(MIN_TERMINAL_FONT_SIZE, 10.0);
     assert_eq!(MAX_TERMINAL_FONT_SIZE, 28.0);
-    assert_eq!(DEFAULT_TERMINAL_FONT_SIZE, 15.0);
+    assert_eq!(DEFAULT_TERMINAL_FONT_SIZE, 13.0);
 
     // 2. English & French headers, all 7 theme names & descriptions, palette swatches, and truthful scope copy.
     for (french, page_h, theme_h, font_h, font_row, font_scope) in [

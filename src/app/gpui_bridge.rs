@@ -838,7 +838,7 @@ pub(crate) struct GpuiWorkspaceSnapshot {
     pub file_icons: crate::theme_palettes::FileIconStyle,
     pub dark: bool,
     pub french: bool,
-    pub font_size: f32,
+    pub terminal_cell: crate::terminal::TerminalCellMetrics,
     pub editor_font_size: u8,
     pub renderer: RendererPreference,
     pub side_browser: Option<GpuiBrowserSnapshot>,
@@ -3751,6 +3751,22 @@ impl Tessel {
         }
     }
 
+    pub(crate) fn gpui_has_error_banner(&self) -> bool {
+        !self.error.is_empty()
+    }
+
+    #[cfg(all(test, feature = "visual-test"))]
+    pub(crate) fn terminal_resize_count_for_test(&self, id: u64) -> usize {
+        self.sessions
+            .iter()
+            .find(|session| session.id == id)
+            .unwrap()
+            .terminal
+            .as_ref()
+            .unwrap()
+            .gpui_resize_count
+    }
+
     pub(crate) fn gpui_snapshot(
         &mut self,
         grid_room_w: f32,
@@ -3770,8 +3786,9 @@ impl Tessel {
         let french = self.state.language == crate::i18n::Language::French;
         let theme = self.state.theme.unwrap_or(ThemeId::Classic);
         let term_palette = theme.spec().term;
-        let font_size = self.state.font_size;
         let term_prefs = self.state.terminal_prefs;
+        let terminal_cell =
+            crate::terminal::TerminalCellMetrics::new(self.state.font_size, term_prefs.line_height);
 
         let project_session_ids: Vec<u64> = self
             .sessions
@@ -3921,7 +3938,7 @@ impl Tessel {
                 let term_render = if let Some(term) = &mut self.sessions[idx].terminal {
                     let inner_w = (rect_px.width as f32 - 16.0).max(80.0);
                     let inner_h = (rect_px.height as f32 - 42.0).max(40.0);
-                    term.gpui_resize_to_pixels(inner_w, inner_h, font_size, term_prefs.line_height);
+                    term.gpui_resize_to_pixels(inner_w, inner_h, terminal_cell);
                     Some(term.gpui_snapshot(&term_palette))
                 } else {
                     None
@@ -3953,12 +3970,7 @@ impl Tessel {
                 let drawer_h = (grid_room_h * height_ratio - 38.0).max(48.0);
                 let drawer_w = (grid_room_w - 20.0).max(120.0);
                 self.floating.process_mut().map(|term| {
-                    term.gpui_resize_to_pixels(
-                        drawer_w,
-                        drawer_h,
-                        font_size,
-                        term_prefs.line_height,
-                    );
+                    term.gpui_resize_to_pixels(drawer_w, drawer_h, terminal_cell);
                     term.gpui_snapshot(&term_palette)
                 })
             } else {
@@ -4353,7 +4365,7 @@ impl Tessel {
             dark: self.state.dark,
             french,
             editor_font_size: self.state.editor_prefs.font_size,
-            font_size,
+            terminal_cell,
             renderer: self.state.renderer,
             #[cfg(windows)]
             side_browser: self

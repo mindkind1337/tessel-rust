@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "baf92e0",
+  "last_verified_rust_commit": "8f12023",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-13-672313",
     "area": "Terminal / navigateur",
-    "status": "Le texte du terminal GPUI occupe plus de place que dans Vue. La comparaison de la fenêtre complète du navigateur reste ouverte."
+    "status": "Sur Windows, la hauteur de ligne du terminal GPUI par défaut correspond à Vue. La comparaison de la fenêtre complète du navigateur reste ouverte."
   },
   "reports": [
     {
@@ -147,6 +147,13 @@
       "completed": "Les sept onglets GPUI utilisent les icônes de référence et tiennent dans le panneau Fichiers. Un clic sur la section sélectionnée la garde ouverte. Le terminal GPUI a affiché le même transcript ANSI que Vue.",
       "validation": "Test des dimensions et du double passage sur les sept sections, tests des raccourcis dans les deux moteurs et vérification des SVG. Clippy strict passe sur toutes les cibles. Captures Vue et GPUI en 2854 × 1498 pixels.",
       "remaining": "Quatre écrans sur cinq comparés, aucun entièrement validé. La taille du texte, les espacements et le curseur du terminal diffèrent. Le navigateur reste à comparer."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b577",
+      "completed": "La taille par défaut des nouveaux terminaux passe à 13 px. Le PTY et le rendu GPUI partagent les dimensions des cellules. Le bureau calcule la grille du terminal une seule fois par rendu. La capture Vue du navigateur et son document HTML local sont publiés.",
+      "validation": "37 tests ciblés réussis, dont trois rafraîchissements successifs sans redimensionner le PTY. Cinq tests du panneau Apparence réussis. Clippy strict passe sur toutes les cibles. Les captures montrent un interligne de 30 pixels physiques comme dans Vue, puis 54 avec les réglages personnalisés.",
+      "remaining": "Quatre écrans sur cinq comparés, aucun entièrement validé. Pour le navigateur, il manque la capture composée du bureau GPUI et de la surface WebView2 sur le même document. Le rendu du curseur et des emoji du terminal nécessite encore du travail."
     }
   ],
   "domains": [

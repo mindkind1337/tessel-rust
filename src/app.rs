@@ -864,7 +864,7 @@ pub struct Tessel {
     pending_delete_worktree: Option<(u64, PathBuf, String)>,
     git_username: Option<String>,
     git_username_rx: Option<Receiver<Option<String>>>,
-    right_fullscreen: bool,
+    pub(crate) right_fullscreen: bool,
     remember_next_project_launch: bool,
     wsl_available: bool,
     chats: Vec<crate::chat::Chat>,
@@ -4200,7 +4200,7 @@ impl Tessel {
 
     fn zoom_font(&mut self, delta: i8) {
         let next = if delta == 0 {
-            15.0_f32
+            crate::appearance_panel::DEFAULT_TERMINAL_FONT_SIZE
         } else {
             (self.state.font_size + f32::from(delta)).clamp(10.0_f32, 28.0_f32)
         };

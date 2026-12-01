@@ -1260,7 +1260,7 @@ mod tests {
                 let snap = root.app.gpui_snapshot(960., 640., 4.);
                 assert_eq!(snap.editor_font_size, 12);
                 root.dispatch(GpuiAction::SetEditorFontSize { base: 12, size: 24 }, cx);
-                snap.font_size
+                snap.terminal_cell.font_size
             })
             .unwrap();
         for (tab, baseline) in original.into_iter().enumerate() {

@@ -34,3 +34,13 @@ Both render the accented line, blue background, underline and green foreground. 
 | ![Vue ANSI fixture](captures/2026-12-01/vue-terminal-gpui-size.png) | ![GPUI ANSI fixture](captures/2026-12-01/gpui-terminal-b576.png) |
 
 Both client frames were 2854 × 1498 physical pixels. These are unscaled 1220 × 410 crops around the docked pane header. GPUI used an isolated profile and the same terminal fixture as Compatibility. Vue received its ANSI bytes through the demo PTY with GPU acceleration Off. Both displayed the seven lines, accented text, emoji, a blue background, underline and green foreground. GPUI text occupied more width and height and its cursor was outlined. The Rust default font size is 15 and the pinned Vue default is 13. Font metrics, wide-cell shaping, pane focus and header layout still require comparison.
+
+### Terminal cell measurements on Windows
+
+In the pinned Vue terminal, Cascadia Mono at 13 CSS pixels produced a 7.617-pixel monospace advance and a 15-pixel line at the default spacing. At font sizes 10, 15, 20 and 28 the measured lines were 11, 18, 24 and 33 pixels respectively. The GPUI cell calculation uses Cascadia Mono's 2048-unit em, 1200-unit advance, 1900-unit ascent and 480-unit descent. The docked pane, floating drawer, PTY resize, scroll wheel and cursor share those dimensions. The existing profile's saved font size still takes precedence over the new-profile default.
+
+| New profile, 13 px and normal spacing | Saved profile, 15 px and 1.5 spacing |
+| --- | --- |
+| ![Native terminal with the corrected defaults](captures/2026-12-01/gpui-terminal-b577-default.png) | ![Native terminal with saved line spacing](captures/2026-12-01/gpui-terminal-b577-custom.png) |
+
+The default capture now has 30 physical pixels between successive text rows, matching Vue at scale 2. The custom profile produced 54 physical pixels between rows. Header offset, emoji shaping, cursor appearance and colors still differ.

@@ -27,7 +27,7 @@ pub const MIN_TERMINAL_FONT_SIZE: f32 = 10.0;
 pub const MAX_TERMINAL_FONT_SIZE: f32 = 28.0;
 
 /// Fallback terminal font size when caller supplies a non-finite value (`Workspace::default()`).
-pub const DEFAULT_TERMINAL_FONT_SIZE: f32 = 15.0;
+pub const DEFAULT_TERMINAL_FONT_SIZE: f32 = 13.0;
 
 /// Frame input for [`AppearancePanel::show`].
 #[derive(Clone, Copy, Debug, PartialEq)]

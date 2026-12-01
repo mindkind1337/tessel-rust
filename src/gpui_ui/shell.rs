@@ -277,7 +277,7 @@ fn render_center_column(
                         &snapshot.floating,
                         terminal_inputs,
                         stage_height_px,
-                        snapshot.font_size,
+                        snapshot.terminal_cell,
                         snapshot.french,
                         tokens,
                         cx,
@@ -1051,7 +1051,7 @@ fn render_pane_tile(
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
     let french = snapshot.french;
-    let font_size = snapshot.font_size;
+    let font_size = snapshot.terminal_cell.font_size;
     let sid = tile.session_id;
     let width_px = tile.rect_px.width;
     let ghost_tokens = *tokens;
@@ -1089,7 +1089,7 @@ fn render_pane_tile(
         terminal_view::render_terminal_pane_body(
             tile,
             terminal_inputs,
-            font_size,
+            snapshot.terminal_cell,
             french,
             tokens,
             cx,

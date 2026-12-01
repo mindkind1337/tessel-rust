@@ -77,3 +77,9 @@ The Vue sidebar names Workspace 1 and the selected shell. GPUI groups the panes 
 ### Terminal panel
 
 [Compare the same terminal output in Vue and GPUI](TERMINALS.md#default-gpui-terminal-comparison). The browser is the remaining screen without a same-size GPUI comparison.
+
+### Browser reference on 1 December
+
+The isolated Electron reference window used the pinned Vue renderer with a temporary profile and a sandboxed webview. The captured frame was 2854 × 1498 physical pixels. The crop includes the tool buttons, address bar and the webview rendering the [local HTML fixture](fixtures/browser.html). The harness loaded the document directly into the guest after the address submission did not produce a confirmed page load in the simulated backend. This is visual evidence only. The full-window GPUI/WebView2 comparison remains open.
+
+![Vue browser reference](captures/2026-12-01/vue-browser.png)

@@ -431,7 +431,10 @@ fn font_size_control(
                 .font_family(mono_font_family())
                 .text_size(px(12.0))
                 .text_color(tokens.text_strong)
-                .child(SharedString::from(format!("{:.0} px", snapshot.font_size))),
+                .child(SharedString::from(format!(
+                    "{:.0} px",
+                    snapshot.terminal_cell.font_size
+                ))),
         )
         .child(setting_btn(
             "gpui-st-font-inc",

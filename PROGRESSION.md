@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 170/211 (80.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 173/214 (80.8 %) |
 | Domaines avec un premier inventaire de scénarios | 5/20 (25 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les sept onglets GPUI utilisent les icônes de référence et tiennent dans le panneau Fichiers. Un clic sur la section sélectionnée la garde ouverte. Le terminal GPUI a affiché le même transcript ANSI que Vue.
+La taille par défaut des nouveaux terminaux passe à 13 px. Le PTY et le rendu GPUI partagent les dimensions des cellules. Le bureau calcule la grille du terminal une seule fois par rendu. La capture Vue du navigateur et son document HTML local sont publiés.
 
-Test des dimensions et du double passage sur les sept sections, tests des raccourcis dans les deux moteurs et vérification des SVG. Clippy strict passe sur toutes les cibles. Captures Vue et GPUI en 2854 × 1498 pixels.
+37 tests ciblés réussis, dont trois rafraîchissements successifs sans redimensionner le PTY. Cinq tests du panneau Apparence réussis. Clippy strict passe sur toutes les cibles. Les captures montrent un interligne de 30 pixels physiques comme dans Vue, puis 54 avec les réglages personnalisés.
 
 ## Travail ouvert
 
@@ -57,7 +57,7 @@ Test des dimensions et du double passage sur les sept sections, tests des raccou
 | task-13-672313 | M4 — Comparaisons visuelles et runtime Vue/Rust : shell, réglages, Files, terminal, navigateur (cible 2 décembre) | En cours |
 | task-93-856985 | Produire la première comparaison du shell sur profils isolés | En cours |
 | task-106-358546 | Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue | En cours |
-| task-137-841725 | Aligner la taille de police et l’espacement du terminal sur la référence Vue | En cours |
+| task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

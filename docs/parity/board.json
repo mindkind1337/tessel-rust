@@ -5,7 +5,7 @@
     "To do": 5,
     "Doing": 19,
     "Review": 17,
-    "Done": 170
+    "Done": 173
   },
   "open": [
     {
@@ -125,8 +125,8 @@
     },
     {
       "state": "Doing",
-      "id": "task-137-841725",
-      "title": "Aligner la taille de police et l’espacement du terminal sur la référence Vue"
+      "id": "task-140-973807",
+      "title": "Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local"
     },
     {
       "state": "Review",

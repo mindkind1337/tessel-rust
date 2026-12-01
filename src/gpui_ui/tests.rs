@@ -16,6 +16,37 @@ use crate::{
 };
 use serde_json::json;
 
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn terminal_repaints_do_not_resize_the_pty(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut id = 0;
+    let view = cx.add_window(|_, cx| {
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        let project = dir.path().join("project");
+        std::fs::create_dir(&project).unwrap();
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(project));
+        id = root.app.install_terminal_find_fixture().0;
+        root
+    });
+    cx.refresh().unwrap();
+    let count = |cx: &mut gpui::TestAppContext| {
+        view.update(cx, |root, _, _| root.app.terminal_resize_count_for_test(id))
+            .unwrap()
+    };
+    let initial = count(cx);
+    assert!(
+        initial > 0,
+        "the terminal must be fitted to the actual window"
+    );
+    for _ in 0..3 {
+        view.update(cx, |_, _, cx| cx.notify()).unwrap();
+        cx.refresh().unwrap();
+        assert_eq!(count(cx), initial);
+    }
+}
+
 #[gpui::test]
 fn side_tool_tabs_keep_the_panel_open_and_select_all_seven_sections(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
@@ -2073,11 +2104,13 @@ fn gpui_bridge_initializes_and_mutates_shared_workspace_state() {
     app.apply_gpui_action(GpuiAction::SetLanguage { french: false });
     assert!(!app.gpui_snapshot(960.0, 640.0, 4.0).french);
 
-    let f0 = app.gpui_snapshot(960.0, 640.0, 4.0).font_size;
+    let f0 = app.gpui_snapshot(960.0, 640.0, 4.0).terminal_cell.font_size;
     app.apply_gpui_action(GpuiAction::ZoomFont(1));
-    assert!(app.gpui_snapshot(960.0, 640.0, 4.0).font_size > f0);
+    assert!(app.gpui_snapshot(960.0, 640.0, 4.0).terminal_cell.font_size > f0);
     app.apply_gpui_action(GpuiAction::ZoomFont(0));
-    assert!((app.gpui_snapshot(960.0, 640.0, 4.0).font_size - f0).abs() < f32::EPSILON);
+    assert!(
+        (app.gpui_snapshot(960.0, 640.0, 4.0).terminal_cell.font_size - f0).abs() < f32::EPSILON
+    );
 
     app.apply_gpui_action(GpuiAction::CycleKeepAwake);
     assert_ne!(

@@ -24,7 +24,7 @@ fn rgb_triplet(rgb: [u8; 3]) -> Rgba {
 pub(crate) fn render_terminal_pane_body(
     tile: &GpuiPaneTileSnapshot,
     inputs: &super::terminal_find_inputs::Inputs,
-    font_size: f32,
+    cell: crate::terminal::TerminalCellMetrics,
     french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
@@ -137,7 +137,7 @@ pub(crate) fn render_terminal_pane_body(
                 div()
                     .p(px(12.0))
                     .font_family(mono_font_family())
-                    .text_size(px(font_size))
+                    .text_size(px(cell.font_size))
                     .text_color(if tile.error.is_empty() {
                         tokens.text_dim
                     } else {
@@ -164,7 +164,7 @@ pub(crate) fn render_terminal_pane_body(
         tile.cursor_style,
         tile.active,
         &tile.error,
-        font_size,
+        cell,
         french,
         tokens,
         cx,
@@ -181,13 +181,13 @@ fn render_vt_surface(
     cursor_style: TerminalCursorStyle,
     focused_pane: bool,
     extra_error: &str,
-    font_size: f32,
+    cell: crate::terminal::TerminalCellMetrics,
     french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
     let salt = session_id.unwrap_or(u64::MAX);
-    let row_height_px = (font_size * 1.34).round().max(13.0);
+    let row_height_px = cell.height;
 
     let mut wrapper = div()
         .id(("vt-wrapper", salt))
@@ -579,7 +579,7 @@ fn render_vt_surface(
         .py(px(6.0))
         .overflow_hidden()
         .font_family(mono_font_family())
-        .text_size(px(font_size))
+        .text_size(px(cell.font_size))
         .line_height(px(row_height_px));
 
     for (row_idx, spans) in snap.lines.iter().enumerate() {
@@ -588,8 +588,7 @@ fn render_vt_surface(
             spans,
             snap.cursor.filter(|_| focused_pane),
             cursor_style,
-            row_height_px,
-            font_size,
+            cell,
             tokens,
         ));
     }
@@ -689,13 +688,13 @@ fn render_terminal_row(
     spans: &[TerminalStyledSpan],
     cursor: Option<(u16, u16)>,
     cursor_style: TerminalCursorStyle,
-    row_height_px: f32,
-    font_size: f32,
+    cell: crate::terminal::TerminalCellMetrics,
     tokens: &GpuiThemeTokens,
 ) -> impl IntoElement {
     let mut row_div = div()
         .relative()
-        .h(px(row_height_px))
+        .h(px(cell.height))
+        .flex_shrink_0()
         .w_full()
         .flex()
         .items_center()
@@ -726,7 +725,7 @@ fn render_terminal_row(
     if let Some((c_row, c_col)) = cursor
         && c_row == row_idx
     {
-        let cell_w = (font_size * 0.60).max(5.5);
+        let cell_w = cell.width;
         let x_left = f32::from(c_col) * cell_w;
         let cursor_el = match cursor_style {
             TerminalCursorStyle::Block => div()
@@ -734,7 +733,7 @@ fn render_terminal_row(
                 .left(px(x_left))
                 .top(px(1.0))
                 .w(px(cell_w))
-                .h(px((row_height_px - 2.0).max(8.0)))
+                .h(px((cell.height - 2.0).max(8.0)))
                 .bg(rgba_with_alpha(tokens.accent, 0.45))
                 .border_1()
                 .border_color(tokens.accent),
@@ -743,7 +742,7 @@ fn render_terminal_row(
                 .left(px(x_left))
                 .top(px(1.0))
                 .w(px(2.0))
-                .h(px((row_height_px - 2.0).max(8.0)))
+                .h(px((cell.height - 2.0).max(8.0)))
                 .bg(tokens.accent),
             TerminalCursorStyle::Underline => div()
                 .absolute()
@@ -763,7 +762,7 @@ pub(crate) fn render_floating_terminal_drawer(
     floating: &GpuiFloatingTerminalSnapshot,
     inputs: &super::terminal_find_inputs::Inputs,
     stage_height_px: f32,
-    font_size: f32,
+    cell: crate::terminal::TerminalCellMetrics,
     french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
@@ -780,7 +779,7 @@ pub(crate) fn render_floating_terminal_drawer(
             floating.cursor_style,
             true,
             err_str,
-            font_size,
+            cell,
             french,
             tokens,
             cx,
@@ -804,7 +803,7 @@ pub(crate) fn render_floating_terminal_drawer(
             .flex_1()
             .p(px(12.0))
             .font_family(mono_font_family())
-            .text_size(px(font_size))
+            .text_size(px(cell.font_size))
             .text_color(tokens.text_dim)
             .child(SharedString::from(msg))
             .into_any_element()

@@ -1498,20 +1498,19 @@ impl Render for TesselGpuiRoot {
         let viewport_w = f32::from(viewport.width).max(320.0);
         let viewport_h = f32::from(viewport.height).max(240.0);
 
-        let prelim = self.app.gpui_snapshot(960.0, 640.0, SPLIT_DIVIDER_PX);
-        let left_px = if prelim.toolbar.left_open {
+        let left_px = if self.app.state.panels.left_open {
             crate::palette::clamp_sidebar_width(self.left_width as i32, viewport_w as i32) as f32
         } else {
             SIDEBAR_RAIL_WIDTH_PX
         };
-        let right_px = if prelim.toolbar.right_open {
-            if prelim.right_fullscreen {
+        let right_px = if self.app.state.panels.right_open {
+            if self.app.right_fullscreen {
                 (viewport_w - left_px).max(0.0)
             } else {
                 crate::palette::clamp_task_panel_width(
                     self.right_width as i32,
                     viewport_w as i32,
-                    !prelim.toolbar.left_open,
+                    !self.app.state.panels.left_open,
                     left_px as i32,
                 ) as f32
             }
@@ -1519,13 +1518,13 @@ impl Render for TesselGpuiRoot {
             0.0
         };
         let mut chrome_h = TOOLBAR_HEIGHT_PX + VIEW_TABS_HEIGHT_PX;
-        if prelim.toolbar.broadcast_enabled {
+        if self.app.state.broadcast {
             chrome_h += BROADCAST_BANNER_HEIGHT_PX;
         }
-        if prelim.toolbar.error_banner.is_some() {
+        if self.app.gpui_has_error_banner() {
             chrome_h += 24.0;
         }
-        if prelim.status_bar.visible {
+        if self.app.state.status_bar.visible {
             chrome_h += STATUSBAR_HEIGHT_PX;
         }
 
@@ -1546,9 +1545,10 @@ impl Render for TesselGpuiRoot {
                 }
             }
         }
+        let mut snapshot = self.app.gpui_snapshot(grid_w, grid_h, SPLIT_DIVIDER_PX);
         #[cfg(windows)]
-        if prelim.center_mode == GpuiCenterMode::BrowserTab
-            && !prelim.right_fullscreen
+        if snapshot.center_mode == GpuiCenterMode::BrowserTab
+            && !self.app.right_fullscreen
             && !cx.has_active_drag()
         {
             self.app.browser.auto_start_if_pending(window);
@@ -1556,7 +1556,6 @@ impl Render for TesselGpuiRoot {
             self.app.browser.visible(false);
         }
 
-        let mut snapshot = self.app.gpui_snapshot(grid_w, grid_h, SPLIT_DIVIDER_PX);
         if let Some(DragTarget::ExplorerPane { pane, height, .. }) = self.active_drag {
             use crate::app::gpui_bridge::ExplorerPane;
             if snapshot.right_tab == SideTab::Files
