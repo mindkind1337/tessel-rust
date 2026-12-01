@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 6,
-    "Doing": 18,
+    "To do": 5,
+    "Doing": 19,
     "Review": 17,
-    "Done": 168
+    "Done": 170
   },
   "open": [
     {
@@ -32,11 +32,6 @@
       "state": "To do",
       "id": "task-25-653849",
       "title": "Isoler les fixtures Live Share parallèles des quotas globaux de mutations"
-    },
-    {
-      "state": "To do",
-      "id": "task-133-526916",
-      "title": "Rétablir les sept onglets à icônes du panneau latéral GPUI avec noms accessibles et raccourcis de Vue"
     },
     {
       "state": "Doing",
@@ -127,6 +122,11 @@
       "state": "Doing",
       "id": "task-106-358546",
       "title": "Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-137-841725",
+      "title": "Aligner la taille de police et l’espacement du terminal sur la référence Vue"
     },
     {
       "state": "Review",

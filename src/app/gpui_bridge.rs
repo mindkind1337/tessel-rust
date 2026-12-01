@@ -1508,6 +1508,15 @@ impl Tessel {
             .find(|pair| pair[0] == "--data-dir")
             .map(|pair| PathBuf::from(&pair[1]));
         #[cfg(feature = "visual-test")]
+        if override_dir.is_some() && std::env::args().any(|arg| arg == "--terminal-fixture") {
+            let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);
+            match crate::terminal::Terminal::visual_fixture() {
+                Ok(terminal) => app.install_visual_terminal(terminal),
+                Err(error) => app.error = error.to_string(),
+            }
+            return app;
+        }
+        #[cfg(feature = "visual-test")]
         if override_dir.is_some() && std::env::args().any(|arg| arg == "--ssh-settings-fixture") {
             let mut app = Self::new_for_gpui_in_dir(override_dir, false, repaint_cb);
             app.overlay = Some(Overlay::Settings);

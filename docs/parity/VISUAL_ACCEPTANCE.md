@@ -73,3 +73,7 @@ The Vue sidebar names Workspace 1 and the selected shell. GPUI groups the panes 
 ### Files panel
 
 [Compare the pinned Vue renderer and native GPUI with the same synthetic project](FILES_EDITOR.md#explorer-comparison-on-1-december). This is the third of the five baseline screens compared at the same client size.
+
+### Terminal panel
+
+[Compare the same terminal output in Vue and GPUI](TERMINALS.md#default-gpui-terminal-comparison). The browser is the remaining screen without a same-size GPUI comparison.

@@ -26,3 +26,11 @@ The Vue demo received the ANSI byte sequence used by Terminal::visual_fixture th
 | ![Vue terminal transcript](captures/2026-12-01/vue-terminal-compat-size.png) | ![Compatibility terminal transcript](captures/2026-12-01/compat-terminal-b574.png) |
 
 Both render the accented line, blue background, underline and green foreground. The glyphs, line spacing, fixture selection, pane title and header controls differ. The default GPUI renderer still needs its own comparison at matched dimensions. This pair does not increment the five-screen GPUI metric.
+
+## Default GPUI terminal comparison
+
+| Vue terminal | Native GPUI terminal |
+| --- | --- |
+| ![Vue ANSI fixture](captures/2026-12-01/vue-terminal-gpui-size.png) | ![GPUI ANSI fixture](captures/2026-12-01/gpui-terminal-b576.png) |
+
+Both client frames were 2854 × 1498 physical pixels. These are unscaled 1220 × 410 crops around the docked pane header. GPUI used an isolated profile and the same terminal fixture as Compatibility. Vue received its ANSI bytes through the demo PTY with GPU acceleration Off. Both displayed the seven lines, accented text, emoji, a blue background, underline and green foreground. GPUI text occupied more width and height and its cursor was outlined. The Rust default font size is 15 and the pinned Vue default is 13. Font metrics, wide-cell shaping, pane focus and header layout still require comparison.

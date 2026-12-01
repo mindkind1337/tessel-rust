@@ -1487,46 +1487,7 @@ impl Tessel {
         if std::env::args().any(|a| a == "--terminal-fixture") {
             match Terminal::visual_fixture() {
                 Ok(terminal) => {
-                    let id = app.next_session;
-                    app.next_session += 1;
-                    app.sessions.push(Session {
-                        profile_data_dir: app
-                            .store
-                            .as_ref()
-                            .map(|store| store.directory().to_owned()),
-                        profile_root: None,
-                        profile_migration: None,
-                        resume_required: false,
-                        ssh_retry: Default::default(),
-                        ssh_tmux_id: None,
-                        native_host: None,
-                        restarting: None,
-                        codex_discovery: None,
-                        codex_restore: None,
-                        model_picker: Default::default(),
-                        last_model: None,
-                        model_save_attempt: None,
-                        settings_changed: false,
-                        codex_seed: None,
-                        conversation_id: None,
-                        profile_binding: None,
-                        launch_fingerprint: None,
-                        session_options: None,
-                        worktree: None,
-                        pane_name: None,
-                        broadcast: true,
-                        id,
-                        project: app.state.active_project,
-                        title: "Terminal rendering fixture".into(),
-                        launch: Launch::Shell,
-                        cwd: launch::default_directory(),
-                        scrollback: app.state.terminal_prefs.scrollback,
-                        terminal: Some(terminal),
-                        loading: None,
-                        error: String::new(),
-                    });
-                    app.active_session = Some(id);
-                    app.view = View::Work;
+                    app.install_visual_terminal(terminal);
                     if std::env::args().any(|arg| arg == "--restart-fixture") {
                         app.overlay = None;
                         let session = app.sessions.last_mut().expect("synthetic terminal");
@@ -1669,6 +1630,49 @@ impl Tessel {
             app.floating_fixture();
         }
         app
+    }
+    #[cfg(feature = "visual-test")]
+    fn install_visual_terminal(&mut self, terminal: Terminal) {
+        let id = self.next_session;
+        self.next_session += 1;
+        self.sessions.push(Session {
+            profile_data_dir: self
+                .store
+                .as_ref()
+                .map(|store| store.directory().to_owned()),
+            profile_root: None,
+            profile_migration: None,
+            resume_required: false,
+            ssh_retry: Default::default(),
+            ssh_tmux_id: None,
+            native_host: None,
+            restarting: None,
+            codex_discovery: None,
+            codex_restore: None,
+            model_picker: Default::default(),
+            last_model: None,
+            model_save_attempt: None,
+            settings_changed: false,
+            codex_seed: None,
+            conversation_id: None,
+            profile_binding: None,
+            launch_fingerprint: None,
+            session_options: None,
+            worktree: None,
+            pane_name: None,
+            broadcast: true,
+            id,
+            project: self.state.active_project,
+            title: "Terminal rendering fixture".into(),
+            launch: Launch::Shell,
+            cwd: launch::default_directory(),
+            scrollback: self.state.terminal_prefs.scrollback,
+            terminal: Some(terminal),
+            loading: None,
+            error: String::new(),
+        });
+        self.active_session = Some(id);
+        self.view = View::Work;
     }
     fn capture_runtime_state(&mut self) {
         self.refresh_launch_status();

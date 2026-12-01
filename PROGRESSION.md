@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 168/209 (80.4 %) |
+| Cartes clôturées dans le tableau de Hopper | 170/211 (80.6 %) |
 | Domaines avec un premier inventaire de scénarios | 5/20 (25 %) |
-| Écrans comparés à taille égale (Vue et GPUI) | 3/5 (60 %) |
+| Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
 
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Comparaison du panneau Fichiers sur un projet identique. Les actions du dossier et les corbeilles apparaissent au survol. Le nom du projet dispose de toute la largeur au repos. Le terminal de compatibilité et Vue ont également affiché le même texte ANSI.
+Les sept onglets GPUI utilisent les icônes de référence et tiennent dans le panneau Fichiers. Un clic sur la section sélectionnée la garde ouverte. Le terminal GPUI a affiché le même transcript ANSI que Vue.
 
-Les 30 tests ciblés de l’explorateur passent, dont la création depuis un en-tête replié après restauration. Les deux captures Fichiers proviennent de fenêtres de 2854 × 1498 pixels. Pour le terminal de compatibilité, les deux fenêtres mesuraient 2560 × 1600 pixels.
+Test des dimensions et du double passage sur les sept sections, tests des raccourcis dans les deux moteurs et vérification des SVG. Clippy strict passe sur toutes les cibles. Captures Vue et GPUI en 2854 × 1498 pixels.
 
 ## Travail ouvert
 
@@ -39,7 +39,6 @@ Les 30 tests ciblés de l’explorateur passent, dont la création depuis un en-
 | task-4-565820 | Fermer les courses Live Share Git sur attributs/index : instantané d’attributs et transaction index avant stage/discard/commit | À faire |
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
-| task-133-526916 | Rétablir les sept onglets à icônes du panneau latéral GPUI avec noms accessibles et raccourcis de Vue | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
 | task-14-420629 | Livrer réellement la consigne initiale des workers aux agents natifs et CLI avant finalisation NewTask | En cours |
@@ -58,6 +57,7 @@ Les 30 tests ciblés de l’explorateur passent, dont la création depuis un en-
 | task-13-672313 | M4 — Comparaisons visuelles et runtime Vue/Rust : shell, réglages, Files, terminal, navigateur (cible 2 décembre) | En cours |
 | task-93-856985 | Produire la première comparaison du shell sur profils isolés | En cours |
 | task-106-358546 | Premier lancement Rust : espace sans dossier et grille de six terminaux comme Vue | En cours |
+| task-137-841725 | Aligner la taille de police et l’espacement du terminal sur la référence Vue | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

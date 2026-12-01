@@ -1783,62 +1783,173 @@ fn render_right_panel(
     right_width_px: f32,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> impl IntoElement {
-    let tabs: &[(SideTab, &str, &str)] = &[
-        (SideTab::Dashboard, "Overview", "Aperçu"),
-        (SideTab::Files, "Files", "Fichiers"),
-        (SideTab::Changes, "Changes", "Modifs"),
-        (SideTab::Tasks, "Tasks", "Tâches"),
-        (SideTab::TaskHistory, "Runs", "Exécutions"),
-        (SideTab::History, "History", "Historique"),
-        (SideTab::Conversations, "Threads", "Fils"),
+    let tabs = [
+        (
+            SideTab::Dashboard,
+            GpuiIcon::LayoutDashboard,
+            "Dashboard",
+            "Tableau de bord",
+            "",
+        ),
+        (
+            SideTab::Files,
+            GpuiIcon::Files,
+            "Files",
+            "Fichiers",
+            "Ctrl+Shift+X",
+        ),
+        (
+            SideTab::Changes,
+            GpuiIcon::GitBranch,
+            "Changes",
+            "Modifications",
+            "Ctrl+Shift+G",
+        ),
+        (
+            SideTab::Tasks,
+            GpuiIcon::ListChecks,
+            "Tasks",
+            "Tâches",
+            "Ctrl+Shift+K",
+        ),
+        (
+            SideTab::TaskHistory,
+            GpuiIcon::ReceiptText,
+            "Task history — time and cost",
+            "Historique des tâches — temps et coût",
+            "",
+        ),
+        (
+            SideTab::History,
+            GpuiIcon::SessionHistory,
+            "Past conversations",
+            "Conversations passées",
+            "",
+        ),
+        (
+            SideTab::Conversations,
+            GpuiIcon::MessagesSquare,
+            "Conversations",
+            "Conversations",
+            "",
+        ),
     ];
-
     let mut tab_strip = div()
         .id("gpui-right-tab-strip")
-        .h(px(VIEW_TABS_HEIGHT_PX))
+        .h(px(37.))
+        .flex_shrink_0()
         .w_full()
-        .px(px(6.0))
         .flex()
         .items_center()
         .justify_between()
         .border_b_1()
         .border_color(tokens.border);
-
     let mut tabs_left = div()
         .id("side-scrollable-tabs")
+        .role(gpui::Role::TabList)
         .flex_1()
         .min_w_0()
         .overflow_x_scroll()
         .flex()
-        .items_center()
-        .gap(px(2.0));
-    for (idx, (tab, en_lbl, fr_lbl)) in tabs.iter().copied().enumerate() {
+        .items_center();
+    for (idx, (tab, icon, en, fr, shortcut)) in tabs.into_iter().enumerate() {
         let active = snapshot.selected_side_browser.is_none() && snapshot.right_tab == tab;
-        let label = if snapshot.french { fr_lbl } else { en_lbl };
+        let label = if snapshot.french { fr } else { en };
+        let hint = if shortcut.is_empty() {
+            label.to_owned()
+        } else {
+            format!("{label} ({shortcut})")
+        };
+        let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
+        let color = if active {
+            tokens.text_strong
+        } else {
+            tokens.text_dim
+        };
         tabs_left = tabs_left.child(
             div()
                 .id(("right-side-tab", idx))
+                .debug_selector(move || format!("right-side-tab-{idx}"))
+                .role(gpui::Role::Tab)
+                .aria_selected(active)
+                .aria_label(label)
+                .focusable()
+                .tab_stop(true)
+                .size(px(36.))
                 .flex_shrink_0()
-                .px(px(7.0))
-                .py(px(3.5))
-                .rounded(px(4.0))
-                .bg(if active {
-                    tokens.accent_soft_bg
-                } else {
-                    gpui::rgba(0x0000_0000)
-                })
-                .text_size(px(11.0))
-                .text_color(if active {
-                    tokens.text_strong
-                } else {
-                    tokens.text_dim
-                })
+                .relative()
+                .flex()
+                .items_center()
+                .justify_center()
                 .cursor_pointer()
-                .hover(|s| s.bg(tokens.surface_2))
+                .focus_visible(|s| s.border_1().border_color(tokens.accent))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| super::chrome::ToolbarTooltip {
+                        text: hint.clone().into(),
+                        bg,
+                        fg,
+                        border,
+                    })
+                    .into()
+                })
+                .on_key_down(
+                    cx.listener(move |root, event: &gpui::KeyDownEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            cx.stop_propagation();
+                            window.prevent_default();
+                            if !active && !event.is_held {
+                                root.dispatch(GpuiAction::SelectSideTab(tab), cx);
+                            }
+                        }
+                    }),
+                )
                 .on_click(cx.listener(move |root, _, _, cx| {
-                    root.dispatch(GpuiAction::SelectSideTab(tab), cx);
+                    if !active {
+                        root.dispatch(GpuiAction::SelectSideTab(tab), cx);
+                    }
                 }))
-                .child(label),
+                .group("side-tool-tab")
+                .child(
+                    div()
+                        .opacity(if active { 1. } else { 0.6 })
+                        .group_hover("side-tool-tab", |s| s.opacity(1.))
+                        .child(icon.render(16., color)),
+                )
+                .when(
+                    tab == SideTab::Changes && snapshot.side_panel.changed_files_count > 0,
+                    |el| {
+                        let count = snapshot.side_panel.changed_files_count;
+                        let badge = if count > 99 {
+                            String::from("99+")
+                        } else {
+                            count.to_string()
+                        };
+                        el.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .right_0()
+                                .rounded_full()
+                                .px(px(3.))
+                                .bg(tokens.surface_3)
+                                .text_color(tokens.text_strong)
+                                .text_size(px(9.))
+                                .child(badge),
+                        )
+                    },
+                )
+                .when(active, |el| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left(px(9.))
+                            .w(px(18.))
+                            .h(px(2.))
+                            .rounded_t(px(2.))
+                            .bg(color),
+                    )
+                }),
         );
     }
 

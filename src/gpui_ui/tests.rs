@@ -16,6 +16,37 @@ use crate::{
 };
 use serde_json::json;
 
+#[gpui::test]
+fn side_tool_tabs_keep_the_panel_open_and_select_all_seven_sections(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let view = cx.add_window(|_, cx| {
+        super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx)
+    });
+    for (selector, expected) in [
+        ("right-side-tab-0", SideTab::Dashboard),
+        ("right-side-tab-1", SideTab::Files),
+        ("right-side-tab-2", SideTab::Changes),
+        ("right-side-tab-3", SideTab::Tasks),
+        ("right-side-tab-4", SideTab::TaskHistory),
+        ("right-side-tab-5", SideTab::History),
+        ("right-side-tab-6", SideTab::Conversations),
+    ] {
+        for _ in 0..2 {
+            cx.refresh().unwrap();
+            let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+            let bounds = visual.debug_bounds(selector).unwrap();
+            assert_eq!(bounds.size, gpui::size(gpui::px(36.), gpui::px(36.)));
+            visual.simulate_click(bounds.center(), Default::default());
+            view.update(cx, |root, _, _| {
+                let snap = root.app.gpui_snapshot(960., 640., 4.);
+                assert!(snap.toolbar.right_open);
+                assert_eq!(snap.right_tab, expected);
+            })
+            .unwrap();
+        }
+    }
+}
+
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
 fn notification_controls_change_the_badge_and_keep_the_inbox_open(cx: &mut gpui::TestAppContext) {
@@ -2075,7 +2106,7 @@ fn gpui_theme_tokens_and_svg_icons_cover_all_palettes_and_glyphs() {
     assert!((mixed.color.red - 0.25).abs() < 1e-4);
     assert!((mixed.color.blue - 0.75).abs() < 1e-4);
 
-    assert_eq!(GpuiIcon::ALL.len(), 52);
+    assert_eq!(GpuiIcon::ALL.len(), 58);
     for icon in GpuiIcon::ALL {
         let svg_text = std::str::from_utf8(icon.svg_bytes()).expect("valid utf8 svg");
         assert!(svg_text.starts_with("<svg "));

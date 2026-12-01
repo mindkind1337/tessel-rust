@@ -212,7 +212,7 @@ SOFTWARE.
 
 ## Lucide Icons (`src/icons.rs`, `src/gpui_ui/icons.rs`, `src/*_panel.rs`)
 
-Vector icon geometry in `src/icons.rs` and native `egui` panels (`src/*_panel.rs`) includes
+Vector icon geometry in `src/gpui_ui/icons.rs`, `src/icons.rs` and native `egui` panels (`src/*_panel.rs`) includes
 icons derived from `lucide-vue-next` (`v0.577.0`), distributed under the ISC License with
 portions derived from Feather under the MIT License:
 
@@ -412,3 +412,5 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+The GPUI SessionHistory icon follows the Tabler category glyph in Tessel’s AgentSessionHistoryIcon.vue, adapted from Orca (MIT, Copyright 2026 Lovecast Inc.).

@@ -38,3 +38,9 @@ In the rendered Vue fixture the seven named tab buttons each measured 36 × 36 C
 ![Native Files panel with the full project name and hover actions](captures/2026-12-01/gpui-files-b575.png)
 
 In the resting state the full sample-shop name is visible, the disclosure arrows render as vectors, and file rows show their names without a column of trash icons. The restored-folder test hovers the header, invokes New file and verifies that the project reopens and the prompt targets the correct directory.
+
+### Side panel tabs in b576
+
+![Native Files with seven icon tabs](captures/2026-12-01/gpui-files-b576.png)
+
+All seven buttons measured 36 × 36 native layout pixels in the GPUI interaction test. Clicking each twice selected the requested panel and kept it open. Keyboard shortcuts for Files, Changes and Tasks retained the editor selection in the existing runtime tests. With the synthetic tree at rest all seven icons fit. The search field, mode buttons, section spacing and colors still differ from Vue.

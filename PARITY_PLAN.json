@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "0426b52",
+  "last_verified_rust_commit": "baf92e0",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -54,7 +54,7 @@
       "name": "First comparable visual/runtime acceptance report",
       "exit": "Synthetic matched captures for shell, settings, Files, terminal and browser; list all differences and remediation tasks.",
       "card": "task-13-672313",
-      "checkpoint": "Le shell, les réglages SSH et les fichiers ont été comparés à taille égale. Terminal, navigateur et variantes compactes et françaises restent ouverts."
+      "checkpoint": "Quatre écrans comparés à taille égale. Le navigateur attend encore sa paire, et les écarts documentés restent à corriger."
     },
     {
       "id": "M5",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-13-672313",
-    "area": "Files / editor",
-    "status": "Explorateur local comparé sur le même jeu de fichiers. Les onglets latéraux, la recherche, les espacements et les sections inférieures présentent encore des écarts."
+    "area": "Terminal / navigateur",
+    "status": "Le texte du terminal GPUI occupe plus de place que dans Vue. La comparaison de la fenêtre complète du navigateur reste ouverte."
   },
   "reports": [
     {
@@ -140,6 +140,13 @@
       "completed": "Comparaison du panneau Fichiers sur un projet identique. Les actions du dossier et les corbeilles apparaissent au survol. Le nom du projet dispose de toute la largeur au repos. Le terminal de compatibilité et Vue ont également affiché le même texte ANSI.",
       "validation": "Les 30 tests ciblés de l’explorateur passent, dont la création depuis un en-tête replié après restauration. Les deux captures Fichiers proviennent de fenêtres de 2854 × 1498 pixels. Pour le terminal de compatibilité, les deux fenêtres mesuraient 2560 × 1600 pixels.",
       "remaining": "Trois des cinq écrans GPUI comparés, aucun entièrement validé. Les onglets du panneau latéral, la recherche, les espacements et les sections inférieures diffèrent. Le terminal GPUI et le navigateur restent à comparer."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b576",
+      "completed": "Les sept onglets GPUI utilisent les icônes de référence et tiennent dans le panneau Fichiers. Un clic sur la section sélectionnée la garde ouverte. Le terminal GPUI a affiché le même transcript ANSI que Vue.",
+      "validation": "Test des dimensions et du double passage sur les sept sections, tests des raccourcis dans les deux moteurs et vérification des SVG. Clippy strict passe sur toutes les cibles. Captures Vue et GPUI en 2854 × 1498 pixels.",
+      "remaining": "Quatre écrans sur cinq comparés, aucun entièrement validé. La taille du texte, les espacements et le curseur du terminal diffèrent. Le navigateur reste à comparer."
     }
   ],
   "domains": [
@@ -838,7 +845,7 @@
     "shell": "compared",
     "settings": "compared",
     "files": "compared",
-    "terminal": "pending",
+    "terminal": "compared",
     "browser": "pending"
   }
 }
