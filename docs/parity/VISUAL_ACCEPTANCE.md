@@ -91,7 +91,7 @@ On a separate Windows desktop the first GPUI navigation previously terminated th
 
 The updated toolbar is shown below. At 520 logical pixels or less the address gets its own row. At 521 pixels it shares the navigation row. The GPUI layout test measures both states and a second narrow layout after resizing.
 
-Visible differences remain. In the Vue reference the tool buttons occupy two rows before the address field. The Rust fixture has one row and a text action for returning to the center. The reference also shows capture and saved-password buttons in this toolbar, which are absent from the Rust crop. Their behavior and permission states still require separate comparison.
+Visible differences remain. In the Vue reference the tool buttons occupy two rows before the address field. The Rust fixture has one row and a text action for returning to the center. The b578 crop predates the Rust camera button. The saved-password control and the remaining permission states still require comparison.
 
 ![Native GPUI browser toolbar at narrow width](captures/2026-12-01/gpui-browser-toolbar-b578.png)
 

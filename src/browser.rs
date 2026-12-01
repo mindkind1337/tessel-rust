@@ -4,7 +4,9 @@ mod audio;
 mod capture;
 mod control;
 mod cookie_import;
+mod design_tray;
 mod downloads;
+pub(crate) use design_tray::Screenshot;
 pub(crate) mod editor_page;
 #[cfg(windows)]
 pub(crate) mod html_trust;
@@ -127,6 +129,7 @@ pub struct Browser {
     downloads: VecDeque<downloads::Record>,
     download_tracker: downloads::Downloads,
     capture: capture::Capture,
+    tray: design_tray::Tray,
     destination: Arc<Mutex<PathBuf>>,
     sender: Sender<Event>,
     receiver: Receiver<Event>,
@@ -179,6 +182,7 @@ impl Default for Browser {
             downloads: VecDeque::new(),
             download_tracker: Default::default(),
             capture: Default::default(),
+            tray: Default::default(),
             destination: Arc::new(Mutex::new(destination)),
             sender,
             receiver,
@@ -680,6 +684,28 @@ impl Browser {
             return reason.message(address);
         }
         self.error.clone()
+    }
+
+    pub(crate) fn can_capture_page(&self) -> bool {
+        self.view.is_some()
+            && !matches!(self.current_location(), "" | "about:blank")
+            && self.tray.available()
+    }
+
+    pub(crate) fn capture_page(&mut self, folder: PathBuf) {
+        if self.can_capture_page()
+            && let Some(view) = &self.view
+        {
+            self.error = self.tray.capture(view, folder).err().unwrap_or_default();
+        }
+    }
+
+    pub(crate) fn screenshots(&self) -> &[Screenshot] {
+        &self.tray.items
+    }
+
+    pub(crate) fn remove_screenshot(&mut self, path: &std::path::Path) {
+        self.tray.items.retain(|item| item.path != path);
     }
 
     pub fn downloads_open(&self) -> bool {
@@ -1397,6 +1423,12 @@ impl Browser {
         self.popups.prune_closed();
         let downloads = self.download_tracker.poll();
         let mut changed = self.downloads != downloads;
+        if let Some(result) = self.tray.poll() {
+            changed = true;
+            if let Err(error) = result {
+                self.error = error;
+            }
+        }
         self.downloads = downloads;
         self.finishing_views.retain(|view| {
             self.downloads
@@ -2026,6 +2058,100 @@ mod tests {
         assert_ne!(page.address_str(), "https://localhost/a");
         page.try_https("https://localhost/b");
         assert_eq!(page.address_str(), "https://localhost/b");
+    }
+
+    #[cfg(feature = "visual-test")]
+    #[gpui::test]
+    #[ignore = "requires installed Windows WebView2 runtime"]
+    fn sidebar_camera_captures_the_selected_page_and_removes_its_annotation(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        use crate::app::gpui_bridge::GpuiAction;
+        use crate::gpui_ui::TesselGpuiRoot;
+        use crate::webview_test_support::{hidden_parent, pump, wait_for};
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("portrait.html");
+        std::fs::write(
+            &file,
+            "<title>Capture proof</title><style>html{background:rgb(11,109,209)}</style>",
+        )
+        .unwrap();
+        let doc = crate::files::Document::open(dir.path(), &file).unwrap();
+        let parent = hidden_parent();
+        let view = cx.add_window(|_, cx| {
+            let mut root = TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+            root.dispatch(GpuiAction::NewSideBrowser, cx);
+            root
+        });
+        view.update(cx,|root,_,cx|{
+            let id=root.app.selected_side_browser.unwrap();
+            let page=root.app.side_browsers.get_mut(&id).unwrap();
+            assert!(!page.can_capture_page());
+            page.create_with_profile(&parent,dir.path().join("profile")).unwrap();
+            page.open_project_page(&doc,false).unwrap();
+            wait_for(page.view.as_ref().unwrap(),"document.title === 'Capture proof' && getComputedStyle(document.documentElement).backgroundColor === 'rgb(11, 109, 209)'");
+            page.poll();
+            assert!(page.can_capture_page());
+            cx.notify();
+        }).unwrap();
+        let click = |selector, cx: &mut gpui::TestAppContext| {
+            cx.refresh().unwrap();
+            let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+            let bounds = visual
+                .debug_bounds(selector)
+                .unwrap_or_else(|| panic!("Missing {selector}"));
+            visual.simulate_click(bounds.center(), Default::default());
+        };
+        click("side-browser-capture", cx);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let shot = loop {
+            pump();
+            if let Some(item) = view
+                .update(cx, |root, _, cx| {
+                    let page = root
+                        .app
+                        .side_browsers
+                        .get_mut(&root.app.selected_side_browser.unwrap())
+                        .unwrap();
+                    if page.poll() {
+                        cx.notify();
+                    }
+                    assert!(page.error.is_empty(), "{}", page.error);
+                    page.screenshots().first().cloned()
+                })
+                .unwrap()
+            {
+                break item;
+            }
+            assert!(std::time::Instant::now() < until, "No screenshot in tray");
+        };
+        let pixels = image::open(&shot.path).unwrap().to_rgb8();
+        assert_eq!(pixels.dimensions(), (shot.width, shot.height));
+        assert_eq!(
+            pixels.get_pixel(shot.width / 2, shot.height / 2).0,
+            [11, 109, 209]
+        );
+        click("copy-page-capture-0", cx);
+        cx.run_until_parked();
+        let png = std::fs::read(&shot.path).unwrap();
+        assert!(
+            cx.update(|app| app.read_from_clipboard().is_some_and(|item| item
+                .entries()
+                .iter()
+                .any(
+                    |entry| matches!(entry, gpui::ClipboardEntry::Image(img) if img.bytes() == png)
+                )))
+        );
+        click("remove-page-capture-0", cx);
+        view.update(cx, |root, _, _| {
+            assert!(
+                root.app.side_browsers[&root.app.selected_side_browser.unwrap()]
+                    .screenshots()
+                    .is_empty()
+            );
+        })
+        .unwrap();
+        assert!(shot.path.exists());
     }
 
     #[cfg(feature = "visual-test")]

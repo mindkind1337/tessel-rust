@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 178/221 (80.5 %) |
-| Domaines avec un premier inventaire de scénarios | 6/20 (30 %) |
+| Cartes clôturées dans le tableau de Hopper | 180/224 (80.4 %) |
+| Domaines avec un premier inventaire de scénarios | 7/20 (35 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,13 +24,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le navigateur GPUI crée maintenant WebView2 en dehors du rendu. Le panneau latéral donne une rangée entière à l’adresse jusqu’à 520 pixels et utilise des icônes vectorielles de navigation. L’inventaire compte désormais 65 scénarios dans 6 domaines, dont 13 parcours d’aperçu de documents.
+La caméra du navigateur GPUI capture le contenu visible de WebView2 depuis un onglet central ou latéral. La liste de captures appartient à son onglet et permet de copier l’image et de retirer la miniature. Le suivi inclut maintenant la disposition des panneaux et le mode conception, pour un total de 77 scénarios dans 7 domaines.
 
-Le test de démarrage sur un bureau Windows isolé vérifie que la page locale exécute son code et que sa fenêtre WebView2 est visible. Les tests couvrent les largeurs 360, 520 et 521 px, le brouillon non soumis, les démarrages répétés, la restauration après redémarrage, le changement d’onglet et le déplacement d’un téléchargement en cours. Dix tests Rust ciblés et Clippy strict sur toutes les cibles avec toutes les fonctionnalités passent.
+Le test du bouton dans le panneau latéral a vérifié la couleur du pixel central du PNG original, ses dimensions, la copie de ses octets et le retrait de la miniature. Les tests de conservation et d’expiration couvrent les anciens fichiers et les réponses tardives. Sept tests Rust ciblés et Clippy strict toutes cibles passent. Sur le bureau Windows isolé, le clic sur la caméra a produit un PNG de 658 × 1148 pixels avec le filet bleu attendu. Le banc --self-test-agent-browser passe également.
 
 ## Travail ouvert
 
-43 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -40,6 +40,7 @@ Le test de démarrage sur un bureau Windows isolé vérifie que la page locale e
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-148-635482 | Raccorder le séparateur de grille GPUI aux flèches du clavier comme Vue (pas de 2 %, minimum 5 %) | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -80,7 +81,7 @@ Le test de démarrage sur un bureau Windows isolé vérifie que la page locale e
 
 ## Scénarios et critères restants
 
-[Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
@@ -91,7 +92,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
 | Files/editor | 12 | 0 | 0/12 (0%) | Confined browsing/create/rename/delete; tabs; conflict-aware atomic saving; dirty close guard |
-| Layout | 0 | — | À inventorier | Persistent grid; project switching retains sessions |
+| Layout | 9 | 0 | 0/9 (0%) | Persistent grid; project switching retains sessions |
 | Agent terminals | 0 | — | À inventorier | Detect installed CLIs; project cwd; no invented provider flags |
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
@@ -99,7 +100,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 0 | — | À inventorier | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
-| Browser | 5 | 0 | 0/5 (0%) | Engine integration; isolated profiles; navigation/download tests |
+| Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
 | Documents | 13 | 0 | 0/13 (0%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 0 | — | À inventorier | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 0 | — | À inventorier | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
@@ -176,5 +177,17 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P15-11](docs/parity/DOCUMENTS.md) | Afficher du Markdown avec liens, images et bloc Mermaid. Essayer un document volumineux. | À confirmer | À vérifier |
 | [P15-12](docs/parity/DOCUMENTS.md) | Ouvrir un diagramme Mermaid valide puis un diagramme invalide. | À confirmer | À vérifier |
 | [P15-13](docs/parity/DOCUMENTS.md) | Prévisualiser un CSV et un TSV de grande taille. | À confirmer | À vérifier |
+| [P14-DM-01](docs/parity/BROWSER_DESIGN.md) | Capturer la page visible avec la caméra du navigateur. | À confirmer | À vérifier |
+| [P14-DM-02](docs/parity/BROWSER_DESIGN.md) | Sélectionner et annoter un élément de page. | À confirmer | À vérifier |
+| [P14-DM-03](docs/parity/BROWSER_DESIGN.md) | Copier et transmettre les annotations à un agent choisi. | À confirmer | À vérifier |
+| [P06-01](docs/parity/LAYOUT.md) | Ajouter des terminaux dans une fenêtre large puis étroite. | À confirmer | À vérifier |
+| [P06-02](docs/parity/LAYOUT.md) | Redimensionner au pointeur des séparateurs horizontaux et verticaux dans des grilles imbriquées. | À confirmer | À vérifier |
+| [P06-03](docs/parity/LAYOUT.md) | Atteindre un séparateur au clavier et utiliser les quatre flèches. | À confirmer | À vérifier |
+| [P06-04](docs/parity/LAYOUT.md) | Scinder, fermer, déplacer et redisposer des panneaux en cours de session. | À confirmer | À vérifier |
+| [P06-05](docs/parity/LAYOUT.md) | Redisposer la grille du projet puis celle d’une copie de tâche. | À confirmer | À vérifier |
+| [P06-06](docs/parity/LAYOUT.md) | Restaurer une disposition manuelle puis revenir à une disposition automatique. | À confirmer | À vérifier |
+| [P06-07](docs/parity/LAYOUT.md) | Glisser les bordures de la barre latérale et du panneau droit, replier puis rouvrir. | À confirmer | À vérifier |
+| [P06-08](docs/parity/LAYOUT.md) | Maintenir un glissement de barre latérale, faire une pause, puis relâcher. | À confirmer | À vérifier |
+| [P06-09](docs/parity/LAYOUT.md) | Ouvrir la grille partagée d’un projet avec une copie de tâche et un panneau plein écran. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

@@ -1668,6 +1668,20 @@ fn render_side_browser(
                                         },
                                     ),
                                 ),
+                                (
+                                    "side-browser-capture",
+                                    GpuiIcon::Camera,
+                                    if french {
+                                        "Capturer la page"
+                                    } else {
+                                        "Take a screenshot of the page"
+                                    },
+                                    snapshot
+                                        .side_browser
+                                        .as_ref()
+                                        .is_some_and(|p| p.capture_available),
+                                    GpuiAction::BrowserCapture(id),
+                                ),
                             ]
                             .into_iter()
                             .map(
@@ -1747,6 +1761,17 @@ fn render_side_browser(
                             .child(address.render(french, tokens, cx)),
                     )
                 }),
+        )
+        .when_some(
+            snapshot
+                .side_browser
+                .as_ref()
+                .filter(|p| !p.screenshots.is_empty()),
+            |body, page| {
+                body.child(super::browser_capture_tray::render(
+                    id, page, french, tokens, cx,
+                ))
+            },
         )
         .when_some(
             snapshot

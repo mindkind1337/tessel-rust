@@ -3,6 +3,7 @@
 //! Provides a 1:1 CSS Flexbox + DirectWrite subpixel typography + `resvg` vector icon frontend
 //! while keeping the `eframe`/`egui` Compatibility renderer intact with automatic runtime fallback.
 
+mod browser_capture_tray;
 mod browser_input;
 mod chat_inputs;
 pub(crate) mod chat_view;

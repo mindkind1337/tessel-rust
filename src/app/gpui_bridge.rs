@@ -491,6 +491,8 @@ pub(crate) struct GpuiBrowserSnapshot {
     pub https_recovery_url: Option<String>,
     pub external_address: Option<String>,
     pub history: (bool, bool),
+    pub capture_available: bool,
+    pub screenshots: Vec<(PathBuf, u32, u32)>,
     pub tab_id: u64,
     pub started: bool,
     pub address: String,
@@ -505,6 +507,12 @@ pub(crate) struct GpuiBrowserSnapshot {
 impl From<&crate::browser::Browser> for GpuiBrowserSnapshot {
     fn from(page: &crate::browser::Browser) -> Self {
         Self {
+            capture_available: page.can_capture_page(),
+            screenshots: page
+                .screenshots()
+                .iter()
+                .map(|s| (s.path.clone(), s.width, s.height))
+                .collect(),
             tab_id: page.tab_id,
             history: page.history_directions(),
             started: page.is_started(),
@@ -1137,6 +1145,8 @@ pub(crate) enum GpuiAction {
     SideBrowserBack(u64),
     SideBrowserForward(u64),
     SideBrowserReload(u64),
+    BrowserCapture(u64),
+    BrowserRemoveCapture(u64, PathBuf),
     BrowserBack(u64),
     BrowserForward(u64),
     BrowserReload(u64),
@@ -2546,6 +2556,17 @@ impl Tessel {
     }
 
     #[cfg(windows)]
+    fn visible_capture_page(&mut self, id: u64) -> Option<&mut crate::browser::Browser> {
+        if self.side_browser_visible(id) {
+            self.side_browsers.get_mut(&id)
+        } else if self.browser.tab_id == id && self.gpui_browser_address().is_some() {
+            Some(&mut self.browser)
+        } else {
+            None
+        }
+    }
+
+    #[cfg(windows)]
     fn download_browser_mut(&mut self, tab: u64) -> Option<&mut crate::browser::Browser> {
         if self.browser.tab_id == tab {
             Some(&mut self.browser)
@@ -3781,6 +3802,10 @@ impl Tessel {
         if changed {
             self.save();
         }
+    }
+
+    pub(crate) fn gpui_report_error(&mut self, message: &str) {
+        self.error = message.to_owned();
     }
 
     pub(crate) fn gpui_has_error_banner(&self) -> bool {
@@ -7141,6 +7166,27 @@ impl Tessel {
             GpuiAction::BrowserNavigate => {
                 #[cfg(windows)]
                 self.browser.navigate_now();
+            }
+            GpuiAction::BrowserCapture(id) => {
+                #[cfg(windows)]
+                if let Some(folder) = self
+                    .store
+                    .as_ref()
+                    .map(|s| s.directory().join("browser-screenshots"))
+                    && let Some(page) = self.visible_capture_page(id)
+                {
+                    page.capture_page(folder);
+                }
+                #[cfg(not(windows))]
+                let _ = id;
+            }
+            GpuiAction::BrowserRemoveCapture(id, path) => {
+                #[cfg(windows)]
+                if let Some(page) = self.visible_capture_page(id) {
+                    page.remove_screenshot(&path);
+                }
+                #[cfg(not(windows))]
+                let _ = (id, path);
             }
             GpuiAction::SideBrowserBack(id)
             | GpuiAction::SideBrowserForward(id)

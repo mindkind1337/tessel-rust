@@ -2755,6 +2755,31 @@ pub(crate) fn render_browser_stage(
                         })),
                 )
                 .child(browser_input.render(french, tokens, cx))
+                .child(
+                    div()
+                        .id("center-browser-capture")
+                        .debug_selector(|| "center-browser-capture".into())
+                        .aria_label(if french {
+                            "Capturer la page"
+                        } else {
+                            "Take a screenshot of the page"
+                        })
+                        .aria_disabled(!b.capture_available)
+                        .size(px(28.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .when(!b.capture_available, |el| el.opacity(0.4))
+                        .when(b.capture_available, |el| {
+                            let tab = b.tab_id;
+                            el.cursor_pointer()
+                                .on_click(cx.listener(move |root, _, _, cx| {
+                                    root.dispatch(GpuiAction::BrowserCapture(tab), cx)
+                                }))
+                        })
+                        .child(GpuiIcon::Camera.render(16., tokens.text)),
+                )
                 .child(external_browser_button(b, "browser-open-external", tokens))
                 .child(
                     div()
@@ -2777,6 +2802,11 @@ pub(crate) fn render_browser_stage(
                     el.child(download_toggle(b, tokens, cx))
                 }),
         )
+        .when(!b.screenshots.is_empty(), |body| {
+            body.child(super::browser_capture_tray::render(
+                b.tab_id, b, french, tokens, cx,
+            ))
+        })
         .child(
             div()
                 .px(px(10.0))

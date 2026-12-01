@@ -6,6 +6,8 @@ The migration targets identical Tessel appearance, layout, menus, shortcuts and 
 
 ## Features
 
+- On Windows, the camera button in a center or side GPUI browser tab captures the visible WebView2 page. The tab shows a thumbnail and pixel dimensions. Copy the image to the clipboard or remove it from the tray. Captures use the application data folder and are eligible for cleanup after 24 hours. Element picking, annotation comments and sending a feedback bundle to an agent remain open.
+
 - In the GPUI side browser, panels up to 520 logical pixels wide show the address on its own row beneath the navigation controls. Wider panels keep it on the same row.
 
 - Word and OpenDocument text previews in GPUI use a centered reading column up to 820 pixels wide. Headings retain their level, including custom Word style IDs mapped to heading names and OpenDocument outline levels. List items display bullets and preserve nested indentation. Empty, loading and unreadable documents have distinct messages.

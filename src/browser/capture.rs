@@ -67,6 +67,38 @@ fn png_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
     }
     Ok((width, height))
 }
+pub(super) fn read_png(
+    stream: &windows::Win32::System::Com::IStream,
+    limit: u64,
+) -> Result<Vec<u8>, String> {
+    unsafe {
+        let mut stat = STATSTG::default();
+        stream
+            .Stat(&mut stat, STATFLAG_NONAME)
+            .map_err(|_| "Cannot read capture size")?;
+        if stat.cbSize == 0 || stat.cbSize > limit {
+            return Err("Screenshot exceeds the allowed size or is empty".into());
+        }
+        stream
+            .Seek(0, STREAM_SEEK_SET, None)
+            .map_err(|_| "Cannot seek capture stream")?;
+        let mut bytes = vec![0; stat.cbSize as usize];
+        let mut read = 0;
+        stream
+            .Read(
+                bytes.as_mut_ptr().cast(),
+                bytes.len() as u32,
+                Some(&mut read),
+            )
+            .ok()
+            .map_err(|_| "Cannot read capture")?;
+        if read as usize != bytes.len() {
+            return Err("Incomplete capture".into());
+        }
+        Ok(bytes)
+    }
+}
+
 impl Capture {
     pub fn start(
         &self,
@@ -102,12 +134,7 @@ impl Capture {
                 status.map_err(|_|"Browser capture failed")?;
                 if !live.load(Ordering::Acquire)||Instant::now()>deadline{return Err("Capture cancelled or timed out".into());}
                 if origin(&result_view)?!=expected{return Err("Page changed during capture; take a new snapshot".into());}
-                let mut stat=STATSTG::default();result_stream.Stat(&mut stat,STATFLAG_NONAME).map_err(|_|"Cannot read capture size")?;
-                if stat.cbSize>32*1024*1024{return Err("Screenshot exceeds 32 MiB".into());}
-                result_stream.Seek(0,STREAM_SEEK_SET,None).map_err(|_|"Cannot read capture stream")?;
-                let mut bytes=vec![0;stat.cbSize as usize];let mut read=0;
-                result_stream.Read(bytes.as_mut_ptr().cast(),bytes.len() as u32,Some(&mut read)).ok().map_err(|_|"Cannot read capture")?;
-                if read as usize!=bytes.len(){return Err("Incomplete capture".into());}png_dimensions(&bytes)?;Ok(bytes)
+                let bytes = read_png(&result_stream, 32 * 1024 * 1024)?; png_dimensions(&bytes)?; Ok(bytes)
             })();
             match result{
                 Err(error)=>{let _=tx.send(Err(error));drop(guard);}

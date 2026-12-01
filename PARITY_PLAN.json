@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "b942d38",
+  "last_verified_rust_commit": "0ebba9f",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -45,7 +45,7 @@
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389",
-      "checkpoint": "Au 1er décembre, 65 scénarios sont inventoriés dans 6 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
+      "checkpoint": "Au 1er décembre, 77 scénarios sont inventoriés dans 7 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
     },
     {
       "id": "M4",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-13-672313",
-    "area": "Navigateur et aperçus de documents",
-    "status": "Démarrage WebView2 vérifié sur bureau Windows isolé. La comparaison visuelle du navigateur reste ouverte. Treize parcours de documents sont maintenant suivis dans P15."
+    "area": "Mode conception du navigateur",
+    "status": "Capture de page GPUI et gestion des miniatures. La sélection d’éléments, les commentaires, la transmission aux agents et la comparaison de la fenêtre complète restent ouverts."
   },
   "reports": [
     {
@@ -161,6 +161,13 @@
       "completed": "Le navigateur GPUI crée maintenant WebView2 en dehors du rendu. Le panneau latéral donne une rangée entière à l’adresse jusqu’à 520 pixels et utilise des icônes vectorielles de navigation. L’inventaire compte désormais 65 scénarios dans 6 domaines, dont 13 parcours d’aperçu de documents.",
       "validation": "Le test de démarrage sur un bureau Windows isolé vérifie que la page locale exécute son code et que sa fenêtre WebView2 est visible. Les tests couvrent les largeurs 360, 520 et 521 px, le brouillon non soumis, les démarrages répétés, la restauration après redémarrage, le changement d’onglet et le déplacement d’un téléchargement en cours. Dix tests Rust ciblés et Clippy strict sur toutes les cibles avec toutes les fonctionnalités passent.",
       "remaining": "Quatre écrans sur cinq comparés, aucun entièrement validé. La barre du navigateur Rust est capturée. La capture Windows du bureau isolé omet les pixels de la page enfant. La comparaison complète du navigateur et l’inventaire des 14 autres domaines restent ouverts."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b579",
+      "completed": "La caméra du navigateur GPUI capture le contenu visible de WebView2 depuis un onglet central ou latéral. La liste de captures appartient à son onglet et permet de copier l’image et de retirer la miniature. Le suivi inclut maintenant la disposition des panneaux et le mode conception, pour un total de 77 scénarios dans 7 domaines.",
+      "validation": "Le test du bouton dans le panneau latéral a vérifié la couleur du pixel central du PNG original, ses dimensions, la copie de ses octets et le retrait de la miniature. Les tests de conservation et d’expiration couvrent les anciens fichiers et les réponses tardives. Sept tests Rust ciblés et Clippy strict toutes cibles passent. Sur le bureau Windows isolé, le clic sur la caméra a produit un PNG de 658 × 1148 pixels avec le filet bleu attendu. Le banc --self-test-agent-browser passe également.",
+      "remaining": "Le parcours au centre attend sa comparaison avec Vue. La sélection d’éléments, les commentaires, l’envoi de retours aux agents, les raccourcis de séparateur de grille et la capture composée de la fenêtre restent ouverts."
     }
   ],
   "domains": [
@@ -970,6 +977,114 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/DOCUMENTS.md"
+    },
+    {
+      "id": "P14-DM-01",
+      "domain": "P14",
+      "scenario": "Capturer la page visible avec la caméra du navigateur.",
+      "acceptance": "Comparer les états vierge et chargé, la miniature, les dimensions, la copie des pixels, le retrait et l’isolation des onglets au centre et dans le panneau latéral.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DESIGN.md"
+    },
+    {
+      "id": "P14-DM-02",
+      "domain": "P14",
+      "scenario": "Sélectionner et annoter un élément de page.",
+      "acceptance": "Comparer intentions, commentaires, modification, annulation, capture de l’élément et limite de 20 annotations.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DESIGN.md"
+    },
+    {
+      "id": "P14-DM-03",
+      "domain": "P14",
+      "scenario": "Copier et transmettre les annotations à un agent choisi.",
+      "acceptance": "Comparer le texte copié, les cibles disponibles, les états de livraison et la conservation de chaque annotation en cas d’échec.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/BROWSER_DESIGN.md"
+    },
+    {
+      "id": "P06-01",
+      "domain": "P06",
+      "scenario": "Ajouter des terminaux dans une fenêtre large puis étroite.",
+      "acceptance": "Comparer la forme automatique, l’ordre par rangée, les cellules égales et la dernière rangée étirée.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-02",
+      "domain": "P06",
+      "scenario": "Redimensionner au pointeur des séparateurs horizontaux et verticaux dans des grilles imbriquées.",
+      "acceptance": "Vérifier la longueur du split net des séparateurs, les minima de 325 et 156 pixels et les deux voisins affectés.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-03",
+      "domain": "P06",
+      "scenario": "Atteindre un séparateur au clavier et utiliser les quatre flèches.",
+      "acceptance": "Vérifier le sens selon l’orientation, le pas de deux points de pourcentage et le minimum de 5 % pour chaque voisin.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-04",
+      "domain": "P06",
+      "scenario": "Scinder, fermer, déplacer et redisposer des panneaux en cours de session.",
+      "acceptance": "Comparer l’identité des terminaux, le contenu déjà affiché et le maintien de la session pendant chaque opération.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-05",
+      "domain": "P06",
+      "scenario": "Redisposer la grille du projet puis celle d’une copie de tâche.",
+      "acceptance": "Vérifier que seules les feuilles de la vue active sont redisposées et que les autres sessions conservent leur grille.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-06",
+      "domain": "P06",
+      "scenario": "Restaurer une disposition manuelle puis revenir à une disposition automatique.",
+      "acceptance": "Vérifier les modes par vue, l’ancien champ manualSizes et la disparition des modes de vues fermées.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-07",
+      "domain": "P06",
+      "scenario": "Glisser les bordures de la barre latérale et du panneau droit, replier puis rouvrir.",
+      "acceptance": "Comparer les limites selon la taille de la fenêtre, la largeur restaurée et la place réservée aux terminaux.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-08",
+      "domain": "P06",
+      "scenario": "Maintenir un glissement de barre latérale, faire une pause, puis relâcher.",
+      "acceptance": "Vérifier que le PTY conserve ses dimensions pendant le glissement et est ajusté une fois après le relâchement.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
+    },
+    {
+      "id": "P06-09",
+      "domain": "P06",
+      "scenario": "Ouvrir la grille partagée d’un projet avec une copie de tâche et un panneau plein écran.",
+      "acceptance": "Comparer la grille de la vue affichée, les types de panneaux et le traitement d’une sélection absente de l’arbre.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/LAYOUT.md"
     }
   ],
   "visual_checkpoint": {
