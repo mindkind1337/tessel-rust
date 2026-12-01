@@ -9071,6 +9071,12 @@ impl Tessel {
             .iter()
             .filter(|chat| Some(chat.project) == project)
             .filter_map(|chat| Some((chat.pane, chat.task_limit_notice(french)?)))
+            .chain(
+                self.claude_chats
+                    .iter()
+                    .filter(|chat| Some(chat.project) == project)
+                    .filter_map(|chat| Some((chat.pane, chat.task_limit_notice(french)?))),
+            )
             .collect()
     }
     fn task_agent_choices(&self, project: u64) -> Vec<crate::task_agents_model::Choice> {

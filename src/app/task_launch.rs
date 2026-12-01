@@ -1231,6 +1231,52 @@ mod tests {
         assert_eq!(saved.tasks.last(), Some(&original));
     }
 
+    #[test]
+    fn claude_limit_handoff_skips_a_second_denied_conversation() {
+        use crate::tasks_board_panel::TasksBoardAction as Action;
+        let (_temp, mut app, spec) = fixture(Provider::Claude);
+        let mut panes = Vec::new();
+        for provider in [Provider::Claude, Provider::Claude, Provider::Codex] {
+            let pane = app
+                .new_session_with_history(
+                    Some(spec.project),
+                    provider.launch(),
+                    None,
+                    false,
+                    None,
+                    None,
+                )
+                .unwrap();
+            let rx = synthetic_chat(&mut app, provider, pane, spec.project, spec.source.clone());
+            panes.push((pane, rx));
+        }
+        for c in &mut app.claude_chats {
+            c.task_frame_for_test(serde_json::json!({"type":"rate_limit_event","session_id":"synthetic-session","rate_limit_info":{"status":"rejected"}}));
+        }
+        let source = panes[0].0;
+        app.apply_tasks_board_action(spec.project, Action::Add("Resume Claude work".into()));
+        let id = app.state.tasks.last().unwrap().id;
+        app.apply_tasks_board_action(spec.project, Action::Move { id, column: 1 });
+        app.apply_tasks_board_action(
+            spec.project,
+            Action::Assign {
+                id,
+                pane: Some(source),
+            },
+        );
+        assert!(
+            app.apply_tasks_board_action(spec.project, Action::Handoff { id, pane: source }),
+            "{}",
+            app.error
+        );
+        assert_eq!(
+            app.state.tasks.last().unwrap().timeline.pane_id,
+            Some(panes[2].0)
+        );
+        assert_eq!(panes[2].1.try_recv().unwrap()["method"], "turn/start");
+        assert!(panes[1].1.try_recv().is_err());
+    }
+
     fn synthetic_chat(
         app: &mut Tessel,
         provider: Provider,

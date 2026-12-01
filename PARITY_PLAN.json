@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "c1df366",
+  "last_verified_rust_commit": "f923012",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -45,7 +45,7 @@
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389",
-      "checkpoint": "Au 1er décembre, 105 scénarios sont inventoriés dans 9 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
+      "checkpoint": "Au 1er décembre, 117 scénarios sont inventoriés dans 10 domaines sur 20. Le dénominateur de la conversion complète reste à établir."
     },
     {
       "id": "M4",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-163-448570",
     "area": "Tableau des tâches",
-    "status": "Le bouton de relais confie une carte bloquée de Codex natif à une conversation native disponible dans le projet et dans la même équipe si la carte en a une. La détection des limites pour les terminaux et les autres fournisseurs reste ouverte."
+    "status": "Le relais couvre les conversations natives Codex et Claude. Le signal des terminaux et les vérifications avec les clients réels restent ouverts."
   },
   "reports": [
     {
@@ -210,6 +210,13 @@
       "completed": "Les deux interfaces proposent « Confier à un autre agent » sur une carte bloquée de Codex natif. Le destinataire reçoit le titre, les instructions et le chemin de la copie de travail quand ils sont disponibles. Le suivi couvre maintenant 105 scénarios dans 9 domaines, dont 9 parcours de terminaux d’agent.",
       "validation": "La suite Vue du relais couvre 16 cas. Les contrôles Rust exercent la sélection dans la même équipe, la préférence pour le même fournisseur, les clics répétés, l’absence de remplaçant, le rétablissement de la carte après un refus de transmission et le clic dans une carte étroite.",
       "remaining": "Les sessions de terminal, la détection des limites chez les autres fournisseurs, la reprise à échéance et la comparaison du parcours complet avec de vrais fournisseurs restent à faire."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b586",
+      "completed": "Une limite confirmée par Claude natif apparaît sur ses cartes en cours et permet le relais à une autre conversation. Le tableau ignore les simples avertissements et cesse de proposer le relais après l’heure de reprise connue. Le suivi compte 117 scénarios dans 10 domaines.",
+      "validation": "Les exemples synthétiques couvrent les fenêtres de quota, les avertissements, la reprise, le tour échoué et le transfert vers Codex lorsque le second Claude est lui aussi limité. Les trois suites de référence Vue totalisent 52 tests.",
+      "remaining": "La détection des limites dans les terminaux, les autres fournisseurs et la validation avec des services réels restent ouverts."
     }
   ],
   "domains": [
@@ -1384,6 +1391,114 @@
       "implementation_complete": false,
       "parity_verified": false,
       "source": "docs/parity/AGENT_TERMINALS.md"
+    },
+    {
+      "id": "P12-01",
+      "domain": "P12",
+      "scenario": "Ouvrir un nouveau fil Codex et demander la liste des commandes.",
+      "acceptance": "Vérifier l’initialisation du fil, les paramètres du projet et le chargement des capacités disponibles à la demande.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-02",
+      "domain": "P12",
+      "scenario": "Envoyer un message à un agent libre puis pendant un tour.",
+      "acceptance": "Comparer l’envoi immédiat, la mise en attente et la remise du message après la fin du tour.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-03",
+      "domain": "P12",
+      "scenario": "Modifier ou retirer un message en attente.",
+      "acceptance": "Vérifier que seule la version finale est remise et qu’un retrait persiste après la fin du tour.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-04",
+      "domain": "P12",
+      "scenario": "Envoyer immédiatement une instruction pendant un tour puis interrompre.",
+      "acceptance": "Comparer l’acceptation dans le tour courant ou le suivant et vérifier que l’instruction ne part qu’une fois.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-05",
+      "domain": "P12",
+      "scenario": "Ajouter une image à une conversation.",
+      "acceptance": "Comparer les formats reconnus par leurs octets, la taille affichée, le nom et le traitement d’un contenu invalide.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-06",
+      "domain": "P12",
+      "scenario": "Coller du texte ou une image dans la zone de saisie.",
+      "acceptance": "Comparer le collage texte simple et le collage depuis le menu, puis vérifier que le même événement est traité une fois.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-07",
+      "domain": "P12",
+      "scenario": "Naviguer au clavier dans le sélecteur de commandes.",
+      "acceptance": "Comparer Entrée, Tab, Échap et la composition IME. Vérifier le cas où le sélecteur ne propose aucun résultat.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-08",
+      "domain": "P12",
+      "scenario": "Lire un ancien message et changer d’onglet.",
+      "acceptance": "Comparer la restauration du défilement et le rattachement en fin de conversation lorsque le contenu se réduit.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-09",
+      "domain": "P12",
+      "scenario": "Charger des messages plus anciens.",
+      "acceptance": "Vérifier le déclenchement du chargement et la présence du contrôle manuel lorsque l’observation automatique est indisponible.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-10",
+      "domain": "P12",
+      "scenario": "Déplacer un travail Claude en arrière-plan.",
+      "acceptance": "Vérifier son état à la fin du tour principal et sa clôture lors de la notification correspondante.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-11",
+      "domain": "P12",
+      "scenario": "Recevoir une trame Claude illisible, puis la fin du tour.",
+      "acceptance": "Vérifier que la conversation quitte l’état de travail et reste utilisable après l’erreur de lecture.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
+    },
+    {
+      "id": "P12-12",
+      "domain": "P12",
+      "scenario": "Afficher les commandes et capacités annoncées par le fournisseur.",
+      "acceptance": "Comparer les catégories, les doublons et les entrées mal formées. Vérifier que la liste conserve les capacités valides.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/NATIVE_CHAT.md"
     }
   ],
   "visual_checkpoint": {

@@ -269,6 +269,21 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 100 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
+pub(crate) fn task_limit_label(reset: &str, french: bool) -> String {
+    let label = if french {
+        "Bloquée : limite d'utilisation"
+    } else {
+        "Blocked: usage limit"
+    };
+    if reset.is_empty() {
+        label.to_owned()
+    } else if french {
+        format!("{label} · réinitialisation {reset}")
+    } else {
+        format!("{label} · resets {reset}")
+    }
+}
+
 // Codex's failed-turn envelope is scoped to the current thread and turn by frame().
 fn codex_usage_limit(error: &Value) -> Option<String> {
     use std::sync::LazyLock;
@@ -576,18 +591,7 @@ impl Chat {
         if self.starting_turn || self.turn.is_some() {
             return None;
         }
-        let label = if french {
-            "Bloquée : limite d'utilisation"
-        } else {
-            "Blocked: usage limit"
-        };
-        Some(if reset.is_empty() {
-            label.to_owned()
-        } else if french {
-            format!("{label} · réinitialisation {reset}")
-        } else {
-            format!("{label} · resets {reset}")
-        })
+        Some(task_limit_label(reset, french))
     }
     pub fn busy(&self) -> bool {
         self.rpc.is_some() || self.connecting.is_some()

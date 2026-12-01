@@ -4,8 +4,8 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 188/232 (81.0 %) |
-| Domaines avec un premier inventaire de scénarios | 9/20 (45 %) |
+| Cartes clôturées dans le tableau de Hopper | 190/234 (81.2 %) |
+| Domaines avec un premier inventaire de scénarios | 10/20 (50 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -24,9 +24,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les deux interfaces proposent « Confier à un autre agent » sur une carte bloquée de Codex natif. Le destinataire reçoit le titre, les instructions et le chemin de la copie de travail quand ils sont disponibles. Le suivi couvre maintenant 105 scénarios dans 9 domaines, dont 9 parcours de terminaux d’agent.
+Une limite confirmée par Claude natif apparaît sur ses cartes en cours et permet le relais à une autre conversation. Le tableau ignore les simples avertissements et cesse de proposer le relais après l’heure de reprise connue. Le suivi compte 117 scénarios dans 10 domaines.
 
-La suite Vue du relais couvre 16 cas. Les contrôles Rust exercent la sélection dans la même équipe, la préférence pour le même fournisseur, les clics répétés, l’absence de remplaçant, le rétablissement de la carte après un refus de transmission et le clic dans une carte étroite.
+Les exemples synthétiques couvrent les fenêtres de quota, les avertissements, la reprise, le tour échoué et le transfert vers Codex lorsque le second Claude est lui aussi limité. Les trois suites de référence Vue totalisent 52 tests.
 
 ## Travail ouvert
 
@@ -81,7 +81,7 @@ La suite Vue du relais couvre 16 cas. Les contrôles Rust exercent la sélection
 
 ## Scénarios et critères restants
 
-[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
+[Disposition](docs/parity/LAYOUT.md) · [Mode conception](docs/parity/BROWSER_DESIGN.md) · [Aperçus de documents](docs/parity/DOCUMENTS.md) · [Fichiers et éditeur](docs/parity/FILES_EDITOR.md) · [Terminaux](docs/parity/TERMINALS.md) · [Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · [Téléchargements du navigateur](docs/parity/BROWSER_DOWNLOADS.md) · [Conversations natives](docs/parity/NATIVE_CHAT.md) · [Terminaux d’agent](docs/parity/AGENT_TERMINALS.md) · [Tableau des tâches](docs/parity/TASK_BOARD.md) · [Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)
 
 Le taux par domaine compte les scénarios inventoriés qui ont passé la comparaison Vue/Rust. Le périmètre peut encore grandir.
 
@@ -98,7 +98,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
 | Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
 | Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
-| Native agent chat | 0 | — | À inventorier | Provider transports, streaming, approvals, resume and history |
+| Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
 | Documents | 13 | 0 | 0/13 (0%) | HTML trust, PDF, images, Markdown, office documents |
@@ -217,5 +217,17 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P07-07](docs/parity/AGENT_TERMINALS.md) | Rouvrir une conversation Kimi ou Copilot. | À confirmer | À vérifier |
 | [P07-08](docs/parity/AGENT_TERMINALS.md) | Reprendre Codex sur un hôte distant. | À confirmer | À vérifier |
 | [P07-09](docs/parity/AGENT_TERMINALS.md) | Taper au clavier pendant l’apparition de la demande de confirmation d’une commande. | À confirmer | À vérifier |
+| [P12-01](docs/parity/NATIVE_CHAT.md) | Ouvrir un nouveau fil Codex et demander la liste des commandes. | À confirmer | À vérifier |
+| [P12-02](docs/parity/NATIVE_CHAT.md) | Envoyer un message à un agent libre puis pendant un tour. | À confirmer | À vérifier |
+| [P12-03](docs/parity/NATIVE_CHAT.md) | Modifier ou retirer un message en attente. | À confirmer | À vérifier |
+| [P12-04](docs/parity/NATIVE_CHAT.md) | Envoyer immédiatement une instruction pendant un tour puis interrompre. | À confirmer | À vérifier |
+| [P12-05](docs/parity/NATIVE_CHAT.md) | Ajouter une image à une conversation. | À confirmer | À vérifier |
+| [P12-06](docs/parity/NATIVE_CHAT.md) | Coller du texte ou une image dans la zone de saisie. | À confirmer | À vérifier |
+| [P12-07](docs/parity/NATIVE_CHAT.md) | Naviguer au clavier dans le sélecteur de commandes. | À confirmer | À vérifier |
+| [P12-08](docs/parity/NATIVE_CHAT.md) | Lire un ancien message et changer d’onglet. | À confirmer | À vérifier |
+| [P12-09](docs/parity/NATIVE_CHAT.md) | Charger des messages plus anciens. | À confirmer | À vérifier |
+| [P12-10](docs/parity/NATIVE_CHAT.md) | Déplacer un travail Claude en arrière-plan. | À confirmer | À vérifier |
+| [P12-11](docs/parity/NATIVE_CHAT.md) | Recevoir une trame Claude illisible, puis la fin du tour. | À confirmer | À vérifier |
+| [P12-12](docs/parity/NATIVE_CHAT.md) | Afficher les commandes et capacités annoncées par le fournisseur. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

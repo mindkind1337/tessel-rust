@@ -1,5 +1,87 @@
 use super::*;
 #[test]
+fn claude_limit_distinguishes_denials_warnings_and_expired_windows() {
+    let mut c = Chat::new(1, "synthetic".into(), None);
+    let _rx = c.ready_sender_for_test();
+    let epoch = c.review_identity().unwrap();
+    let now = chrono::Utc::now().timestamp();
+    let event = |info: Value| json!({"type":"rate_limit_event","session_id":"synthetic-session","rate_limit_info":info});
+    c.frame(event(json!({"status":"allowed_warning","utilization":1.0})));
+    assert!(c.can_take_task(epoch));
+    assert!(c.task_limit_notice(false).is_none());
+    c.frame(event(
+        json!({"status":"rejected","resetsAt":now+60,"unifiedWindows":{
+            "five_hour":{"utilization":1.0,"resetsAt":now+300},
+            "seven_day":{"utilization":0.2,"resetsAt":now+1200}
+        }}),
+    ));
+    assert_eq!(c.usage_limit.unwrap().reset_at, Some(now + 300));
+    assert!(!c.can_take_task(epoch));
+    assert!(
+        c.task_limit_notice(true)
+            .unwrap()
+            .starts_with("Bloquée : limite d'utilisation · réinitialisation ")
+    );
+    c.frame(event(json!({"status":"rejected","resetsAt":now-1})));
+    assert!(c.task_limit_notice(false).is_none());
+    assert!(c.can_take_task(epoch));
+    c.frame(event(json!({"status":"rejected"})));
+    assert_eq!(
+        c.task_limit_notice(false).as_deref(),
+        Some("Blocked: usage limit")
+    );
+    c.frame(event(json!({"status":"allowed"})));
+    assert!(c.task_limit_notice(false).is_none());
+}
+
+#[test]
+fn claude_limit_expiry_restores_only_the_corresponding_failed_turn() {
+    for unrelated_error in [false, true] {
+        let mut c = Chat::new(1, "synthetic".into(), None);
+        let _rx = c.ready_sender_for_test();
+        let epoch = c.review_identity().unwrap();
+        let end = chrono::Utc::now().timestamp() + 3600;
+        c.active = true;
+        c.frame(json!({"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":end}}));
+        c.frame(json!({"type":"result","is_error":true,"subtype":"error_during_execution","errors":["Quota reached"]}));
+        assert!(!c.can_take_task(epoch));
+        if unrelated_error {
+            c.error = "Connection lost".into();
+        }
+        assert!(!c.expire_usage_limit(end - 1));
+        assert!(c.expire_usage_limit(end));
+        assert_eq!(c.can_take_task(epoch), !unrelated_error);
+        if unrelated_error {
+            assert_eq!(c.error, "Connection lost");
+        } else {
+            assert_eq!(c.status, "Ready");
+        }
+    }
+}
+
+#[test]
+fn claude_limit_assistant_metadata_is_scoped_to_a_failed_turn() {
+    let mut c = Chat::new(1, "synthetic".into(), None);
+    let _rx = c.ready_sender_for_test();
+    c.active = true;
+    c.frame(
+        json!({"type":"assistant","message":{"content":[{"type":"text","text":"rate_limit"}]}}),
+    );
+    assert!(c.usage_limit.is_none());
+    c.frame(json!({"type":"assistant","error":"rate_limit","message":{"content":[]}}));
+    assert!(c.task_limit_notice(false).is_none());
+    c.frame(json!({"type":"result","is_error":true,"subtype":"error_during_execution"}));
+    assert_eq!(
+        c.task_limit_notice(false).as_deref(),
+        Some("Blocked: usage limit")
+    );
+    c.begin_text_as("Retry", "User").unwrap();
+    assert!(c.usage_limit.is_none());
+    c.frame(json!({"type":"result","is_error":false,"subtype":"success"}));
+    c.frame(json!({"type":"rate_limit_event","session_id":"wrong","rate_limit_info":{"status":"rejected"}}));
+    assert!(c.task_limit_notice(false).is_none());
+}
+#[test]
 fn native_review_claude_waits_without_consuming_draft_or_answering_permissions() {
     use crate::initial_turn::Phase;
     let mut c = Chat::new(1, "synthetic".into(), None);

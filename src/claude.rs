@@ -48,8 +48,36 @@ pub struct Chat {
     initializing: Option<Instant>,
     stream_id: Option<String>,
     stream_row: Option<usize>,
+    usage_limit: Option<ClaudeLimit>,
+    quota_turn_error: Option<String>,
     pub(crate) error: String,
     pub(crate) status: String,
+}
+#[derive(Clone, Copy)]
+struct ClaudeLimit {
+    reset_at: Option<i64>, // Unix seconds from the provider.
+}
+
+impl ClaudeLimit {
+    fn from_info(info: &Value) -> Self {
+        let seconds = |v: &Value| {
+            v.as_i64()
+                .filter(|s| *s > 0 && chrono::DateTime::from_timestamp(*s, 0).is_some())
+        };
+        let windows = &info["unifiedWindows"];
+        let reset_at = ["five_hour", "seven_day"]
+            .iter()
+            .map(|key| &windows[*key])
+            .filter(|w| w["utilization"].as_f64().is_some_and(|u| u >= 1.0))
+            .filter_map(|w| seconds(&w["resetsAt"]))
+            .chain(seconds(&info["resetsAt"]))
+            .max();
+        Self { reset_at }
+    }
+
+    fn current(self, now: i64) -> bool {
+        self.reset_at.is_none_or(|reset| reset > now)
+    }
 }
 pub fn valid_uuid(id: &str) -> bool {
     id.len() == 36
@@ -144,6 +172,8 @@ impl Chat {
             questions: None,
             seen: HashSet::new(),
             ready: false,
+            usage_limit: None,
+            quota_turn_error: None,
             active: false,
             interrupting: false,
             initializing: None,
@@ -242,8 +272,54 @@ impl Chat {
         .then_some(self.review_epoch)
     }
 
+    fn clear_usage_limit(&mut self) {
+        self.usage_limit = None;
+        if self
+            .quota_turn_error
+            .take()
+            .is_some_and(|previous| previous == self.error)
+            && self.ready
+            && !self.active
+            && self.status == "Failed"
+        {
+            self.error.clear();
+            self.status = "Ready".into();
+        }
+    }
+
+    fn expire_usage_limit(&mut self, now: i64) -> bool {
+        if self.usage_limit.is_some_and(|limit| !limit.current(now)) {
+            self.clear_usage_limit();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(crate) fn task_limit_notice(&self, french: bool) -> Option<String> {
+        let now = chrono::Local::now();
+        let limit = self
+            .usage_limit
+            .filter(|limit| !self.active && limit.current(now.timestamp()))?;
+        let reset = limit
+            .reset_at
+            .and_then(|at| {
+                let date = chrono::DateTime::from_timestamp(at, 0)?.with_timezone(&chrono::Local);
+                crate::task_card_timing::when(
+                    &date,
+                    &now,
+                    crate::regional_date::preferred_locale(french),
+                )
+            })
+            .unwrap_or_default();
+        Some(crate::chat::task_limit_label(&reset, french))
+    }
+
     pub(crate) fn can_take_task(&self, epoch: u64) -> bool {
         self.review_identity() == Some(epoch)
+            && !self
+                .usage_limit
+                .is_some_and(|l| l.current(chrono::Utc::now().timestamp()))
             && !(self.active
                 || self.interrupting
                 || !self.approvals.is_empty()
@@ -589,6 +665,7 @@ impl Chat {
         }
         self.send(json!({"type":"user","uuid":uuid()?,"session_id":self.session,"parent_tool_use_id":null,"message":{"role":"user","content":[{"type":"text","text":text}]}}))?;
         self.task_completion.cancel();
+        self.clear_usage_limit();
         self.push(role, text);
         self.active = true;
         self.interrupting = false;
@@ -614,6 +691,14 @@ impl Chat {
             return;
         }
         match value["type"].as_str().unwrap_or("") {
+            "rate_limit_event" => {
+                let info = &value["rate_limit_info"];
+                match info["status"].as_str() {
+                    Some("rejected") => self.usage_limit = Some(ClaudeLimit::from_info(info)),
+                    Some("allowed" | "allowed_warning") => self.clear_usage_limit(),
+                    _ => {}
+                }
+            }
             "control_response" => {
                 let response = &value["response"];
                 if response["request_id"] == "tessel-init" && self.initializing.is_some() {
@@ -725,6 +810,9 @@ impl Chat {
                 }
             }
             "assistant" if self.active => {
+                if value["error"] == "rate_limit" && self.usage_limit.is_none() {
+                    self.usage_limit = Some(ClaudeLimit { reset_at: None });
+                }
                 self.saved_session = Some(self.session.clone());
                 let text = value["message"]["content"]
                     .as_array()
@@ -762,6 +850,9 @@ impl Chat {
                 self.stream_id = None;
             }
             "result" if self.active => {
+                if value["is_error"] == false && value["subtype"] == "success" {
+                    self.usage_limit = None;
+                }
                 self.task_completion.finish(
                     !self.interrupting
                         && value["is_error"] == false
@@ -786,8 +877,10 @@ impl Chat {
                             })
                             .unwrap_or_else(|| "Claude reported a failed turn".into()),
                     );
+                    self.quota_turn_error = self.usage_limit.map(|_| self.error.clone());
                     self.status = "Failed".into();
                 } else {
+                    self.quota_turn_error = None;
                     self.status = "Ready".into();
                 }
             }
@@ -795,7 +888,7 @@ impl Chat {
         }
     }
     pub fn poll(&mut self) -> bool {
-        let mut changed = false;
+        let mut changed = self.expire_usage_limit(chrono::Utc::now().timestamp());
         if let Some(result) = self
             .connecting
             .as_ref()
