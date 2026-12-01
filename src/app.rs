@@ -629,11 +629,7 @@ struct PendingDocument {
     pinned: bool,
 }
 enum Message {
-    SshTestFinished(
-        String,
-        String,
-        Result<(), crate::ssh_connection_test::Failure>,
-    ),
+    SshTestFinished(Box<Host>, Result<(), crate::ssh_connection_test::Failure>),
     TranscriptTrash(
         crate::side_panels_model::SessionHistoryEntry,
         Result<(), String>,
@@ -2970,11 +2966,12 @@ impl Tessel {
                     self.dialogs_toolbar_ui.clone_parent = path;
                 }
                 Message::CloneParentPicked(None) => {}
-                Message::SshTestFinished(key, alias, result) => {
-                    self.host_tests.remove(&key);
-                    if self.state.hosts.iter().any(|h| h.connection_key() == key) {
+                Message::SshTestFinished(tested, result) => {
+                    if self.host_tests.remove(tested.identity().as_ref())
+                        && self.state.hosts.contains(&tested)
+                    {
                         self.host_notice = Some(crate::ssh_connection_test::notice(
-                            &alias,
+                            tested.display_label(),
                             result,
                             self.state.language == crate::i18n::Language::French,
                         ));
@@ -10504,7 +10501,7 @@ impl Tessel {
                 // A running SSH process alone does not prove authenticated connectivity.
                 status: None,
                 error: None,
-                busy: self.host_tests.contains(&host.connection_key()),
+                busy: self.host_tests.contains(host.identity().as_ref()),
             })
             .collect();
         let mut capabilities = SshHostsCapabilities::native_openssh();
@@ -10635,26 +10632,32 @@ impl Tessel {
     }
 
     fn test_ssh_host(&mut self, host: Host) {
-        let key = host.connection_key();
-        let alias = host.display_label().to_owned();
+        self.start_ssh_test(host, crate::ssh_connection_test::probe);
+    }
+
+    fn start_ssh_test(
+        &mut self,
+        host: Host,
+        probe: impl FnOnce(&Host) -> Result<(), crate::ssh_connection_test::Failure> + Send + 'static,
+    ) {
+        let key = host.identity().into_owned();
+        let label = host.display_label().to_owned();
         if !self.state.hosts.contains(&host) || !self.host_tests.insert(key.clone()) {
             return;
         }
         self.host_notice = None;
         let sender = self.sender.clone();
-        let target = alias.clone();
-        let sent_key = key.clone();
         if thread::Builder::new()
             .name("ssh-connection-test".into())
             .spawn(move || {
-                let result = crate::ssh_connection_test::probe(&host);
-                let _ = sender.send(Message::SshTestFinished(sent_key, target, result));
+                let result = probe(&host);
+                let _ = sender.send(Message::SshTestFinished(Box::new(host), result));
             })
             .is_err()
         {
             self.host_tests.remove(&key);
             self.host_notice = Some(crate::ssh_connection_test::notice(
-                &alias,
+                &label,
                 Err(crate::ssh_connection_test::Failure::Failed),
                 self.state.language == crate::i18n::Language::French,
             ));

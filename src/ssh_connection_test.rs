@@ -111,6 +111,25 @@ pub(crate) fn notice(alias: &str, outcome: Result<(), Failure>, fr: bool) -> (St
 mod tests {
     use super::*;
     #[test]
+    fn missing_ssh_executable_reports_unavailable() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = crate::workspace::Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let result = run(
+            Command::new(dir.path().join("missing-ssh")),
+            &host,
+            Duration::from_secs(1),
+        );
+        assert_eq!(result, Err(Failure::Unavailable));
+        assert_eq!(
+            notice("Lab", result, true),
+            ("Lab — Le client OpenSSH est indisponible.".into(), true)
+        );
+    }
+
+    #[test]
     fn structured_ssh_profile_test_keeps_batch_and_host_key_policy() {
         let host = crate::workspace::Host {
             alias: "server".into(),

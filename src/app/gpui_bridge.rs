@@ -12338,6 +12338,135 @@ mod panel_snapshot_tests {
         assert_eq!(reopened.state.hosts[0], saved);
     }
 
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires WSL sshd and Windows OpenSSH"]
+    fn ssh_settings_delivers_real_openssh_results_to_the_desktop() {
+        use crate::{ssh_connection_test::run, workspace::Host};
+        use std::time::{Duration, Instant};
+        let (_server, local, config) = crate::ssh_reconnect::openssh_tests::isolated_server();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(local.path().join("state")), false, || {});
+        app.state.language = crate::i18n::Language::French;
+        app.overlay = Some(Overlay::Settings);
+        let host = Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        app.state.hosts.push(host.clone());
+        let ssh = || {
+            let mut cmd = tokio::process::Command::new("ssh");
+            cmd.arg("-F").arg(&config);
+            cmd
+        };
+        let mut unknown = ssh();
+        let absent = local.path().join("absent_known_hosts");
+        unknown
+            .arg("-o")
+            .arg(format!("UserKnownHostsFile={}", absent.display()));
+        for (command, timeout, expected, bad) in [
+            (ssh(), Duration::from_secs(10), "Connexion réussie.", false),
+            (
+                unknown,
+                Duration::from_secs(10),
+                "Host key verification failed",
+                true,
+            ),
+            (
+                tokio::process::Command::new(local.path().join("missing-ssh")),
+                Duration::from_secs(1),
+                "client OpenSSH est indisponible",
+                true,
+            ),
+            (
+                ssh(),
+                Duration::from_millis(1),
+                "test de connexion a expiré",
+                true,
+            ),
+        ] {
+            app.start_ssh_test(host.clone(), move |target| run(command, target, timeout));
+            let busy = app.gpui_snapshot(960., 640., 4.).settings.unwrap();
+            assert!(busy.ssh_tests.contains(host.identity().as_ref()));
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while !app.host_tests.is_empty() {
+                app.poll_for_gpui();
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let finished = app.gpui_snapshot(960., 640., 4.).settings.unwrap();
+            let (message, error) = finished.ssh_notice.unwrap();
+            assert_eq!(error, bad);
+            assert!(message.contains(expected), "{message}");
+            assert!(finished.ssh_tests.is_empty());
+        }
+        assert!(!absent.exists());
+    }
+
+    #[test]
+    fn ssh_settings_tests_stay_with_the_saved_row_during_edits_and_removal() {
+        use crate::{ssh_connection_test::Failure, workspace::Host};
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().into()), false, || {});
+        let first = Host {
+            alias: "server".into(),
+            target_id: Some("one".into()),
+            ..Default::default()
+        };
+        let second = Host {
+            target_id: Some("two".into()),
+            ..first.clone()
+        };
+        app.state.hosts = vec![first.clone(), second.clone()];
+        let wait_for_results = |app: &mut Tessel, remaining| {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while app.host_tests.len() != remaining {
+                app.poll();
+                assert!(std::time::Instant::now() < until);
+                std::thread::yield_now();
+            }
+        };
+        let (release_first, first_result) = std::sync::mpsc::channel();
+        app.start_ssh_test(first.clone(), move |_| first_result.recv().unwrap());
+        let (duplicate_started, duplicate) = std::sync::mpsc::channel();
+        app.start_ssh_test(first.clone(), move |_| {
+            duplicate_started.send(()).unwrap();
+            Ok(())
+        });
+        assert!(matches!(
+            duplicate.recv_timeout(std::time::Duration::from_secs(1)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        ));
+        assert_eq!(app.host_tests.len(), 1);
+        assert!(!app.host_tests.contains(second.identity().as_ref()));
+        let (release_second, second_result) = std::sync::mpsc::channel();
+        app.start_ssh_test(second.clone(), move |_| second_result.recv().unwrap());
+        assert_eq!(app.host_tests.len(), 2);
+
+        app.state.hosts[0].alias = "replacement".into();
+        release_first.send(Ok(())).unwrap();
+        wait_for_results(&mut app, 1);
+        assert!(app.host_notice.is_none());
+        assert!(app.host_tests.contains(second.identity().as_ref()));
+        release_second
+            .send(Err(Failure::Detail("host key refused".into())))
+            .unwrap();
+        wait_for_results(&mut app, 0);
+        assert_eq!(
+            app.host_notice,
+            Some(("server — host key refused".into(), true))
+        );
+
+        let (release, result) = std::sync::mpsc::channel();
+        app.start_ssh_test(second.clone(), move |_| result.recv().unwrap());
+        app.state.hosts[1] = Host {
+            target_id: Some("recreated".into()),
+            ..second
+        };
+        release.send(Ok(())).unwrap();
+        wait_for_results(&mut app, 0);
+        assert!(app.host_notice.is_none());
+    }
+
     #[test]
     fn ssh_settings_structured_fields_save_restore_and_preserve_failed_edits() {
         use crate::ssh_profile::Field;

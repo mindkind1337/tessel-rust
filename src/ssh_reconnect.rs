@@ -327,7 +327,7 @@ mod tests {
 }
 
 #[cfg(all(test, windows))]
-mod openssh_tests {
+pub(crate) mod openssh_tests {
     use super::*;
     use crate::{launch::Launch, terminal::Terminal, workspace::Host};
     use std::{path::Path, process::Command, thread};
@@ -346,7 +346,7 @@ mod openssh_tests {
         String::from_utf8(out.stdout).unwrap().trim().to_owned()
     }
 
-    struct Fixture(String);
+    pub(crate) struct Fixture(String);
     impl Drop for Fixture {
         fn drop(&mut self) {
             let _ = Command::new("wsl.exe").args(["--exec", "sh", "-c",
@@ -370,7 +370,7 @@ mod openssh_tests {
         }
     }
 
-    fn isolated_server() -> (Fixture, tempfile::TempDir, std::path::PathBuf) {
+    pub(crate) fn isolated_server() -> (Fixture, tempfile::TempDir, std::path::PathBuf) {
         let fixture = Fixture(wsl(&["mktemp", "-d", "/tmp/tessel-reconnect.XXXXXXXX"]));
         let root = fixture.0.as_str();
         let setup = include_str!("../tests/fixtures/ssh_reconnect_setup.sh").replace("\r\n", "\n");
