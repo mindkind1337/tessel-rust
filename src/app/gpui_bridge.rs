@@ -1515,7 +1515,149 @@ fn apply_singleline_edit(
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum QuitAction {
+    Save,
+    Discard,
+    Quit,
+    Remember,
+    RetryStorage,
+    Force,
+}
+
+impl QuitAction {
+    pub fn label(self, french: bool) -> &'static str {
+        let (en, fr) = match self {
+            Self::Save => ("Save all and close", "Tout enregistrer et fermer"),
+            Self::Discard => (
+                "Discard edits and close",
+                "Ignorer les modifications et fermer",
+            ),
+            Self::Quit => ("Quit", "Quitter"),
+            Self::Remember => ("Quit and don't ask again", "Quitter et ne plus demander"),
+            Self::RetryStorage => ("Retry saving", "Réessayer l’enregistrement"),
+            Self::Force => ("Quit anyway", "Quitter quand même"),
+        };
+        if french { fr } else { en }
+    }
+}
+
 impl Tessel {
+    pub(crate) fn gpui_exit_message(&self) -> String {
+        let french = self.state.language == crate::i18n::Language::French;
+        let mut lines = Vec::new();
+        let running = self.running_at_quit();
+        if running.any() {
+            lines.push(running.message(french));
+        }
+        if self.documents.iter().any(|doc| doc.dirty()) || self.remote.needs_close_confirmation() {
+            lines.push(tr("There are unsaved files or sessions. Closing ends sessions.").into());
+        }
+        if self.native_exit_pending() {
+            lines.push(tr("Remote terminals remain on the host. Wait until their recovery access is saved.").into());
+        }
+        if self.share.hosting() {
+            lines.push(
+                if french {
+                    "La session Live Share sera fermée."
+                } else {
+                    "The Live Share session will end."
+                }
+                .into(),
+            );
+        }
+        if self.exit_background_busy() {
+            lines.push(
+                if french {
+                    "Une opération est en cours. Réessayez lorsqu’elle sera terminée."
+                } else {
+                    "An operation is in progress. Try again when it finishes."
+                }
+                .into(),
+            );
+        }
+        if !self.native_terminals_not_closing() {
+            lines.push(
+                tr("Quitting now may leave a created terminal without saved recovery access.")
+                    .into(),
+            );
+        }
+        if self.floating.exit_failed {
+            lines.push(self.error.clone());
+        }
+        lines.join("\n")
+    }
+
+    pub(crate) fn gpui_exit_actions(&self) -> Vec<QuitAction> {
+        if self.exit_background_busy() || self.floating.exit_pending {
+            return vec![];
+        }
+        if !self.native_terminals_not_closing() {
+            #[cfg(windows)]
+            if self
+                .native_terminals
+                .drain
+                .as_ref()
+                .is_some_and(|d| !d.unsettled.is_empty())
+            {
+                return vec![QuitAction::RetryStorage, QuitAction::Force];
+            }
+            return vec![QuitAction::Force];
+        }
+        if self.floating.exit_failed {
+            return vec![QuitAction::Force];
+        }
+        if self.remote.needs_close_confirmation() {
+            return vec![QuitAction::Discard];
+        }
+        if self.documents.iter().any(|doc| doc.dirty()) {
+            return vec![QuitAction::Save, QuitAction::Discard];
+        }
+        let mut actions = vec![QuitAction::Quit];
+        if self.running_sessions_require_confirm() {
+            actions.push(QuitAction::Remember);
+        }
+        actions
+    }
+
+    pub(crate) fn gpui_finish_exit(&mut self, action: QuitAction) {
+        if !self.gpui_exit_actions().contains(&action) {
+            return;
+        }
+        let ctx = self.gpui_extra.dummy_egui_ctx.clone();
+        match action {
+            QuitAction::RetryStorage => {
+                #[cfg(windows)]
+                if let Some(runtime) = &self.native_terminals.runtime {
+                    runtime.desk().retry_failures();
+                }
+                return;
+            }
+            QuitAction::Force if self.floating.exit_failed => self.floating.force_exit = true,
+            QuitAction::Force => {
+                self.confirm_window_exit(&ctx);
+                return;
+            }
+            _ => {}
+        }
+        if action == QuitAction::Save {
+            for doc in self.documents.iter_mut().filter(|doc| doc.dirty()) {
+                if let Err(error) = doc.save(self.store.as_ref().map(|s| s.directory())) {
+                    self.error = error;
+                    return;
+                }
+            }
+        }
+        if self.native_terminals_not_closing() && action != QuitAction::Force {
+            self.skip_running_quit_prompt = action == QuitAction::Remember;
+        }
+        self.finish_exit(&ctx);
+    }
+
+    pub(crate) fn gpui_exit_ready(&self) -> bool {
+        self.allow_exit
+    }
+
     pub(crate) fn new_for_gpui(repaint_cb: impl Fn() + Send + Sync + 'static) -> Self {
         let override_dir = std::env::args()
             .collect::<Vec<_>>()
@@ -2018,10 +2160,13 @@ impl Tessel {
                 }));
         self.native_hosts.poll();
         let native_changed = self.poll();
-        self.floating.poll();
+        let ctx = self.gpui_extra.dummy_egui_ctx.clone();
+        self.poll_floating(&ctx);
+        #[cfg(windows)]
+        self.poll_native_terminals(&ctx);
         self.sync_live_share();
         self.flush_gpui_terminal_side_effects();
-        refresh || native_changed
+        refresh || native_changed || self.allow_exit
     }
 
     fn flush_gpui_terminal_side_effects(&mut self) {

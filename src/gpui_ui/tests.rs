@@ -18,6 +18,43 @@ use serde_json::json;
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn main_window_quit_prompt_cancels_then_saves_before_close(cx: &mut gpui::TestAppContext) {
+    use crate::files::Document;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("edited.txt");
+    std::fs::write(&path, "original").unwrap();
+    let mut doc = Document::open(dir.path(), &path).unwrap();
+    doc.text = "saved through the quit prompt".into();
+    let view = cx.add_window(|window, cx| {
+        super::TesselGpuiRoot::install_close_handler(window, cx);
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        root.app.state.language = crate::i18n::Language::English;
+        root.app.install_editor_input_fixture(vec![doc], 0);
+        root
+    });
+    let request = |cx: &mut gpui::TestAppContext| {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert!(!visual.simulate_close());
+    };
+    request(cx);
+    request(cx);
+    assert_eq!(cx.pending_prompt().unwrap().0, "Quit Tessel?");
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    assert!(!cx.has_pending_prompt());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "original");
+    request(cx);
+    cx.simulate_prompt_answer("Save all and close");
+    cx.run_until_parked();
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "saved through the quit prompt"
+    );
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn terminal_repaints_do_not_resize_the_pty(cx: &mut gpui::TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut id = 0;

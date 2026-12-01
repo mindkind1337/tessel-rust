@@ -49,6 +49,26 @@ impl Running {
 mod tests {
     use super::*;
     #[test]
+    fn gpui_does_not_apply_a_stale_quit_to_new_edits_or_a_busy_file_operation() {
+        use super::super::{Tessel, gpui_bridge::QuitAction};
+        use crate::files::Document;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let path = dir.path().join("draft.txt");
+        std::fs::write(&path, "original").unwrap();
+        let mut doc = Document::open(dir.path(), &path).unwrap();
+        doc.text = "newer".into();
+        app.documents.push(doc);
+        app.gpui_finish_exit(QuitAction::Quit);
+        assert!(!app.gpui_exit_ready());
+        app.file_action_pending = true;
+        assert!(app.gpui_exit_actions().is_empty());
+        app.gpui_finish_exit(QuitAction::Save);
+        assert!(!app.gpui_exit_ready());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "original");
+    }
+
+    #[test]
     fn quit_confirmation_clicks_cancel_or_quit_from_the_visible_dialog() {
         use super::super::{Launch, Tessel};
         use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2};

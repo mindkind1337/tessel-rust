@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 203/247 (82.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 204/248 (82.3 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 4/203 (2.0%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |

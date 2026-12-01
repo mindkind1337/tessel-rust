@@ -828,9 +828,9 @@ pub(crate) fn render_toolbar(
                                 .justify_center()
                                 .window_control_area(WindowControlArea::Close)
                                 .hover(|s| s.bg(tokens.caption_close_hover_bg))
-                                .on_click(|_, window: &mut Window, _| {
-                                    window.remove_window();
-                                })
+                                .on_click(cx.listener(|root, _, window, cx| {
+                                    if root.request_window_exit(window, cx) { window.remove_window(); }
+                                }))
                                 .child(GpuiIcon::WinClose.render(10.0, tokens.titlebar_symbol)),
                         ),
                 ),

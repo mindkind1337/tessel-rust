@@ -14,3 +14,7 @@ Référence Vue `36f02bab`. Les tests indiqués utilisent des données de test. 
 ## Fermeture de Compatibility
 
 Une demande de fermeture limitée aux sessions en activité affiche le nombre d’agents et de terminaux, en français ou en anglais. Le test de la boîte de dialogue clique sur la case et sur Annuler, rouvre la boîte, puis clique sur la case et sur Quitter. Il rouvre le stockage du profil pour vérifier la préférence enregistrée. Les fichiers modifiés et les opérations en attente conservent leurs contrôles de fermeture propres. La validation de P01-03 à P01-05 dans la fenêtre GPUI reste ouverte.
+
+## Fermeture de la fenêtre principale GPUI
+
+La croix et la demande de fermeture du système passent par la même vérification. La boîte de dialogue propose les actions permises pour les fichiers locaux, les modifications distantes et les sessions en cours. La disponibilité de l’action est vérifiée de nouveau au moment de répondre. Le test de fenêtre `main_window_quit_prompt_cancels_then_saves_before_close` exerce l’annulation, une seconde demande pendant la première et l’enregistrement sur disque. La comparaison visuelle avec Vue, la fermeture par Alt+F4 dans l’application distribuée et la reprise d’un terminal distant après fermeture restent à valider.

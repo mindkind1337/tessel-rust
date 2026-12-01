@@ -3541,6 +3541,14 @@ impl Tessel {
         running
     }
 
+    pub(crate) fn window_close_needs_confirmation(&self) -> bool {
+        self.documents.iter().any(Document::dirty)
+            || self.running_sessions_require_confirm()
+            || self.remote.needs_close_confirmation()
+            || self.exit_background_busy()
+            || self.native_exit_pending()
+    }
+
     fn running_sessions_require_confirm(&self) -> bool {
         self.state.general_prefs.confirm_quit_running
             && (self.running_at_quit().any()
@@ -15480,14 +15488,7 @@ impl eframe::App for Tessel {
         }
         if ctx.input(|i| i.viewport().close_requested())
             && !self.allow_exit
-            && (self.documents.iter().any(Document::dirty)
-                || self.running_sessions_require_confirm()
-                || self.remote.needs_close_confirmation()
-                || self.account_busy()
-                || self.model_discovery.as_ref().is_some_and(|d| d.active())
-                || self.native_exit_pending()
-                || self.file_action_pending
-                || self.transcript_trash_busy)
+            && self.window_close_needs_confirmation()
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if self.native_terminals_not_closing() {

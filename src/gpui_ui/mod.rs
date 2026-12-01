@@ -139,10 +139,68 @@ pub(crate) struct TesselGpuiRoot {
     settings_controls: settings_number::Controls,
     image_menu_item: FocusHandle,
     image_menu_viewport: Option<gpui::Size<gpui::Pixels>>,
+    quit_prompt_open: bool,
     _poller_task: Task<()>,
 }
 
 impl TesselGpuiRoot {
+    fn install_close_handler(window: &Window, cx: &Context<Self>) {
+        let weak = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            weak.update(cx, |root, cx| root.request_window_exit(window, cx))
+                .unwrap_or(true)
+        });
+    }
+
+    fn request_window_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.quit_prompt_open {
+            return false;
+        }
+        if self.app.gpui_exit_ready() || !self.app.window_close_needs_confirmation() {
+            return true;
+        }
+        let french = self.app.state.language == crate::i18n::Language::French;
+        let actions = self.app.gpui_exit_actions();
+        let mut buttons = vec![gpui::PromptButton::cancel(if french {
+            "Annuler"
+        } else {
+            "Cancel"
+        })];
+        buttons.extend(
+            actions
+                .iter()
+                .map(|action| gpui::PromptButton::new(action.label(french))),
+        );
+        self.quit_prompt_open = true;
+        let answer = window.prompt(
+            gpui::PromptLevel::Warning,
+            if french {
+                "Quitter Tessel ?"
+            } else {
+                "Quit Tessel?"
+            },
+            Some(&self.app.gpui_exit_message()),
+            &buttons,
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            let action = answer
+                .await
+                .ok()
+                .and_then(|idx| idx.checked_sub(1))
+                .and_then(|idx| actions.get(idx).copied());
+            let _ = this.update(cx, |root, cx| {
+                root.quit_prompt_open = false;
+                if let Some(action) = action {
+                    root.app.gpui_finish_exit(action);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        false
+    }
+
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let repaint_flag = Arc::new(AtomicBool::new(false));
         let cb_flag = Arc::clone(&repaint_flag);
@@ -418,6 +476,7 @@ impl TesselGpuiRoot {
             settings_controls: settings_number::Controls::new(cx),
             image_menu_item: cx.focus_handle(),
             image_menu_viewport: None,
+            quit_prompt_open: false,
             _poller_task: poller_task,
         }
     }
@@ -1536,6 +1595,9 @@ impl Render for TesselGpuiRoot {
         #[cfg(windows)]
         crate::file_actions::set_recycle_owner(window);
         self.poll_backend(cx);
+        if self.app.gpui_exit_ready() {
+            window.remove_window();
+        }
 
         let viewport = window.viewport_size();
         let viewport_w = f32::from(viewport.width).max(320.0);
@@ -2291,6 +2353,9 @@ pub fn run_gpui_app() -> Result<(), String> {
 
             match cx.open_window(options, |window, cx| {
                 let view = cx.new(TesselGpuiRoot::new);
+                view.update(cx, |_, cx| {
+                    TesselGpuiRoot::install_close_handler(window, cx)
+                });
                 let focus = view.read(cx).focus_handle.clone();
                 window.focus(&focus, cx);
                 view
