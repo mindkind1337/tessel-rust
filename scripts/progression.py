@@ -1,0 +1,46 @@
+"""Render the French GitHub status page from the plan and dated board snapshot."""
+import json
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+plan = json.loads((root / "PARITY_PLAN.json").read_text(encoding="utf-8"))
+board = json.loads((root / "docs/parity/board.json").read_text(encoding="utf-8"))
+states = {"To do": "À faire", "Doing": "En cours", "Review": "En revue", "Done": "Terminée",
+          "done": "Terminé", "doing": "En cours", "delayed": "En retard", "todo": "À faire"}
+counts = board["counts"]
+done = counts["Done"]
+total = sum(counts.values())
+domains = {s["domain"] for s in plan["scenarios"]}
+lines = ["# Conversion de Tessel en Rust", "", f"Suivi du {board['date']} · Début le 2 novembre 2026.",
+         "", "| Indicateur | Progression |", "|---|---|",
+         f"| Cartes clôturées dans le tableau de Hopper | {done}/{total} ({100*done/total:.1f} %) |",
+         f"| Domaines avec un premier inventaire de scénarios | {len(domains)}/{len(plan['domains'])} ({100*len(domains)/len(plan['domains']):.0f} %) |",
+         "| Comparaisons visuelles appariées au premier point de contrôle | 0/5 (0 %) |",
+         "| Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |",
+         "", "Les cartes varient en taille et comprennent des travaux de suivi. Le taux de clôture mesure le tableau. "
+         "Le pourcentage de parité dépend des scénarios vérifiés dans les deux versions.",
+         "", "## Jalons", "", "| Livrable | Cible | État |", "|---|---|---|"]
+for m in plan["milestones"]:
+    lines.append(f"| {m['name']} | {m['target'] or 'À estimer'} | {states[m['state']]} |")
+lines += ["", "## Dernière livraison", "", plan["reports"][-1]["completed"], "",
+          plan["reports"][-1]["validation"], "", "## Travail ouvert", "",
+          f"{len(board['open'])} cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. "
+          "Les cartes sans sous-étapes mesurées gardent leur état qualitatif.", "",
+          "| Carte | Tâche | Progression |", "|---|---|---|"]
+for row in board["open"]:
+    lines.append(f"| {row['id']} | {row['title']} | {states[row['state']]} |")
+lines += ["", "## Scénarios et critères restants", "",
+          "[Inventaire SSH](docs/parity/SSH.md) · [Projets et restauration](docs/parity/PROJECTS.md) · "
+          "[Comparaisons visuelles](docs/parity/VISUAL_ACCEPTANCE.md)", "",
+          "| Domaine | Critère à couvrir |", "|---|---|"]
+for d in plan["domains"]:
+    lines.append(f"| {d['area']} | {d['acceptance']} |")
+lines += ["", "Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.", ""]
+out = root / "PROGRESSION.md"
+page = "\n".join(lines)
+if "--check" in sys.argv:
+    if out.read_text(encoding="utf-8") != page:
+        sys.exit("Regenerate PROGRESSION.md")
+else:
+    out.write_text(page, encoding="utf-8")

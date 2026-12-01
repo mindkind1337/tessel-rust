@@ -1,0 +1,212 @@
+{
+  "date": "2026-11-30",
+  "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 30 novembre",
+  "counts": {
+    "To do": 5,
+    "Doing": 18,
+    "Review": 17,
+    "Done": 158
+  },
+  "open": [
+    {
+      "state": "To do",
+      "id": "task-5-152357",
+      "title": "Relecture (bugs) de la détection des sous-agents (Antigravity, Gemini, Copilot, Kimi, Cursor), commit 59635467 (worktree t2-subagents)"
+    },
+    {
+      "state": "To do",
+      "id": "task-21-874422",
+      "title": "Rust completion: collaborative sharing, other chat providers, packaging, EN/FR and accessibility"
+    },
+    {
+      "state": "To do",
+      "id": "task-4-565820",
+      "title": "Fermer les courses Live Share Git sur attributs/index : instantané d’attributs et transaction index avant stage/discard/commit"
+    },
+    {
+      "state": "To do",
+      "id": "task-11-60913",
+      "title": "Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers"
+    },
+    {
+      "state": "To do",
+      "id": "task-25-653849",
+      "title": "Isoler les fixtures Live Share parallèles des quotas globaux de mutations"
+    },
+    {
+      "state": "Doing",
+      "id": "task-2-534720",
+      "title": "Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests"
+    },
+    {
+      "state": "Doing",
+      "id": "task-8-15747",
+      "title": "Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI"
+    },
+    {
+      "state": "Doing",
+      "id": "task-14-420629",
+      "title": "Livrer réellement la consigne initiale des workers aux agents natifs et CLI avant finalisation NewTask"
+    },
+    {
+      "state": "Doing",
+      "id": "task-2-368688",
+      "title": "Raccorder les outils équipe aux agents CLI et au chat Claude sans hériter d'autorité ni secrets hôte"
+    },
+    {
+      "state": "Doing",
+      "id": "task-1-302997",
+      "title": "MCP Claude : connexion locale par lancement, annulation du démarrage et environnement isolé"
+    },
+    {
+      "state": "Doing",
+      "id": "task-5-300673",
+      "title": "Aligner les noms et arguments des outils de tableau d’équipe Rust sur Tessel Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-8-324148",
+      "title": "Aligner team_task_done et les décisions de cartes avec rapports, fichiers et notifications Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-1-9494",
+      "title": "Copies Git : aligner la résolution des références et commits épinglés sur worktreeCreate Vue, y compris les références hexadécimales ambiguës"
+    },
+    {
+      "state": "Doing",
+      "id": "task-1-28551",
+      "title": "Linear : invalider le lancement privé quand le worker échoue pour ignorer les callbacks après réouverture"
+    },
+    {
+      "state": "Doing",
+      "id": "task-8-346191",
+      "title": "Raccorder la taille de police indépendante de l’éditeur Rust"
+    },
+    {
+      "state": "Doing",
+      "id": "task-9-869632",
+      "title": "Préserver les tableaux Word et ODT dans l’aperçu Rust"
+    },
+    {
+      "state": "Doing",
+      "id": "task-10-823785",
+      "title": "Afficher le dossier retrouvé dans la liste GPUI"
+    },
+    {
+      "state": "Doing",
+      "id": "task-23-802985",
+      "title": "Raccorder les aperçus bureautiques aux documents invités"
+    },
+    {
+      "state": "Doing",
+      "id": "task-3-19649",
+      "title": "Reproduire les profils SSH structurés Vue : validation, transports et formulaires"
+    },
+    {
+      "state": "Doing",
+      "id": "task-12-685389",
+      "title": "M3 — Auditer les 20 domaines et établir les scénarios de parité complets (cible 30 novembre)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-13-672313",
+      "title": "M4 — Comparaisons visuelles et runtime Vue/Rust : shell, réglages, Files, terminal, navigateur (cible 2 décembre)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-93-856985",
+      "title": "Produire la première comparaison du shell sur profils isolés"
+    },
+    {
+      "state": "Doing",
+      "id": "task-94-851268",
+      "title": "Publier le suivi GitHub des tâches et indicateurs de conversion"
+    },
+    {
+      "state": "Review",
+      "id": "task-2-428976",
+      "title": "Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale"
+    },
+    {
+      "state": "Review",
+      "id": "task-6-256737",
+      "title": "Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone"
+    },
+    {
+      "state": "Review",
+      "id": "task-8-268913",
+      "title": "Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal"
+    },
+    {
+      "state": "Review",
+      "id": "task-18-224591",
+      "title": "Raccorder de vrais champs GPUI aux noms et au texte distant : curseur, sélection, copier-coller, annuler et composition IME, sans édition d'une ancienne cible"
+    },
+    {
+      "state": "Review",
+      "id": "task-22-426691",
+      "title": "Raccorder la saisie native de l'éditeur local en conservant coloration, numéros de ligne et protections lecture seule"
+    },
+    {
+      "state": "Review",
+      "id": "task-33-604122",
+      "title": "Raccorder Tab/Maj+Tab et indentation multiligne de l'éditeur natif, avec détection d'indentation et annulation"
+    },
+    {
+      "state": "Review",
+      "id": "task-37-799362",
+      "title": "Auditer et raccorder le champ de message natif des chats GPUI avec sélection, curseur et envoi sûr"
+    },
+    {
+      "state": "Review",
+      "id": "task-43-476344",
+      "title": "Raccorder les réponses libres aux questions d’agent aux champs natifs, avec protection contre une demande remplacée"
+    },
+    {
+      "state": "Review",
+      "id": "task-48-630835",
+      "title": "Vérifier le rendu Windows isolé des champs natifs et rétablir une capture utilisable sans toucher à Tessel actif"
+    },
+    {
+      "state": "Review",
+      "id": "task-49-996184",
+      "title": "Raccorder les recherches de palette et de fichiers aux champs natifs GPUI avec sélection et navigation clavier"
+    },
+    {
+      "state": "Review",
+      "id": "task-58-248183",
+      "title": "Raccorder Rechercher, Remplacer et Aller à la ligne aux champs natifs de l’éditeur"
+    },
+    {
+      "state": "Review",
+      "id": "task-69-866852",
+      "title": "Raccorder la recherche des terminaux aux champs natifs et rejeter les événements des terminaux remplacés"
+    },
+    {
+      "state": "Review",
+      "id": "task-74-950889",
+      "title": "Raccorder la barre d’adresse du navigateur Rust à la saisie native avec sélection, IME et gardes de navigation"
+    },
+    {
+      "state": "Review",
+      "id": "task-81-135535",
+      "title": "Implémenter les recherches natives Aide et Paramètres avec Échap, IME et rejet des anciennes fenêtres"
+    },
+    {
+      "state": "Review",
+      "id": "task-18-961268",
+      "title": "Aligner les icônes et accents des agents sur les cartes, puis vérifier la présentation native et les métadonnées invitées"
+    },
+    {
+      "state": "Review",
+      "id": "task-39-835876",
+      "title": "Nouvelle tâche : traiter TASK_COMPLETE et envoyer la demande de revue à l’agent choisi"
+    },
+    {
+      "state": "Review",
+      "id": "task-1-140526",
+      "title": "Rust : filtrer les variables privées de la session parente avant les lancements natifs et terminaux"
+    }
+  ]
+}

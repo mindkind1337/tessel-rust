@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "updated": "2026-11-28",
+  "updated": "2026-11-30",
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "45b63c1",
+  "last_verified_rust_commit": "3bb7ed7",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -33,14 +33,15 @@
     {
       "id": "M2",
       "target": "2026-11-29",
-      "state": "doing",
+      "state": "delayed",
       "name": "Finish structured SSH forms in GPUI and Compatibility",
-      "exit": "Both forms persist all fields; validation, edit/cancel and runtime keyboard tests; source comparison."
+      "exit": "Both forms persist all fields; validation, edit/cancel and runtime keyboard tests; source comparison.",
+      "checkpoint": "Cible du 29 novembre manquée. Les deux formulaires sont implémentés. La comparaison en exécution avec Vue reste ouverte."
     },
     {
       "id": "M3",
       "target": "2026-11-30",
-      "state": "todo",
+      "state": "doing",
       "name": "Audit the 20 domains into an exhaustive reference-scenario backlog",
       "exit": "Each source feature mapped to scenario, current status, dependency, owner and acceptance command/artifact; then establish global denominator.",
       "card": "task-12-685389"
@@ -48,7 +49,7 @@
     {
       "id": "M4",
       "target": "2026-12-02",
-      "state": "todo",
+      "state": "doing",
       "name": "First comparable visual/runtime acceptance report",
       "exit": "Synthetic matched captures for shell, settings, Files, terminal and browser; list all differences and remediation tasks.",
       "card": "task-13-672313"
@@ -65,7 +66,7 @@
   "current_work": {
     "card": "task-3-19649",
     "area": "SSH",
-    "status": "GPUI structured SSH form implemented and focused tests pass. Compatibility form, complete text-input behavior and matched visual/live-server acceptance remain open."
+    "status": "Hopper assure seul la suite. Les formulaires SSH GPUI et Compatibility passent les tests ciblés. Restent la comparaison visuelle, le comportement au changement de focus et la validation sur serveur."
   },
   "reports": [
     {
@@ -81,6 +82,13 @@
       "completed": "Added the project plan and generated dashboard. GPUI SSH settings expose all structured profile fields, retain failed drafts and preserve imported OpenSSH routing on folder-only edits.",
       "validation": "10 SSH settings tests, 6 profile model tests, 2 report-accounting tests; strict all-target/all-feature Clippy and formatting pass.",
       "remaining": "Compatibility advanced form, complete input behavior and matching visual/runtime acceptance. Global scenario denominator has not yet been audited."
+    },
+    {
+      "date": "2026-11-30",
+      "build": "b566 (3bb7ed7)",
+      "completed": "Le formulaire SSH Compatibility enregistre les six champs. Dans les deux interfaces, une adresse SSH collée avec un port explicite est prise en compte. Le suivi couvre 26 scénarios SSH et projets.",
+      "validation": "10 tests du panneau Compatibility et 11 tests des réglages SSH réussis. Clippy strict sur toutes les cibles et fonctionnalités, formatage et tests du rapport réussis.",
+      "remaining": "18 domaines attendent leur premier inventaire détaillé. Les cinq comparaisons visuelles appariées restent à réaliser."
     }
   ],
   "domains": [
@@ -126,7 +134,7 @@
       "evidence_source": "MIGRATION.md (historical claims; not current end-to-end certification)",
       "implementation_complete": false,
       "parity_verified": false,
-      "next_action": "Split into reference scenarios, inspect current implementation, run matching Rust/Vue acceptance; attach evidence."
+      "next_action": "Compare the 13 project journeys in docs/parity/PROJECTS.md, including startup restoration."
     },
     {
       "id": "P05",
@@ -170,7 +178,7 @@
       "evidence_source": "MIGRATION.md (historical claims; not current end-to-end certification)",
       "implementation_complete": false,
       "parity_verified": false,
-      "next_action": "Split into reference scenarios, inspect current implementation, run matching Rust/Vue acceptance; attach evidence."
+      "next_action": "Run the 13 Settings and connection scenarios documented in docs/parity/SSH.md and attach evidence per renderer."
     },
     {
       "id": "P09",
@@ -305,5 +313,240 @@
       "next_action": "Split into reference scenarios, inspect current implementation, run matching Rust/Vue acceptance; attach evidence."
     }
   ],
-  "scenarios": []
+  "scenarios": [
+    {
+      "id": "SSH-01",
+      "domain": "P08",
+      "scenario": "Open Settings > SSH with empty, loading, failed and populated target lists. Retry after a failure.",
+      "acceptance": "Compare all four visible states and enabled actions in both renderers. GPUI displays an inline add form while Vue opens a modal from Add.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-02",
+      "domain": "P08",
+      "scenario": "Add a manual host. Inspect defaults before typing.",
+      "acceptance": "Vue uses port 22, persistence enabled and daemon disabled. Rust daemon defaults enabled. Record the intentional product difference until resolved.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-03",
+      "domain": "P08",
+      "scenario": "Paste `ssh://deploy@server:2222` as the only field, then Tab. Try an invalid port and a bracketed IPv6 address.",
+      "acceptance": "The Rust model has reference vectors. GPUI selects structured parsing only if a profile or option exists. Verify field values on blur, error feedback, actual destination and saved record when every optional field is blank.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-04",
+      "domain": "P08",
+      "scenario": "Edit label, user, port, identity path with spaces, proxy and jump host. Reopen settings and inspect each field.",
+      "acceptance": "GPUI has a save/restore test. Compatibility at b565 exposes alias/folder and session switches. Capture actual keyboard/pointer input, both locales, collapsed and expanded views and small windows.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-05",
+      "domain": "P08",
+      "scenario": "Edit an imported alias with and without changing its resolved hostname. Remove the target, passively sync, then explicitly import.",
+      "acceptance": "Rust checks alias replacement and removed-alias retention. Compare import of a stanza with HostName/User/Port/IdentityFile to the resolved values actually shown. Verify explicit import restores a removed alias exactly once.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-06",
+      "domain": "P08",
+      "scenario": "Submit a duplicate endpoint, then test the 500th and 501st manual target in a disposable store.",
+      "acceptance": "Vue main add appends validated records up to 500. Rust rejects duplicate connection/folder pairs and permits 1000 entries. Verify through each Settings entry point and reconcile the differences.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-07",
+      "domain": "P08",
+      "scenario": "Focus host on open, cycle Tab/Shift+Tab, click backdrop with pristine and dirty forms, Escape and reopen.",
+      "acceptance": "Vue explicitly traps Tab and checks dirty state on backdrop. Compare both renderers, including a held Escape inside the Settings modal. Save errors should clear upon changing the offending field.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-08",
+      "domain": "P08",
+      "scenario": "Edit an existing row and inspect its label, endpoint and identity path, including two accounts on the same server.",
+      "acceptance": "Vue formats the subtitle as user@host:port with optional identity file. GPUI formats the label and folder. Capture both list and editing-chip display for each renderer.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-09",
+      "domain": "P08",
+      "scenario": "Run Test with a trusted host, unknown key, missing SSH executable and a timeout. Double-click Test, then change the target while the test is running.",
+      "acceptance": "Rust uses batch mode, host-key checking and connection-scoped completion. Verify success/error/timeout in the native desktop and that a stale result does not update another row.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-10",
+      "domain": "P08",
+      "scenario": "Open a terminal from a saved host, disconnect, then reconnect. Compare one-click disconnect vs confirmed removal and the temporary reconnect suppression.",
+      "acceptance": "Vue disconnect directly calls the service and records a 30-second grace period. Rust settings include confirmation for disconnect. Verify the effect of each action on panes, open files, metadata and reconnect, with two independent targets.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-11",
+      "domain": "P08",
+      "scenario": "Drop transport during a persistent terminal with output and an active remote process. Reconnect and inspect process identity, visible history and working directory.",
+      "acceptance": "Rust has transport-loss fixtures. Reproduce from the packaged desktop against a disposable SSH server and record observed behavior with persistence on and off.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-12",
+      "domain": "P08",
+      "scenario": "Open Files and terminal on two ports/users of one hostname. Save a file and check its local history, trust state and lease after reconnect.",
+      "acceptance": "Rust uses scoped connection identities and tests routing. Compare actual SFTP bytes, remote cwd, preview isolation and history after switching targets. Track filesystem-specific cases in the remote filesystem domain.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "SSH-13",
+      "domain": "P08",
+      "scenario": "Compare activity indicators while disconnected, connecting, connected, sleeping or failed. Trigger file-only and terminal-only activity and open the status-bar host menu.",
+      "acceptance": "Vue exposes live per-host state, dynamic connect verb and aggregate counts. Rust Compatibility can omit status when unauthenticated. Compare transitions, labels, available actions and stale-state behavior before certification.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/SSH.md"
+    },
+    {
+      "id": "P04-01",
+      "domain": "P04",
+      "scenario": "Open Add Project. Navigate choices using arrows and Enter. Escape in the host list first dismisses that list. Check English and French.",
+      "acceptance": "GPUI renders separate Local Folder, Clone Repo, New Project and SSH Remote tabs. Vue presents a host selector and actions. Capture both layouts, focus and accessible labels.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-02",
+      "domain": "P04",
+      "scenario": "Pick a regular folder or standalone repository. Cancel leaves the list unchanged. Reopen the same folder through an alias.",
+      "acceptance": "Rust Workspace::add_project canonicalizes existing directories and selects an existing path. Check sidebar selection, duplicate handling and persistence across restart, including case differences on Windows.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-03",
+      "domain": "P04",
+      "scenario": "Pick a drive root, system directory, home-directory collection, home itself, or link to one. Roots/system directories must be rejected before scanning and home needs confirmation.",
+      "acceptance": "The Rust store helper checks directory type and canonicalization. Verify all entry-point guards with a synthetic hierarchy. Inspect enumeration counts to detect scans before refusal.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-04",
+      "domain": "P04",
+      "scenario": "Pick a directory containing several repositories. Review discovered children, deselect one, import grouped or separately, clear selection to open as a folder. Cancel during scan and show partial results.",
+      "acceptance": "GPUI supports toggling nested repositories. Exercise progress, cancellation, group name and selection persistence, and exclude unrelated paths.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-05",
+      "domain": "P04",
+      "scenario": "Clone a repository into a chosen parent. Show progress, Back cancels, and failure leaves a retryable dialog. Create another project by name, preview the destination and handle unavailable Git.",
+      "acceptance": "GPUI clone and new-project tabs exist. Use a temporary local bare fixture, then an unavailable Git fixture. Check destination contents, selected project and incomplete-clone cleanup.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-06",
+      "domain": "P04",
+      "scenario": "Add a remote project. Select saved host or Add remote host. Connect, cancel sign-in, retry an error, browse home/parent/typed path, filter, choose only a directory.",
+      "acceptance": "GPUI SSH Remote tab has saved-host and folder controls. Compare host prompt, browsing and root identity. Reopen and verify that Files, Changes and terminal use the selected remote root.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-07",
+      "domain": "P04",
+      "scenario": "Rename a local/remote project in flat and grouped sidebars. Prepopulate the dialog, trim the name, reject empty, limit length to 80 and permit duplicate display names. Guest projects hide Rename.",
+      "acceptance": "Inspect project card menu and command palette in both Rust renderers. Verify identity, active pane, files and Git state survive renaming, cancel and restart.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-08",
+      "domain": "P04",
+      "scenario": "Change a project folder. Reject another local project’s directory and its canonical aliases, respect unsaved edits, preserve project identity on success.",
+      "acceptance": "Compare folder change from sidebar and command palette, including a guest project with a matching display name and a link to the home directory. Inspect persistence after restart.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-09",
+      "domain": "P04",
+      "scenario": "Start an asynchronous launch from project A then immediately switch to B. A receives the launch with its original cwd and host. Staying in A selects the new workspace.",
+      "acceptance": "Rust has project-scoped delayed preview/diff and browser selection tests. Exercise launch completion itself using a held synthetic worker, also when the origin disappears.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-10",
+      "domain": "P04",
+      "scenario": "Switch repeatedly between projects with different editors, tabs, active panes and browser downloads. Follow the switched project’s selected editor or first editor.",
+      "acceptance": "Existing Rust snapshot tests cover browser project selection, navigation isolation, dirty tabs and stale preview completions. Compare focus, scroll, active editor and project sidebar in actual windows.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-11",
+      "domain": "P04",
+      "scenario": "Restart with remembered local shell, sleeping agent and a live detached terminal. Check which panes start, reattach, or show sleeping/ended state; preserve identity, name, position and output.",
+      "acceptance": "Vue remotePaneRestore includes a local pane expected to start at once. Rust migration ledger specifies restore without automatic process starts. Resolve this explicit behavioral difference for each pane kind using process-count evidence.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-12",
+      "domain": "P04",
+      "scenario": "Restart with several panes on disconnected SSH host A. Preserve output while awaiting Connect. Failure keeps the pane available. Once A signs in via Files or another pane, start its waiting panes without affecting host B.",
+      "acceptance": "Rust tracks sessions, hosts and leases. Test the desktop sequence with an isolated SSH fixture, assert exactly-once launches after delayed auth and unchanged inactive project selection.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    },
+    {
+      "id": "P04-13",
+      "domain": "P04",
+      "scenario": "With project visibility filters already set, add a new project. Verify it becomes visible/checked immediately and verify selection after reload.",
+      "acceptance": "This is a user-required regression case. Record the exact filter surface and state separately from the active project and Live Share access rights.",
+      "implementation_complete": false,
+      "parity_verified": false,
+      "source": "docs/parity/PROJECTS.md"
+    }
+  ]
 }

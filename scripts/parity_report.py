@@ -45,10 +45,10 @@ def render(plan):
     verified = sum(row["parity_verified"] for row in domains)
     audited = sum(row["state"] != "audit_pending" for row in domains)
     esc = lambda value: html.escape(str(value))
-    state = lambda value: {"audit_pending": "À auditer", "todo": "À faire", "doing": "En cours", "done": "Terminé", "blocked": "Bloqué"}.get(value, value)
+    state = lambda value: {"audit_pending": "À auditer", "todo": "À faire", "doing": "En cours", "done": "Terminé", "blocked": "Bloqué", "delayed": "En retard"}.get(value, value)
     milestones = "".join(
         f'<tr><td>{esc(m["id"])}</td><td>{esc(m["target"] or "À estimer")}</td>'
-        f'<td>{esc(m["name"])}</td><td>{esc(state(m["state"]))}</td><td>{esc(m["exit"])}</td></tr>'
+        f'<td>{esc(m["name"])}</td><td>{esc(state(m["state"]))}</td><td>{esc(m["exit"])} {esc(m.get("checkpoint", ""))}</td></tr>'
         for m in plan["milestones"]
     )
     areas = "".join(
@@ -56,6 +56,11 @@ def render(plan):
         f'<td>{esc(d["acceptance"])}</td><td><details><summary>Évidence historique — à revalider</summary>'
         f'<p>{esc(d["historical_evidence"])}</p><p>{esc(d["evidence_source"])}</p></details>'
         f'<p>{esc(d["next_action"])}</p></td></tr>' for d in domains
+    )
+    scenario_rows = "".join(
+        f'<tr><td>{esc(item["id"])}</td><td>{esc(item["domain"])}</td>'
+        f'<td>{esc(item["scenario"])}</td><td>{esc(item["acceptance"])}</td></tr>'
+        for item in plan.get("scenarios", [])
     )
     reports = "".join(
         f'<article><h3>{esc(r["date"])} · {esc(r["build"])}</h3><p>{esc(r["completed"])}</p>'
@@ -87,6 +92,8 @@ table{{width:100%;border-collapse:collapse;margin:20px 0}}th,td{{padding:12px;te
 <h2>Travail en cours</h2><p>{esc(plan['current_work']['status'])}</p>
 <h2>Calendrier prévisionnel</h2><p>{esc(plan['schedule_note'])}</p>
 <div class="scroll"><table><thead><tr><th>Jalon</th><th>Cible</th><th>Livrable</th><th>État</th><th>Critère de sortie</th></tr></thead><tbody>{milestones}</tbody></table></div>
+<h2>Scénarios inventoriés ({len(plan.get("scenarios", []))})</h2>
+<div class="scroll"><table><thead><tr><th>ID</th><th>Domaine</th><th>Scénario</th><th>Vérification</th></tr></thead><tbody>{scenario_rows}</tbody></table></div>
 <h2>Rapports de livraison</h2>{reports}
 <h2>Processus et points de suivi</h2><ol>{steps}</ol><ul>{cadence}</ul>
 <h2>Inventaire initial — {len(domains)} domaines</h2>
