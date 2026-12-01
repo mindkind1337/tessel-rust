@@ -75,7 +75,30 @@ def await_state(probe, process, description):
     raise TimeoutError(description)
 
 
-def exercise(exe, profile):
+def fresh_workspace(hwnd, process, profile):
+    def workspace_ready():
+        try:
+            state = json.loads((profile / "workspace.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        sessions = state["sessions"]
+        return (
+            state.get("initial_workspace_name") in {"Workspace 1", "Espace de travail 1"}
+            and state["active_project"] is None
+            and len(sessions) == 6
+            and all(session["project"] is None for session in sessions)
+            and not state["panels"]["right_open"]
+        )
+
+    await_state(workspace_ready, process, "initializing the six-pane workspace")
+    await_state(lambda: is_maximized(hwnd), process, "opening maximized")
+    check(post_message(hwnd, 0x0112, 0xF020, 0))  # WM_SYSCOMMAND, SC_MINIMIZE
+    await_state(lambda: is_minimized(hwnd), process, "minimizing")
+    check(post_message(hwnd, 0x0112, 0xF120, 0))  # SC_RESTORE
+    await_state(lambda: is_visible(hwnd) and not is_minimized(hwnd), process, "restoring")
+
+
+def exercise(exe, profile, scenario=fresh_workspace):
     name = "TesselAcceptance-" + uuid.uuid4().hex
     desktop = check(create_desktop(name, None, None, 0, 0x01FF, None))
     process = ProcessInfo()
@@ -111,26 +134,7 @@ def exercise(exe, profile):
         window_class(hwnd, cls, len(cls))
         if cls.value != "Zed::Window":
             raise RuntimeError(f"Expected the primary GPUI window, found {cls.value!r}")
-        def workspace_ready():
-            try:
-                state = json.loads((profile / "workspace.json").read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                return False
-            sessions = state["sessions"]
-            return (
-                state.get("initial_workspace_name") in {"Workspace 1", "Espace de travail 1"}
-                and state["active_project"] is None
-                and len(sessions) == 6
-                and all(session["project"] is None for session in sessions)
-                and not state["panels"]["right_open"]
-            )
-
-        await_state(workspace_ready, process.process, "initializing the six-pane workspace")
-        await_state(lambda: is_maximized(hwnd), process.process, "opening maximized")
-        check(post_message(hwnd, 0x0112, 0xF020, 0))  # WM_SYSCOMMAND, SC_MINIMIZE
-        await_state(lambda: is_minimized(hwnd), process.process, "minimizing")
-        check(post_message(hwnd, 0x0112, 0xF120, 0))  # SC_RESTORE
-        await_state(lambda: is_visible(hwnd) and not is_minimized(hwnd), process.process, "restoring")
+        scenario(hwnd, process.process, profile)
         # Direct the Alt+F4 messages only to this window on the isolated desktop.
         check(post_message(hwnd, 0x0104, 0x73, 0x203E0001))  # WM_SYSKEYDOWN
         check(post_message(hwnd, 0x0105, 0x73, 0xE03E0001))  # WM_SYSKEYUP

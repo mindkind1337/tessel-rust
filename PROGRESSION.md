@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 227/272 (83.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 229/274 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 14/203 (6.9%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Restaurer les paramètres libère les tests SSH en cours. Le même profil peut immédiatement lancer un nouveau test.
+Le parcours de réveil SSH est vérifié sur le paquet Windows b610 avec et sans persistance. Le relevé des doublons et de la limite de 500 profils SSH concorde avec les tests Vue et Rust.
 
-Le test de régression lance une vérification, restaure les paramètres, puis fait arriver une erreur de l’ancien test et un succès du nouveau. Le paquet GitHub b607 a aussi été ouvert, réduit, restauré et fermé sur un bureau Windows isolé après vérification des sommes SHA-256.
+Trois répétitions dans chaque mode. Un serveur TCP local observe le début du protocole SSH après le clic dans le terminal restauré. Après la fermeture avant authentification, aucune nouvelle connexion dans les trois secondes observées.
 
 ## Travail ouvert
 
