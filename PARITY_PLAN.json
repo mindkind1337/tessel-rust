@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "d4db828",
+  "last_verified_rust_commit": "ad9f896",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -392,6 +392,13 @@
       "completed": "Les liens des paragraphes, titres et listes ODT sont activables dans les deux interfaces Rust. Le navigateur choisi ouvre les liens Web des documents locaux.",
       "validation": "Le clic sur le lien du même ODT a été testé dans Vue, GPUI et Compatibilité. Les tests supplémentaires couvrent les libellés accentués, les liens de courrier et les destinations locales refusées.",
       "remaining": "La mise en forme et les liens Word du scénario P15-04 restent à vérifier, ainsi que les autres parcours ouverts."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b616",
+      "completed": "Les liens Word externes conservent leur adresse et leur libellé, même lorsque le texte est réparti entre plusieurs fragments. Le retour à la ligne et le trait d’union insécable de Word sont conservés.",
+      "validation": "Comparaison sur le même DOCX dans Vue et Rust. Le test GPUI vérifie l’adresse après un clic. Les destinations locales et les références manquantes restent du texte.",
+      "remaining": "Le scénario Word reste ouvert pour la comparaison de mise en forme, notamment le gras et l’italique."
     }
   ],
   "domains": [
@@ -1166,7 +1173,13 @@
       "acceptance": "Comparer les niveaux, styles gras et italiques, sauts de ligne et cellules. Tester un lien Web et un lien fichier rendu en texte.",
       "implementation_complete": false,
       "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_word_links.spec.js",
+        "src/office/tests.rs::word_links_preserve_run_ranges_and_only_route_external_web_destinations",
+        "src/office/tests.rs::word_click_opens_target_in_gpui_browser"
+      ]
     },
     {
       "id": "P15-05",

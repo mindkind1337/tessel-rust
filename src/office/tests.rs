@@ -180,6 +180,18 @@ fn odt_text_preview_preserves_structure_and_reports_empty_documents() {
 }
 
 #[test]
+fn word_links_preserve_run_ranges_and_only_route_external_web_destinations() {
+    let bytes = include_bytes!("../../tests/fixtures/docx/links.docx");
+    let book = parse::parse(bytes, "docx").unwrap();
+    let ps = &book.sections[0].paragraphs;
+    assert_eq!(ps[0].text, "Tessel Docs — Local / Missing");
+    assert_eq!(ps[0].links.len(), 1);
+    let link = &ps[0].links[0];
+    assert_eq!(&ps[0].text[link.range.clone()], "Tessel Docs");
+    assert_eq!(link.target, "https://example.org/manual?a=1&b=2");
+    assert_eq!(ps[1].text, "A‑B\nC");
+}
+#[test]
 fn odt_links_preserve_utf8_offsets_and_block_local_destinations() {
     let xml = r#"<office:document xmlns:office="urn:o" xmlns:text="urn:t" xmlns:xlink="urn:x"><text:p>été <text:a xlink:href="mailto:test@example.org"><text:span>écrire</text:span></text:a> et <text:a xlink:href="file:///private">local</text:a></text:p></office:document>"#;
     let mut book = parse::parse(&archive(&[("content.xml", xml)]), "odt").unwrap();
@@ -196,12 +208,40 @@ fn odt_links_preserve_utf8_offsets_and_block_local_destinations() {
 #[cfg(all(feature = "visual-test", windows))]
 #[gpui::test]
 fn odt_click_opens_target_in_gpui_browser(cx: &mut gpui::TestAppContext) {
+    check_office_link_click(
+        cx,
+        "odt",
+        include_bytes!("../../tests/fixtures/odt/structured.odt"),
+        "office-linked-paragraph-4",
+        "https://example.org/",
+    );
+}
+
+#[cfg(all(feature = "visual-test", windows))]
+#[gpui::test]
+fn word_click_opens_target_in_gpui_browser(cx: &mut gpui::TestAppContext) {
+    check_office_link_click(
+        cx,
+        "docx",
+        include_bytes!("../../tests/fixtures/docx/links.docx"),
+        "office-linked-paragraph-0",
+        "https://example.org/manual?a=1&b=2",
+    );
+}
+
+#[cfg(all(feature = "visual-test", windows))]
+fn check_office_link_click(
+    cx: &mut gpui::TestAppContext,
+    extension: &str,
+    bytes: &[u8],
+    selector: &'static str,
+    target: &str,
+) {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("structured.odt");
-    let bytes = include_bytes!("../../tests/fixtures/odt/structured.odt");
+    let path = dir.path().join(format!("document.{extension}"));
     std::fs::write(&path, bytes).unwrap();
     let mut doc = crate::files::Document::open(dir.path(), &path).unwrap();
-    doc.office.as_mut().unwrap().book = Some(parse::parse(bytes, "odt").unwrap());
+    doc.office.as_mut().unwrap().book = Some(parse::parse(bytes, extension).unwrap());
     let window = cx.add_window(|_, cx| {
         let mut root =
             crate::gpui_ui::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
@@ -210,7 +250,7 @@ fn odt_click_opens_target_in_gpui_browser(cx: &mut gpui::TestAppContext) {
     });
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
-    let bounds = visual.debug_bounds("office-linked-paragraph-4").unwrap();
+    let bounds = visual.debug_bounds(selector).unwrap();
     let click = gpui::point(bounds.left() + gpui::px(6.), bounds.center().y);
     visual.simulate_click(click, Default::default());
     cx.refresh().unwrap();
@@ -218,7 +258,7 @@ fn odt_click_opens_target_in_gpui_browser(cx: &mut gpui::TestAppContext) {
         .update(cx, |root, _, _| {
             assert_eq!(
                 root.app.gpui_browser_address().map(|(_, address)| address),
-                Some("https://example.org/")
+                Some(target)
             );
         })
         .unwrap();

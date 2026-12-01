@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
     "To do": 6,
-    "Doing": 22,
+    "Doing": 23,
     "Review": 17,
-    "Done": 233
+    "Done": 234
   },
   "open": [
     {
@@ -147,6 +147,11 @@
       "state": "Doing",
       "id": "task-212-935354",
       "title": "Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-224-745092",
+      "title": "Porter le gras, l’italique et le soulignement Word et comparer le DOCX structuré dans les deux interfaces (P15-04)"
     },
     {
       "state": "Review",

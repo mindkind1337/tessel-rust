@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 233/278 (83.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 234/280 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 17/203 (8.4%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les liens des paragraphes, titres et listes ODT sont activables dans les deux interfaces Rust. Le navigateur choisi ouvre les liens Web des documents locaux.
+Les liens Word externes conservent leur adresse et leur libellé, même lorsque le texte est réparti entre plusieurs fragments. Le retour à la ligne et le trait d’union insécable de Word sont conservés.
 
-Le clic sur le lien du même ODT a été testé dans Vue, GPUI et Compatibilité. Les tests supplémentaires couvrent les libellés accentués, les liens de courrier et les destinations locales refusées.
+Comparaison sur le même DOCX dans Vue et Rust. Le test GPUI vérifie l’adresse après un clic. Les destinations locales et les références manquantes restent du texte.
 
 ## Travail ouvert
 
-45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+46 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -63,6 +63,7 @@ Le clic sur le lien du même ODT a été testé dans Vue, GPUI et Compatibilité
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
+| task-224-745092 | Porter le gras, l’italique et le soulignement Word et comparer le DOCX structuré dans les deux interfaces (P15-04) | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

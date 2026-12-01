@@ -127,12 +127,42 @@ fn word_headings(source: &str) -> Result<HashMap<String, u8>, String> {
     }
     Ok(styles)
 }
+fn relationship_targets(
+    zip: &mut zip::ZipArchive<Cursor<&[u8]>>,
+    part: &str,
+    external: bool,
+) -> Result<HashMap<String, String>, String> {
+    let mut targets = HashMap::new();
+    if !zip.file_names().any(|name| name.is_ok_and(|n| n == part)) {
+        return Ok(targets);
+    }
+    let source = xml(zip, part)?;
+    let mut reader = Xml::from_str(&source);
+    loop {
+        match reader
+            .read_event()
+            .map_err(|_| "Invalid Office relationships")?
+        {
+            Event::Empty(e) | Event::Start(e) if e.local_name().as_ref() == "Relationship" => {
+                if (attribute(&e, "TargetMode").as_deref() == Some("External")) == external
+                    && let (Some(id), Some(target)) = (attribute(&e, "Id"), attribute(&e, "Target"))
+                    && (!external || super::allowed_link(&target))
+                {
+                    targets.insert(id, target);
+                }
+            }
+            Event::Eof => return Ok(targets),
+            _ => {}
+        }
+    }
+}
 fn text_page(
     source: &str,
     title: String,
     odf: bool,
     styles: &HashMap<String, u8>,
     document: bool,
+    word_links: &HashMap<String, String>,
 ) -> Result<Section, String> {
     let mut reader = Xml::from_str(source);
     let mut text = String::new();
@@ -198,6 +228,11 @@ fn text_page(
                         .filter(|target| super::allowed_link(target))
                         .map(|target| (text.len(), target));
                 }
+                if document && !odf && table_depth == 0 && n == "w:hyperlink" && !empty {
+                    pending_link = attribute(&e, "r:id")
+                        .and_then(|id| word_links.get(&id))
+                        .map(|target| (text.len(), target.clone()));
+                }
                 if odf && n == "text:list" && !empty {
                     odf_depth = odf_depth.saturating_add(1);
                 }
@@ -259,9 +294,13 @@ fn text_page(
                     text.push('\t');
                     total += 1;
                 }
-                if matches!(n, "w:br" | "a:br" | "text:line-break") {
+                if matches!(n, "w:br" | "w:cr" | "a:br" | "text:line-break") {
                     text.push('\n');
                     total += 1;
+                }
+                if n == "w:noBreakHyphen" {
+                    text.push('‑');
+                    total += '‑'.len_utf8();
                 }
                 if n == "text:s" {
                     let count = attribute(&e, "text:c")
@@ -275,10 +314,11 @@ fn text_page(
             Event::End(e) => {
                 let n = e.name();
                 let n = n.as_ref();
-                if n == "text:a"
+                if matches!(n, "text:a" | "w:hyperlink")
                     && let Some((start, target)) = pending_link.take()
                     && start < text.len()
                 {
+                    total += target.len();
                     links.push(super::TextLink {
                         range: start..text.len(),
                         target,
@@ -522,6 +562,11 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
         } else {
             HashMap::new()
         };
+        let word_links = if extension == "docx" {
+            relationship_targets(&mut zip, "word/_rels/document.xml.rels", true)?
+        } else {
+            HashMap::new()
+        };
         match extension {
             "docx" => book.sections.push(text_page(
                 &xml(&mut zip, "word/document.xml")?,
@@ -529,6 +574,7 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
                 false,
                 &styles,
                 true,
+                &word_links,
             )?),
             "odt" => book.sections.push(text_page(
                 &xml(&mut zip, "content.xml")?,
@@ -536,39 +582,11 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
                 true,
                 &styles,
                 true,
+                &word_links,
             )?),
             "pptx" => {
-                let rels_path = "ppt/_rels/presentation.xml.rels";
-                let relationships = if zip
-                    .file_names()
-                    .any(|name| name.is_ok_and(|n| n == rels_path))
-                {
-                    xml(&mut zip, rels_path)?
-                } else {
-                    String::new()
-                };
-                let mut reader = Xml::from_str(&relationships);
-                let mut targets = HashMap::new();
-                loop {
-                    match reader
-                        .read_event()
-                        .map_err(|_| "Invalid slide relationships")?
-                    {
-                        Event::Empty(e) | Event::Start(e)
-                            if e.local_name().as_ref() == "Relationship" =>
-                        {
-                            if attribute(&e, "TargetMode").as_deref() != Some("External")
-                                && let (Some(id), Some(target)) =
-                                    (attribute(&e, "Id"), attribute(&e, "Target"))
-                            {
-                                targets.insert(id, target);
-                            }
-                        }
-                        Event::DocType(_) => return Err("DTD refused".into()),
-                        Event::Eof => break,
-                        _ => {}
-                    }
-                }
+                let targets =
+                    relationship_targets(&mut zip, "ppt/_rels/presentation.xml.rels", false)?;
                 let presentation = xml(&mut zip, "ppt/presentation.xml")?;
                 let mut reader = Xml::from_str(&presentation);
                 loop {
@@ -599,6 +617,7 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
                                 false,
                                 &styles,
                                 false,
+                                &word_links,
                             )?);
                         }
                         Event::DocType(_) => return Err("DTD refused".into()),
@@ -627,8 +646,14 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
                         Event::Empty(e) if e.name().as_ref() == "draw:page" => {
                             let title = attribute(&e, "draw:name")
                                 .unwrap_or_else(|| format!("Slide {}", book.sections.len() + 1));
-                            book.sections
-                                .push(text_page("", title, true, &styles, false)?);
+                            book.sections.push(text_page(
+                                "",
+                                title,
+                                true,
+                                &styles,
+                                false,
+                                &word_links,
+                            )?);
                         }
                         Event::Start(e) if e.name().as_ref() == "draw:page" => {
                             start = Some(offset);
@@ -644,6 +669,7 @@ pub(super) fn parse(bytes: &[u8], extension: &str) -> Result<Book, String> {
                                     true,
                                     &styles,
                                     false,
+                                    &word_links,
                                 )?);
                             }
                         }
