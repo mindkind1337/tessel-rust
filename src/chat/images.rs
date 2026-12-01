@@ -223,7 +223,7 @@ pub(crate) fn show_chips(ui: &mut egui::Ui, images: &[Chip]) -> Option<Action> {
 }
 
 impl Gallery {
-    pub fn record(&mut self, position: Row, content: &Value, local_paths: bool) {
+    pub fn record(&mut self, position: Row, content: &Value, cwd: Option<&std::path::Path>) {
         let Some(parts) = content.as_array() else {
             return;
         };
@@ -251,9 +251,12 @@ impl Gallery {
                 })
                 .map(Arc::<str>::from);
             self.retained_bytes += data.as_ref().map_or(0, |d| d.len());
-            let local_path = if data.is_none() && local_paths && part["remote"] != true {
+            let local_path = if data.is_none()
+                && part["remote"] != true
+                && let Some(cwd) = cwd
+            {
                 url.or_else(|| part["path"].as_str())
-                    .and_then(super::local_image::path)
+                    .and_then(|value| super::local_image::path(value, cwd))
             } else {
                 None
             };
@@ -388,11 +391,16 @@ impl Gallery {
                 serde_json::json!({"type":"image","url":url,"path":source_name.unwrap_or(&name)}),
             );
         }
-        self.record(position, &Value::Array(normalized), false);
+        self.record(position, &Value::Array(normalized), None);
         skipped
     }
 
-    pub fn record_codex(&mut self, row: Row, tool: &CodexImages<'_>) -> usize {
+    pub fn record_codex(
+        &mut self,
+        row: Row,
+        tool: &CodexImages<'_>,
+        cwd: Option<&std::path::Path>,
+    ) -> usize {
         match tool {
             CodexImages::Mcp(parts) => self.record_blocks(row, parts),
             CodexImages::Dynamic(parts) => self.record_inline(
@@ -415,7 +423,7 @@ impl Gallery {
                 self.record(
                     row,
                     &serde_json::json!([{"type":"localImage","path":path}]),
-                    !remote,
+                    cwd.filter(|_| !remote),
                 );
                 0
             }

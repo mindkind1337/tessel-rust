@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 249/297 (83.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 250/299 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Ouverture des images depuis le panneau Fichiers SSH dans GPUI et Compatibilité. La visionneuse utilise les pixels déjà reçus et conserve le fichier ouvert après Échap.
+Les pièces jointes et résultats d’outil Codex peuvent ouvrir une image par chemin relatif au dossier de la conversation. Les liens de fichier encodés sont pris en charge.
 
-Panneau SFTP alimenté par une image synthétique. Clic gauche et clic droit vérifiés dans les deux interfaces. Test GPUI de la taille réelle, du retour au même aperçu et du téléchargement. Comparaison du portrait avec la visionneuse Vue dans Chromium.
+Comparaison avec le résolveur Vue sur un chemin relatif, un lien encodé et des sources exclues. Tests du chat avec des historiques locaux et distants, des résultats en direct et la conservation des octets originaux.
 
 ## Travail ouvert
 
-48 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+49 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,6 +42,7 @@ Panneau SFTP alimenté par une image synthétique. Clic gauche et clic droit vé
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
+| task-264-257532 | P04-06 — conserver l’identité du projet SSH et le dossier choisi depuis Ajouter un projet pour les fichiers, le terminal et le chat | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

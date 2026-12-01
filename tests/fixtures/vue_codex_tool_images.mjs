@@ -53,3 +53,16 @@ try {
 } finally {
   await rm(dir,{recursive:true,force:true})
 }
+
+
+// Vue supplies the worktree of this conversation when resolving relative image paths.
+const {localImageTarget} = await import(new URL('../../renderer/src/components/chat/orca/native-chat-local-image-src.js', reference))
+const ctx = {worktreePath: '/workspace/conversation'}
+for (const name of ['./images/my picture.gif', 'images\\my picture.gif', '#orca-native-chat-file=images%2Fmy%20picture.gif']) {
+  assert.equal(localImageTarget(name, ctx), '/workspace/conversation/images/my picture.gif')
+}
+for (const name of ['../outside.png', 'ssh://host/path.png', 'https://example.invalid/x.png', '#fragment.gif']) {
+  assert.equal(localImageTarget(name, ctx), null)
+}
+assert.equal(localImageTarget('images/shot.png', ctx, {localFiles:false}), null)
+console.log('Vue conversation folder, encoded image link and excluded sources verified.')

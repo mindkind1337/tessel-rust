@@ -431,9 +431,12 @@ impl Chat {
         &mut self,
         row: images::Row,
         tool: &images::CodexImages<'_>,
+        local: bool,
         text: &mut String,
     ) {
-        let skipped = self.gallery.record_codex(row, tool);
+        let skipped = self
+            .gallery
+            .record_codex(row, tool, local.then_some(self.cwd.as_path()));
         if skipped > 0 {
             if !text.is_empty() {
                 text.push('\n');
@@ -519,10 +522,11 @@ impl Chat {
                     self.gallery.record(
                         row,
                         &item["content"],
-                        item["remote"] != true && entry["remote"] != true,
+                        (item["remote"] != true && entry["remote"] != true)
+                            .then_some(self.cwd.as_path()),
                     );
                 } else if let Some(tool) = &tool {
-                    self.record_tool_images(row, tool, &mut text);
+                    self.record_tool_images(row, tool, entry["remote"] != true, &mut text);
                 }
                 self.history.push_front((role.into(), text));
             }
@@ -963,7 +967,7 @@ impl Chat {
                                 let mut caption = bounded_text(tool.caption(item), 64 * 1024);
                                 let row =
                                     images::Row::Live(self.first_live + self.transcript.len());
-                                self.record_tool_images(row, tool, &mut caption);
+                                self.record_tool_images(row, tool, true, &mut caption);
                                 caption
                             } else {
                                 serde_json::to_string_pretty(item).unwrap_or_default()
@@ -2058,11 +2062,11 @@ mod tests {
         let url = url::Url::from_file_path(&file).unwrap().to_string();
         let mut chat = Chat::new(1, dir.path().into());
         chat.hydrate_history(&json!({"data":[{"item":{"type":"userMessage","id":"msg","content":[
-            {"type":"input_image","image_url":{"url":url}},{"type":"localImage","path":file,"remote":true},{"type":"localImage","path":"missing.gif"}
+            {"type":"input_image","image_url":{"url":url}},{"type":"localImage","path":file,"remote":true},{"type":"localImage","path":"missing.gif"},{"type":"localImage","path":"./my picture.gif"}
         ]}}]}));
         chat.thread_id = Some("owner".into());
         chat.turn = Some("turn".into());
-        chat.frame(json!({"method":"item/completed","params":{"threadId":"owner","turnId":"turn","item":{"id":"view","type":"imageView","path":file}}}));
+        chat.frame(json!({"method":"item/completed","params":{"threadId":"owner","turnId":"turn","item":{"id":"view","type":"imageView","path":"my picture.gif"}}}));
         let until = Instant::now() + Duration::from_secs(5);
         loop {
             chat.poll();
@@ -2070,14 +2074,23 @@ mod tests {
             if state.images[&1][0].thumbnail.is_some() {
                 assert_eq!(state.images[&0][0].label, "my picture.gif");
                 assert_eq!(state.images[&0][0].thumbnail.as_ref().unwrap().size, [1, 1]);
-                assert!(state.images[&0].iter().skip(1).all(|chip| !chip.available));
+                assert!(state.images[&0][1..3].iter().all(|chip| !chip.available));
+                assert_eq!(state.images[&0][3].thumbnail.as_ref().unwrap().size, [1, 1]);
                 break;
             }
             assert!(Instant::now() < until);
             thread::sleep(Duration::from_millis(2));
         }
+        chat.hydrate_history(&json!({"data":[{"remote":true,"item":{"type":"imageView","id":"foreign","path":"my picture.gif"}}]}));
+        chat.frame(json!({"method":"item/completed","params":{"threadId":"owner","turnId":"turn","item":{"id":"after-foreign","type":"imageGeneration","savedPath":"my picture.gif"}}}));
+        while chat.gpui_snapshot().images[&3][0].thumbnail.is_none() {
+            assert!(Instant::now() < until);
+            chat.poll();
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert!(!chat.gpui_snapshot().images[&0][0].available);
         std::fs::write(&file, b"changed after thumbnail").unwrap();
-        let id = chat.gpui_snapshot().images[&1][0].id;
+        let id = chat.gpui_snapshot().images[&2][0].id;
         chat.gallery.apply(images::Action::Open(id));
         loop {
             chat.poll();

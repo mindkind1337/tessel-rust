@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 7,
+    "To do": 8,
     "Doing": 24,
     "Review": 17,
-    "Done": 249
+    "Done": 250
   },
   "open": [
     {
@@ -42,6 +42,11 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
+    },
+    {
+      "state": "To do",
+      "id": "task-264-257532",
+      "title": "P04-06 — conserver l’identité du projet SSH et le dossier choisi depuis Ajouter un projet pour les fichiers, le terminal et le chat"
     },
     {
       "state": "Doing",
