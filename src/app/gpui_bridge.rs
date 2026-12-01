@@ -7944,7 +7944,16 @@ impl Tessel {
                     folder: self.gpui_extra.new_ssh_folder.trim().to_owned(),
                     ..expected.map(|(_, host)| host.clone()).unwrap_or_default()
                 };
-                if host.profile.is_some() || self.gpui_extra.ssh_profile_draft.has_options() {
+                let endpoint = crate::ssh_profile::parse_input(&host.alias);
+                let explicit_endpoint = host
+                    .alias
+                    .get(..6)
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ssh://"))
+                    || endpoint.is_some_and(|parsed| parsed.port.is_some() || parsed.invalid_port);
+                if explicit_endpoint
+                    || host.profile.is_some()
+                    || self.gpui_extra.ssh_profile_draft.has_options()
+                {
                     let mut draft = self.gpui_extra.ssh_profile_draft.clone();
                     draft.host.clone_from(&host.alias);
                     let unchanged = host.profile.as_deref().is_some_and(|profile| {
@@ -11793,6 +11802,19 @@ mod panel_snapshot_tests {
         let app = Tessel::new_for_gpui_in_dir(Some(state), false, || {});
         assert_eq!(app.state.hosts[0].folder, "/new");
         assert_eq!(app.state.hosts[0].profile, original.profile);
+    }
+
+    #[test]
+    fn ssh_settings_pasted_url_uses_its_user_and_port_without_extra_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        app.apply_gpui_action(GpuiAction::SetSshDraft {
+            alias: "ssh://deploy@server:2222".into(),
+            folder: String::new(),
+        });
+        app.apply_gpui_action(GpuiAction::SaveSshHostFromDraft);
+        let args = app.state.hosts[0].connection_args().unwrap();
+        assert_eq!(args, ["-p", "2222", "-l", "deploy", "--", "server"]);
     }
 
     #[test]

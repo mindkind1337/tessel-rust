@@ -446,3 +446,7 @@ The GPUI Settings form now exposes label, username, port, identity file, proxy c
 ### Current project tracking
 
 `PARITY_PLAN.json` and generated `PARITY_REPORT.html` track dated milestones and evidence gates against Vue `36f02babd0c4b948ec04caf279cc704101472418`. The historical baseline references above remain useful provenance, not a current completion claim. The initial 20 domains must be expanded into a complete scenario inventory before computing global completion.
+
+### SSH settings checkpoint, 2026-11-30
+
+Both renderers now expose structured SSH fields. The Compatibility pointer/keyboard fixture pastes an SSH URI and saves a jump host through Advanced. GPUI also parses explicit ports when the optional fields are blank. The [SSH inventory](docs/parity/SSH.md) records the published b565 baseline. On-blur normalization, matched captures and desktop-to-server acceptance remain open. See the [project scenarios](docs/parity/PROJECTS.md) and [visual acceptance plan](docs/parity/VISUAL_ACCEPTANCE.md) for their respective checks.

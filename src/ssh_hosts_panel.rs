@@ -7,7 +7,7 @@
 //!   Copyright (c) 2026 Lovecast Inc. — see `THIRD_PARTY_NOTICES.md`), with vector icon
 //!   geometries from `crate::icons` and `lucide-vue-next` (`v0.577.0`, ISC / Feather MIT).
 //! - Renders ONLY controls backed by [`SshHostsCapabilities`] and ONLY form fields persisted
-//!   by native [`SshHostSpec`] (`alias` and optional remote `folder`), with an honest OpenSSH
+//!   by native [`SshHostSpec`] (profile, folder and session options), with an OpenSSH
 //!   callout (`Uses OpenSSH and your SSH config...`).
 //! - Never renders unobserved connection status dots when [`SshHostRow::status`] is `None`.
 //! - Consumes `Escape` when its inner Add/Edit form or Remove confirmation dialog is open
@@ -24,6 +24,7 @@ use eframe::egui::{
 };
 
 use crate::icons::{self, Icon};
+use crate::ssh_profile::{Draft, Field};
 
 /// Maximum number of saved SSH host entries (`workspace::Workspace::validate`).
 pub const MAX_SSH_HOSTS: usize = 1000;
@@ -61,6 +62,14 @@ impl Default for SshHostSpec {
 }
 
 impl SshHostSpec {
+    fn display_label(&self) -> &str {
+        self.profile
+            .as_ref()
+            .map(|p| p.label.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&self.alias)
+    }
+
     /// Creates an [`SshHostSpec`] from raw `alias` and `folder` strings without mutating them.
     #[must_use]
     pub fn new(alias: impl Into<String>, folder: impl Into<String>) -> Self {
@@ -403,6 +412,7 @@ pub fn validate_ssh_host_draft(
 
     let is_duplicate = existing.iter().enumerate().any(|(idx, item)| {
         Some(idx) != editing_index
+            && item.profile.is_none()
             && clean_ssh_alias(&item.alias) == alias
             && clean_remote_folder(&item.folder) == folder
     });
@@ -415,6 +425,7 @@ pub fn validate_ssh_host_draft(
 
 #[derive(Clone, Debug)]
 struct FormState {
+    profile: Draft,
     original: Option<(usize, SshHostSpec)>,
     alias: String,
     folder: String,
@@ -472,6 +483,7 @@ impl SshHostsPanel {
     pub fn open_add(&mut self) {
         self.pending_remove = None;
         self.form = Some(FormState {
+            profile: Draft::default(),
             original: None,
             alias: String::new(),
             folder: String::new(),
@@ -491,11 +503,24 @@ impl SshHostsPanel {
         self.selected_index = index;
         let persistent = host.persistent_sessions != Some(false);
         self.form = Some(FormState {
-            alias: host.alias.clone(),
+            profile: host
+                .profile
+                .as_deref()
+                .map(Draft::from_profile)
+                .unwrap_or_default(),
+            alias: host
+                .profile
+                .as_ref()
+                .map_or_else(|| host.alias.clone(), |p| p.host.clone()),
             folder: host.folder.clone(),
             persistent_sessions: persistent,
             host_daemon: host.host_daemon,
-            advanced_open: !persistent || !host.host_daemon,
+            advanced_open: !persistent
+                || !host.host_daemon
+                || host
+                    .profile
+                    .as_ref()
+                    .is_some_and(|p| !p.jump_host.is_empty() || !p.proxy_command.is_empty()),
             original: Some((index, host)),
             error: String::new(),
             focus_alias_on_open: true,
@@ -523,6 +548,7 @@ impl SshHostsPanel {
         } else {
             self.pending_remove = None;
             self.form = Some(FormState {
+                profile: Draft::default(),
                 original: None,
                 alias: String::new(),
                 folder: String::new(),
@@ -1094,6 +1120,46 @@ impl SshHostsPanel {
         emitted
     }
 
+    fn profile_fields(
+        ui: &mut egui::Ui,
+        form: &mut FormState,
+        fields: &[Field],
+        french: bool,
+        blocked: bool,
+        width: f32,
+    ) -> bool {
+        let mut focused = false;
+        for pair in fields.chunks(2) {
+            ui.columns(pair.len(), |columns| {
+                for (ui, &field) in columns.iter_mut().zip(pair) {
+                    let field_width = ui.available_width().min(width);
+                    render_field_label(ui, field_width, field.label(french));
+                    let mut value = form.profile.field(field).to_owned();
+                    let response = ui.add_sized(
+                        [field_width, 28.0],
+                        egui::TextEdit::singleline(&mut value)
+                            .interactive(!blocked)
+                            .id(ui.id().with(field)),
+                    );
+                    response.widget_info(|| {
+                        WidgetInfo::labeled(
+                            WidgetType::TextEdit,
+                            ui.is_enabled(),
+                            field.label(french),
+                        )
+                    });
+                    if response.changed() {
+                        form.profile.set_field(field, value);
+                        form.error.clear();
+                    }
+                    focused |= response.has_focus() || response.lost_focus();
+                }
+            });
+            ui.add_space(4.0);
+        }
+        focused
+    }
+
     fn render_form_dialog(
         &mut self,
         ui: &mut egui::Ui,
@@ -1246,6 +1312,19 @@ impl SshHostsPanel {
 
                                 ui.add_space(12.0_f32);
 
+                                let mut profile_focus = Self::profile_fields(
+                                    ui,
+                                    form,
+                                    &[
+                                        Field::Label,
+                                        Field::Username,
+                                        Field::Port,
+                                        Field::IdentityFile,
+                                    ],
+                                    input.french,
+                                    interaction_blocked,
+                                    inner_w,
+                                );
                                 // Field 2: Remote folder (optional)
                                 render_field_label(ui, inner_w, folder_field_label(input.french));
                                 ui.add_space(6.0_f32);
@@ -1272,7 +1351,11 @@ impl SshHostsPanel {
                                 let adv_label = if input.french { "Avancé" } else { "Advanced" };
                                 let adv_header = format!(
                                     "{} {adv_label}",
-                                    if form.advanced_open { "▾" } else { "▸" }
+                                    if form.advanced_open {
+                                        "▾"
+                                    } else {
+                                        "▸"
+                                    }
                                 );
                                 if ui
                                     .add_enabled(
@@ -1284,6 +1367,14 @@ impl SshHostsPanel {
                                     form.advanced_open = !form.advanced_open;
                                 }
                                 if form.advanced_open {
+                                    profile_focus |= Self::profile_fields(
+                                        ui,
+                                        form,
+                                        &[Field::ProxyCommand, Field::JumpHost],
+                                        input.french,
+                                        interaction_blocked,
+                                        inner_w,
+                                    );
                                     ui.add_space(6.0_f32);
                                     ui.add_enabled(
                                         !interaction_blocked,
@@ -1318,7 +1409,8 @@ impl SshHostsPanel {
                                 }
 
                                 // Submit on fresh Enter inside either field (with held-key anti-repeat).
-                                let field_focused = alias_resp.has_focus()
+                                let field_focused = profile_focus
+                                    || alias_resp.has_focus()
                                     || folder_resp.has_focus()
                                     || alias_resp.lost_focus()
                                     || folder_resp.lost_focus();
@@ -1480,33 +1572,51 @@ impl SshHostsPanel {
                 return None;
             }
 
-            match validate_ssh_host_draft(&form.alias, &form.folder, &existing, editing_index) {
-                Ok(mut replacement) => {
-                    replacement.persistent_sessions = if form.persistent_sessions {
-                        None
+            let previous = form
+                .original
+                .as_ref()
+                .and_then(|(_, h)| h.profile.as_deref());
+            form.profile.host.clone_from(&form.alias);
+            let pasted_endpoint = form.alias.contains("://") || form.alias.contains(':');
+            let candidate = if previous.is_some() || form.profile.has_options() || pasted_endpoint {
+                let profile =
+                    if let Some(p) = previous.filter(|p| Draft::from_profile(p) == form.profile) {
+                        p.clone()
                     } else {
-                        Some(false)
-                    };
-                    replacement.host_daemon = form.host_daemon;
-                    if let Some((_, original)) = &form.original {
-                        replacement.profile = original.profile.clone();
-                        if replacement.alias != original.alias
-                            && let Some(profile) = &original.profile
-                        {
-                            let mut draft = crate::ssh_profile::Draft::from_profile(profile);
-                            draft.host.clone_from(&replacement.alias);
-                            match draft.profile() {
-                                Ok(profile) => {
-                                    replacement.alias.clone_from(&profile.config_host);
-                                    replacement.profile = Some(Box::new(profile));
-                                }
-                                Err(error) => {
-                                    form.error = error.code().into();
-                                    return None;
-                                }
+                        match form.profile.profile() {
+                            Ok(p) => p,
+                            Err(e) => {
+                                form.error = e.message(input.french).into();
+                                return None;
                             }
                         }
+                    };
+                let folder = clean_remote_folder(&form.folder);
+                let duplicate = existing.iter().enumerate().any(|(i, h)| {
+                    Some(i) != editing_index
+                        && h.folder == folder
+                        && h.profile
+                            .as_ref()
+                            .is_some_and(|p| p.argv() == profile.argv())
+                });
+                validate_remote_folder(&folder).and_then(|()| {
+                    if editing_index.is_none() && existing.len() >= MAX_SSH_HOSTS {
+                        Err(SshHostValidationError::TooManyTargets)
+                    } else if duplicate {
+                        Err(SshHostValidationError::DuplicateTarget)
+                    } else {
+                        let mut host = SshHostSpec::new(profile.config_host.clone(), folder);
+                        host.profile = Some(Box::new(profile));
+                        Ok(host)
                     }
+                })
+            } else {
+                validate_ssh_host_draft(&form.alias, &form.folder, &existing, editing_index)
+            };
+            match candidate {
+                Ok(mut replacement) => {
+                    replacement.persistent_sessions = (!form.persistent_sessions).then_some(false);
+                    replacement.host_daemon = form.host_daemon;
                     // Keep `self.form` open until the caller persists the mutation and calls
                     // `cancel_dialogs()`, so backend disk/limit errors passed to `set_form_error`
                     // preserve the user's draft and remain visible inline.
@@ -1901,7 +2011,7 @@ impl SshHostsPanel {
         let alias_g = layout_single_line_galley(
             ui,
             alias_max_w,
-            &row.host.alias,
+            row.host.display_label(),
             FontId::proportional(13.0_f32),
             strong,
         );
@@ -1956,7 +2066,11 @@ impl SshHostsPanel {
         // Background click selects row & focuses keyboard navigation without stealing button hits.
         let bg_resp = ui.interact(card_rect, card_id.with("bg"), Sense::click());
         bg_resp.widget_info(|| {
-            WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), &row.host.alias)
+            WidgetInfo::labeled(
+                WidgetType::Button,
+                ui.is_enabled(),
+                row.host.display_label(),
+            )
         });
 
         let base_fill = blend_color(

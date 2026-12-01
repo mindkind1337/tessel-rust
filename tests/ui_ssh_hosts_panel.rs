@@ -764,10 +764,10 @@ fn add_and_edit_flows_and_vue_same_error_resubmit_regression_proof() {
     assert!(has_painted_text(&shapes1, "Add SSH host"));
     assert!(has_painted_text(&shapes1, "Alias / user@host *"));
     assert!(has_painted_text(&shapes1, "Remote folder (optional)"));
-    // Strictly zero unpersisted fields advertised in native OpenSSH mode.
-    for fake_field in ["Identity File", "Proxy Command", "Jump Host", "Port"] {
-        assert!(!has_painted_text(&shapes1, fake_field));
+    for field in ["Identity file", "Username", "Port"] {
+        assert!(has_painted_text(&shapes1, field));
     }
+    assert!(!has_painted_text(&shapes1, "Jump host"));
 
     // --- Replay Vue Bug #1: empty submit -> error -> edit folder -> error clears -> resubmit -> error MUST reappear! ---
     let submit_btn = find_painted_text_rect(&shapes1, "Add Target").expect("Add Target submit");
@@ -1452,4 +1452,47 @@ fn edit_form_auto_expands_advanced_for_tmux_off_or_daemon_off() {
 
     panel.open_add();
     assert!(!panel.is_advanced_open());
+}
+
+#[test]
+fn compatibility_profile_pasted_endpoint_and_advanced_fields_reach_save() {
+    let ctx = egui::Context::default();
+    let mut panel = SshHostsPanel::new();
+    panel.open_add();
+    let input = || SshHostsInput {
+        hosts: &[],
+        loaded: true,
+        loading: false,
+        load_error: None,
+        notice: None,
+        french: false,
+        capabilities: SshHostsCapabilities::native_openssh(),
+    };
+    let size = Vec2::new(900.0, 1150.0);
+    let mut frame = |events| run_panel_frame(&ctx, size, events, &mut panel, input());
+    frame(vec![]);
+    frame(vec![egui::Event::Text("ssh://deploy@server:2222".into())]);
+    let (action, _) = frame(key_press_release(Key::Enter, Modifiers::NONE));
+    let Some(SshHostsAction::Save { replacement, .. }) = action else {
+        panic!("Missing Save");
+    };
+    let profile = replacement.profile.unwrap();
+    assert_eq!(profile.host, "server");
+    assert_eq!(profile.username, "deploy");
+    assert_eq!(profile.port, 2222);
+    let (_, shapes) = frame(vec![]);
+    let advanced = find_painted_text_rect(&shapes, "▸ Advanced").expect("advanced toggle");
+    frame(click_events(advanced.center()));
+    let (_, shapes) = frame(vec![]);
+    let jump = find_painted_text_rect(&shapes, "Jump host").expect("jump field");
+    frame(click_events(Pos2::new(
+        jump.left() + 12.0,
+        jump.bottom() + 12.0,
+    )));
+    frame(vec![egui::Event::Text("bastion".into())]);
+    let (action, _) = frame(key_press_release(Key::Enter, Modifiers::NONE));
+    let Some(SshHostsAction::Save { replacement, .. }) = action else {
+        panic!("Missing advanced Save");
+    };
+    assert_eq!(replacement.profile.unwrap().jump_host, "bastion");
 }
