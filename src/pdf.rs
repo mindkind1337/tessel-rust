@@ -39,7 +39,7 @@ fn dimensions(width: f32, height: f32, requested: f32) -> Result<f32, String> {
         || width <= 0.0
         || height <= 0.0
         || !requested.is_finite()
-        || !(MIN_ZOOM..=MAX_ZOOM).contains(&requested)
+        || requested <= 0.
     {
         return Err("Invalid PDF page dimensions or zoom".into());
     }
@@ -328,6 +328,7 @@ fn decode(bytes: &[u8], index: usize) -> Result<Rendered, String> {
 #[derive(Clone, Copy, Debug)]
 pub struct PageLayout {
     pub viewport: egui::Rect,
+    pub pixel_density: f32,
     pub extent: egui::Vec2,
     pub fit: bool,
 }
@@ -361,6 +362,7 @@ pub struct PdfView {
     native_sizes: Vec<[f32; 2]>,
     native_pages: std::collections::BTreeMap<usize, (f32, Arc<gpui::RenderImage>)>,
     native_failures: std::collections::BTreeMap<usize, (f32, String)>,
+    native_density: f32,
     native_viewport: egui::Rect,
     pending: Option<Receiver<Result<Rendered, String>>>,
     cancel: Arc<AtomicBool>,
@@ -394,6 +396,7 @@ impl PdfView {
             native_sizes: Vec::new(),
             native_pages: Default::default(),
             native_failures: Default::default(),
+            native_density: 1.,
             native_viewport: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::ZERO),
             pending: None,
             cancel: Arc::new(AtomicBool::new(false)),
@@ -456,6 +459,7 @@ impl PdfView {
                         );
                     }
                 }
+                Err(e) if self.pages == 0 => self.error = e,
                 Err(e) => {
                     self.native_failures
                         .insert(self.requested_page, (self.requested_scale, e));
@@ -463,9 +467,14 @@ impl PdfView {
             }
         }
         let scale = self.effective_scale();
-        let render_scale = scale.clamp(MIN_ZOOM, MAX_ZOOM);
-        let plan =
-            continuous::plan_pages(&self.native_sizes, self.native_viewport, scale, self.widest);
+        let render_scale = scale * self.native_density;
+        let plan = continuous::plan_pages(
+            &self.native_sizes,
+            self.native_viewport,
+            scale,
+            self.widest,
+            render_scale,
+        );
         if self.native_viewport.is_positive() {
             self.native_pages.retain(|i, _| plan.wanted.contains(i));
         }
@@ -474,7 +483,8 @@ impl PdfView {
         } else {
             plan.wanted.as_slice()
         };
-        if self.pending.is_none()
+        if self.error.is_empty()
+            && self.pending.is_none()
             && let Some(index) = wanted.iter().copied().find(|i| {
                 self.native_pages
                     .get(i)
@@ -495,7 +505,7 @@ impl PdfView {
         let error = if self.pages == 0 {
             failure(0)
                 .map(|(_, error)| error.clone())
-                .unwrap_or_default()
+                .unwrap_or_else(|| self.error.clone())
         } else {
             String::new()
         };
@@ -519,15 +529,22 @@ impl PdfView {
             error,
             layout: PageLayout {
                 viewport: self.native_viewport,
+                pixel_density: self.native_density,
                 extent: plan.extent,
                 fit: self.fit,
             },
         }
     }
-    pub fn set_native_viewport(&mut self, rect: egui::Rect) -> bool {
-        if !rect.is_finite() || !rect.is_positive() || rect == self.native_viewport {
+    pub fn set_native_viewport(&mut self, rect: egui::Rect, density: f32) -> bool {
+        if !rect.is_finite()
+            || !rect.is_positive()
+            || !density.is_finite()
+            || density <= 0.
+            || (rect == self.native_viewport && density == self.native_density)
+        {
             return false;
         }
+        self.native_density = density;
         self.native_viewport = rect;
         self.set_viewport(rect.width());
         true
@@ -665,10 +682,10 @@ mod tests {
         view.fit = false;
         view.scale = 1.;
         view.requested_scale = 1.;
-        view.set_native_viewport(egui::Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(500., 400.),
-        ));
+        view.set_native_viewport(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(500., 400.)),
+            1.,
+        );
         let (sender, receiver) = mpsc::channel();
         view.pending = Some(receiver);
         let raster = raster(fixture(), 0, 1.).unwrap();
@@ -719,10 +736,10 @@ mod tests {
         view.native_pages.insert(0, (1., first.clone()));
         let mut atlas = crate::gpui_pixels::PresentedImages::default();
         for (offset, expected) in [(0., 0), (5700., 7)] {
-            view.set_native_viewport(egui::Rect::from_min_size(
-                egui::pos2(0., offset),
-                egui::vec2(500., 400.),
-            ));
+            view.set_native_viewport(
+                egui::Rect::from_min_size(egui::pos2(0., offset), egui::vec2(500., 400.)),
+                1.,
+            );
             if expected == 7 {
                 view.native_pages.insert(
                     7,
@@ -740,6 +757,80 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn long_pdf_scroll_zoom_and_replacement_keep_only_the_current_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("long.pdf");
+        let second = dir.path().join("mixed.pdf");
+        std::fs::write(
+            &first,
+            include_bytes!("../tests/fixtures/pdf/long-pages.pdf"),
+        )
+        .unwrap();
+        std::fs::write(
+            &second,
+            include_bytes!("../tests/fixtures/pdf/mixed-widths.pdf"),
+        )
+        .unwrap();
+        let mut view = PdfView::open(&first).unwrap();
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(188., 700.));
+        view.set_native_viewport(viewport, 2.);
+        let ready = |view: &mut PdfView| {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            loop {
+                let state = view.gpui_poll_summary();
+                assert!(state.error.is_empty(), "{}", state.error);
+                if !state.busy {
+                    return state;
+                }
+                assert!(Instant::now() < deadline, "PDF did not finish");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        };
+        assert_eq!(ready(&mut view).pages, 32);
+        for step in 5..=16 {
+            view.step_zoom(0.25);
+            assert_eq!(view.effective_scale(), step as f32 / 4.);
+        }
+        view.step_zoom(0.25);
+        assert_eq!(view.effective_scale(), 4.);
+        for step in (1..16).rev() {
+            view.step_zoom(-0.25);
+            assert_eq!(view.effective_scale(), step as f32 / 4.);
+        }
+        view.step_zoom(-0.25);
+        assert_eq!(view.effective_scale(), 0.25);
+        view.fit_width();
+        view.set_native_viewport(viewport.translate(egui::vec2(0., 3540.)), 2.);
+        let state = ready(&mut view);
+        let last = state.visible.iter().find(|p| p.index == 31).unwrap();
+        assert_eq!(last.rect.size(), egui::vec2(140., 120.));
+        let red_page = last.pixels.as_ref().unwrap().as_bytes(0).unwrap();
+        assert_eq!(red_page.len(), 280 * 240 * 4);
+        assert_ne!(red_page[0], red_page[2]);
+        view.step_zoom(0.25);
+        assert!(view.gpui_poll_summary().busy);
+        let cancelled = view.cancel.clone();
+        view = PdfView::open(&second).unwrap();
+        assert!(cancelled.load(Ordering::Relaxed));
+        view.set_native_viewport(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(648., 850.)),
+            2.,
+        );
+        let current = ready(&mut view);
+        assert_eq!(current.pages, 2);
+        assert_eq!(current.visible.len(), 2);
+        let page = &current.visible[1];
+        assert_eq!(page.rect.size(), egui::vec2(600., 320.));
+        let pixels = page.pixels.as_ref().unwrap().as_bytes(0).unwrap();
+        assert_eq!(pixels.len(), 1200 * 640 * 4);
+        let offset = (630 * 1200 + 10) * 4;
+        assert_eq!(
+            pixels[offset] > pixels[offset + 2],
+            red_page[0] < red_page[2]
+        );
+    }
+
     #[test]
     fn worker_reply_validates_the_entire_page_table_before_reading_pixels() {
         let mut reply = Vec::new();
@@ -763,7 +854,8 @@ mod tests {
     fn dimensions_and_protocol_are_bounded() {
         assert!(dimensions(f32::INFINITY, 100.0, 1.0).is_err());
         assert!(dimensions(100.0, 100.0, f32::NAN).is_err());
-        assert!(dimensions(100.0, 100.0, 4.1).is_err());
+        assert_eq!(dimensions(100., 100., 8.).unwrap(), 8.);
+        assert!(dimensions(100., 100., 0.).is_err());
         assert_eq!(manual_zoom(3.9, 0.25), 4.);
         assert_eq!(manual_zoom(0.33, -0.25), 0.25);
         assert_eq!(manual_zoom(1.83, 0.25), 2.);

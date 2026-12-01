@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { dirname, join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -6,6 +7,7 @@ import puppeteer from 'puppeteer-core'
 
 // Run from the pinned Vue checkout with its dependencies installed.
 const pdf = await readFile(process.env.TESSEL_PDF_FIXTURE)
+const longPdf = await readFile(join(dirname(process.env.TESSEL_PDF_FIXTURE), 'long-pages.pdf'))
 const server = await createServer({
   configFile: false,
   cacheDir: '.vite-pdf-comparison',
@@ -26,10 +28,15 @@ const server = await createServer({
     load(id) {
       if (id === '\0pdf-worker-url') return "export default '/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'"
       if (id !== '/pdf-comparison.js') return
-      return `import { createApp } from 'vue'
+      return `import { createApp, h, ref } from 'vue'
         import View from '/src/renderer/src/components/PdfView.vue'
-        window.shellApi = { viewImage: async () => ({ok:true,dataUrl:'data:application/pdf;base64,${pdf.toString('base64')}'}) }
-        createApp(View,{file:'mixed-widths.pdf'}).mount('#app')`
+        const file = ref(location.search === '?long' ? 'long-pages.pdf' : 'mixed-widths.pdf')
+        window.openFixture = name => { file.value = name }
+        window.shellApi = { viewImage: async name => {
+          const data = name === 'mixed-widths.pdf' ? '${pdf.toString('base64')}' : '${longPdf.toString('base64')}'
+          return {ok:true,dataUrl:'data:application/pdf;base64,'+data}
+        }}
+        createApp({render: () => h(View,{file:file.value})}).mount('#app')`
     }
   }],
   server: { host: '127.0.0.1', port: 0 },
@@ -60,7 +67,41 @@ try {
     }))
     assert.deepEqual(state, { count: '2 pages', zoom: `${scale*100} %`, heights: [180 * scale, 320 * scale] })
   }
-  console.log('Vue PDF page count and rendered dimensions passed at 648, 948 and 348 pixels.')
+  await page.setViewport({ width: 188, height: 850, deviceScaleFactor: 2 })
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/pdf-check.html?long`)
+  await page.waitForFunction(() => document.querySelectorAll('canvas').length === 32 && document.querySelector('.pdf-zoom').textContent === '100 %')
+  const zoom = async (button, expected) => {
+    await page.click('button[aria-label="' + button + '"]')
+    await page.waitForFunction(expected => document.querySelector('.pdf-zoom').textContent === expected + ' %', {}, expected)
+  }
+  for (let percent = 125; percent <= 400; percent += 25) await zoom('Zoom in', percent)
+  await zoom('Zoom in', 400)
+  for (let percent = 375; percent >= 25; percent -= 25) await zoom('Zoom out', percent)
+  await zoom('Zoom out', 25)
+  await page.click('button.pdf-btn:last-child')
+  await page.evaluate(() => {
+    const pane = document.querySelector('.pdf-pages-wrap')
+    pane.scrollTop = pane.scrollHeight
+  })
+  await page.waitForFunction(() => {
+    const last = document.querySelector('canvas[data-page="32"]')
+    return last && last.clientWidth === 140 && last.width === 280 && last.getContext('2d').getImageData(5, 5, 1, 1).data[0] > 200
+  })
+  const replacementError = new Promise(resolve => page.once('pageerror', e => resolve(e.message)))
+  await page.evaluate(() => {
+    document.querySelector('button[aria-label="Zoom in"]').click()
+    window.openFixture('mixed-widths.pdf')
+  })
+  const replacement = await Promise.race([replacementError, page.waitForFunction(() => {
+    const pages = document.querySelectorAll('canvas')
+    if (pages.length !== 2) return false
+    const last = pages[1]
+    const pixel = last.getContext('2d').getImageData(8, last.height - 8, 1, 1).data
+    return last.width === 1500 && pixel[2] > pixel[0]
+  }, {timeout: 15000}).then(() => 'replaced')])
+  if (process.env.TESSEL_EXPECT_PDF_REPLACEMENT) assert.equal(replacement, 'replaced')
+  else if (replacement !== 'replaced') assert.match(replacement, /pdf\.destroy is not a function/)
+  console.log('Vue PDF fit, zoom limits, scrolling and 2x pixels passed. Replacement:', replacement)
 } finally {
   try { await browser?.close() } finally { await server.close() }
 }

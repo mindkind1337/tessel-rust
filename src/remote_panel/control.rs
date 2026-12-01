@@ -296,9 +296,9 @@ impl RemotePanel {
             .pdf
             .as_mut()
     }
-    pub(crate) fn set_pdf_viewport(&mut self, id: u64, viewport: egui::Rect) -> bool {
+    pub(crate) fn set_pdf_viewport(&mut self, id: u64, viewport: egui::Rect, density: f32) -> bool {
         self.document_pdf(id)
-            .is_some_and(|pdf| pdf.set_native_viewport(viewport))
+            .is_some_and(|pdf| pdf.set_native_viewport(viewport, density))
     }
 
     pub(crate) fn command(&mut self, command: Command, hosts: &[Host]) {
@@ -740,8 +740,8 @@ mod tests {
         panel.command(Command::PdfFit(old), &[]);
         assert!(!panel.snapshot(&[]).pdf.unwrap().1.layout.fit);
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(300., 200.));
-        assert!(!panel.set_pdf_viewport(old, rect));
-        assert!(panel.set_pdf_viewport(current, rect));
+        assert!(!panel.set_pdf_viewport(old, rect, 1.));
+        assert!(panel.set_pdf_viewport(current, rect, 1.));
         panel.command(Command::PdfFit(current), &[]);
         assert!(panel.snapshot(&[]).pdf.unwrap().1.layout.fit);
     }

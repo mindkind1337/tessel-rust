@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "69045f3",
+  "last_verified_rust_commit": "2797373",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -420,6 +420,13 @@
       "completed": "L’ajustement des PDF à la largeur de la page la plus large a été comparé sur le même document dans Vue et les deux vues Rust.",
       "validation": "Deux pages de dimensions différentes, trois largeurs de volet et trois niveaux de zoom. Comparaison en Chromium avec pdf.js et dans Rust avec le moteur PDF en processus isolé.",
       "remaining": "Le défilement d’un document long, la netteté en haute densité et les autres parcours PDF restent suivis séparément."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b620",
+      "completed": "Le rendu PDF suit la densité de pixels de l’écran dans GPUI et Compatibilité. Un changement de densité renouvelle les images et conserve le zoom logique.",
+      "validation": "Essais à densité 1 et 2, zoom de 25 à 400 %, défilement jusqu’à la page 32 et remplacement pendant un rendu. Le défaut de remplacement de la référence Vue a été reproduit, signalé et vérifié corrigé avec PdfView au commit 2da85e6.",
+      "remaining": "Le PDF illisible et les autres scénarios ouverts restent suivis séparément."
     }
   ],
   "domains": [
@@ -1179,9 +1186,15 @@
       "domain": "P15",
       "scenario": "Faire défiler un PDF long, zoomer et changer de document pendant le rendu.",
       "acceptance": "Vérifier les paliers de 25 %, les bornes de 25 à 400 %, la netteté et l’absence de pages du fichier précédent.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_pdf_width.mjs",
+        "src/pdf/continuous.rs::mixed_pdf_worker_and_both_viewports_refit_on_resize",
+        "src/pdf.rs::long_pdf_scroll_zoom_and_replacement_keep_only_the_current_document"
+      ]
     },
     {
       "id": "P15-03",

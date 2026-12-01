@@ -1859,6 +1859,7 @@ pub(super) fn render_pdf_stage(
         .child(button("pdf-fit", fit_label, fit_label, layout.fit, fit));
     let owner = cx.weak_entity();
     let previous = layout.viewport;
+    let previous_density = layout.pixel_density;
     let stage_id = match &target {
         PdfTarget::Guest(id) => format!("guest-pdf-scroll-{id}"),
         PdfTarget::Local(id) => format!("local-pdf-scroll-{id}"),
@@ -1878,16 +1879,21 @@ pub(super) fn render_pdf_stage(
                     f32::from(clip.size.height).round(),
                 ),
             );
-            if viewport.is_positive() && viewport != previous {
+            let density = window.scale_factor();
+            if viewport.is_positive() && (viewport != previous || density != previous_density) {
                 let target = target.clone();
                 let owner = owner.clone();
                 cx.defer(move |cx| {
                     let _ = owner.update(cx, |root, cx| {
                         let changed = match &target {
-                            PdfTarget::Guest(id) => root.app.set_guest_pdf_viewport(*id, viewport),
-                            PdfTarget::Local(id) => root.app.set_local_pdf_viewport(*id, viewport),
+                            PdfTarget::Guest(id) => {
+                                root.app.set_guest_pdf_viewport(*id, viewport, density)
+                            }
+                            PdfTarget::Local(id) => {
+                                root.app.set_local_pdf_viewport(*id, viewport, density)
+                            }
                             PdfTarget::Remote(id) => {
-                                root.app.set_remote_pdf_viewport(*id, viewport)
+                                root.app.set_remote_pdf_viewport(*id, viewport, density)
                             }
                         };
                         if changed {

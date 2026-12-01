@@ -13,10 +13,10 @@ pub(super) fn plan_pages(
     viewport: egui::Rect,
     scale: f32,
     widest: f32,
+    render_scale: f32,
 ) -> Plan {
     let width = viewport.width().max(widest * scale + 48.);
     let mut visible_pages = Vec::new();
-    let render_scale = scale.clamp(MIN_ZOOM, MAX_ZOOM);
     let mut top = 16.;
     let mut nearby = Vec::new();
     let visible = viewport.expand2(egui::vec2(0., 600.));
@@ -85,8 +85,8 @@ impl ContinuousPages {
         scale: f32,
         widest: f32,
     ) -> Option<usize> {
-        let plan = plan_pages(&self.sizes, viewport, scale, widest);
-        let render_scale = scale.clamp(MIN_ZOOM, MAX_ZOOM);
+        let render_scale = scale * ui.ctx().pixels_per_point();
+        let plan = plan_pages(&self.sizes, viewport, scale, widest, render_scale);
         let origin = ui.min_rect().min;
         for (index, rect) in plan.visible_pages {
             let screen = rect.translate(origin.to_vec2());
@@ -197,7 +197,7 @@ impl PdfView {
         if self.pending.is_none()
             && let Some(page) = next
         {
-            self.start_page_worker(page, scale.clamp(MIN_ZOOM, MAX_ZOOM));
+            self.start_page_worker(page, scale * ui.ctx().pixels_per_point());
         }
         if self.pending.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(40));
@@ -255,24 +255,32 @@ mod tests {
         let mut native = PdfView::open(&path).unwrap();
         let mut compat = PdfView::open(&path).unwrap();
         let ctx = egui::Context::default();
-        for (width, scale) in [(648., 1.), (948., 1.5), (348., 0.5)] {
+        for (width, scale, density) in [
+            (648., 1., 1.),
+            (648., 1., 2.),
+            (948., 1.5, 2.),
+            (348., 0.5, 1.),
+        ] {
             let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 850.));
-            native.set_native_viewport(viewport);
+            native.set_native_viewport(viewport, density);
             let deadline = Instant::now() + Duration::from_secs(30);
             loop {
                 let summary = native.gpui_poll_summary();
                 assert!(summary.error.is_empty(), "{}", summary.error);
-                let frame = ctx.run(
-                    egui::RawInput {
-                        screen_rect: Some(viewport),
-                        ..Default::default()
-                    },
-                    |ctx| {
-                        egui::CentralPanel::default()
-                            .frame(egui::Frame::NONE)
-                            .show(ctx, |ui| compat.show(ui));
-                    },
-                );
+                let mut input = egui::RawInput {
+                    screen_rect: Some(viewport),
+                    ..Default::default()
+                };
+                input
+                    .viewports
+                    .get_mut(&egui::ViewportId::ROOT)
+                    .unwrap()
+                    .native_pixels_per_point = Some(density);
+                let frame = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::NONE)
+                        .show(ctx, |ui| compat.show(ui));
+                });
                 assert!(compat.error.is_empty(), "{}", compat.error);
                 if !summary.busy && compat.pending.is_none() {
                     assert_eq!((summary.pages, summary.scale), (2, scale));
@@ -285,10 +293,13 @@ mod tests {
                         assert_eq!(page.rect.size(), size);
                         assert_eq!(
                             page.pixels.as_ref().unwrap().as_bytes(0).unwrap().len(),
-                            size.x as usize * size.y as usize * 4
+                            (size.x * density) as usize * (size.y * density) as usize * 4
                         );
                         let texture = &compat.continuous.textures[&index].1;
-                        assert_eq!(texture.size(), [size.x as usize, size.y as usize]);
+                        assert_eq!(
+                            texture.size(),
+                            [(size.x * density) as usize, (size.y * density) as usize]
+                        );
                         assert!(meshes.iter().any(|p| matches!(&p.primitive,egui::epaint::Primitive::Mesh(m) if m.texture_id == texture.id() && m.calc_bounds().size() == size)));
                     }
                     break;

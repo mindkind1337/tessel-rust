@@ -3296,27 +3296,38 @@ impl Tessel {
         }
     }
 
-    pub(crate) fn set_local_pdf_viewport(&mut self, id: u64, viewport: eframe::egui::Rect) -> bool {
+    pub(crate) fn set_local_pdf_viewport(
+        &mut self,
+        id: u64,
+        viewport: eframe::egui::Rect,
+        density: f32,
+    ) -> bool {
         self.view == View::Files
             && self
                 .documents
                 .get_mut(self.active_document)
                 .filter(|doc| doc.instance_id() == id)
                 .and_then(|doc| doc.pdf.as_mut())
-                .is_some_and(|pdf| pdf.set_native_viewport(viewport))
+                .is_some_and(|pdf| pdf.set_native_viewport(viewport, density))
     }
 
-    pub(crate) fn set_guest_pdf_viewport(&mut self, id: u64, viewport: eframe::egui::Rect) -> bool {
+    pub(crate) fn set_guest_pdf_viewport(
+        &mut self,
+        id: u64,
+        viewport: eframe::egui::Rect,
+        density: f32,
+    ) -> bool {
         self.share
             .guest_pdf_mut(id)
-            .is_some_and(|pdf| pdf.set_native_viewport(viewport))
+            .is_some_and(|pdf| pdf.set_native_viewport(viewport, density))
     }
     pub(crate) fn set_remote_pdf_viewport(
         &mut self,
         id: u64,
         viewport: eframe::egui::Rect,
+        density: f32,
     ) -> bool {
-        self.view == View::Remote && self.remote.set_pdf_viewport(id, viewport)
+        self.view == View::Remote && self.remote.set_pdf_viewport(id, viewport, density)
     }
 
     pub(crate) fn navigate_editor_find(
