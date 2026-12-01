@@ -1624,11 +1624,24 @@ fn render_scm_changes_tab(
         if entries.is_empty() {
             continue;
         }
-        let all_paths: Vec<String> = entries.iter().map(|e| e.path.clone()).collect();
-        let bulk_action = if area == ScmArea::Staged {
-            GpuiAction::ScmUnstage(all_paths)
-        } else {
-            GpuiAction::ScmStage(all_paths)
+        let generation = sp.scm_generation;
+        let can_toggle = |entry: &crate::scm_changes_panel::ScmEntry| {
+            if area == ScmArea::Staged {
+                entry.can_unstage()
+            } else {
+                entry.can_stage()
+            }
+        };
+        let all_paths: Vec<String> = entries
+            .iter()
+            .filter(|e| can_toggle(e))
+            .map(|e| e.path.clone())
+            .collect();
+        let show_bulk = !sp.scm_busy && !all_paths.is_empty();
+        let bulk_action = GpuiAction::ScmChangeIndex {
+            generation,
+            paths: all_paths,
+            unstage: area == ScmArea::Staged,
         };
         let bulk_lbl = if area == ScmArea::Staged {
             if french {
@@ -1658,7 +1671,7 @@ fn render_scm_changes_tab(
                             entries.len()
                         ))),
                 )
-                .when(!sp.scm_remote, |el| {
+                .when(show_bulk, |el| {
                     el.child(render_chip(
                         format!("gpui-scm-bulk-{area:?}"),
                         bulk_lbl.to_owned(),
@@ -1734,39 +1747,41 @@ fn render_scm_changes_tab(
                                     .child(SharedString::from(entry.path.clone())),
                             ),
                     )
-                    .when(!sp.scm_remote, |el| {
+                    .when(!sp.scm_busy, |el| {
                         el.child(
                             div()
                                 .flex()
                                 .items_center()
                                 .gap(px(3.0))
-                                .child(
-                                    div()
-                                        .id(SharedString::from(format!(
-                                            "gpui-scm-toggle-{entry_area:?}-{e_idx}"
-                                        )))
-                                        .px(px(5.0))
-                                        .py(px(1.0))
-                                        .rounded(px(3.0))
-                                        .bg(tokens.surface_2)
-                                        .text_size(px(10.5))
-                                        .text_color(tokens.text_strong)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            cx.stop_propagation();
-                                            let act = if entry_area == ScmArea::Staged {
-                                                GpuiAction::ScmUnstage(vec![stage_path.clone()])
+                                .when(can_toggle(entry), |el| {
+                                    el.child(
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "gpui-scm-toggle-{entry_area:?}-{e_idx}"
+                                            )))
+                                            .px(px(5.0))
+                                            .py(px(1.0))
+                                            .rounded(px(3.0))
+                                            .bg(tokens.surface_2)
+                                            .text_size(px(10.5))
+                                            .text_color(tokens.text_strong)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                let act = GpuiAction::ScmChangeIndex {
+                                                    generation,
+                                                    paths: vec![stage_path.clone()],
+                                                    unstage: entry_area == ScmArea::Staged,
+                                                };
+                                                this.dispatch_action(act, cx);
+                                            }))
+                                            .child(if entry_area == ScmArea::Staged {
+                                                "−"
                                             } else {
-                                                GpuiAction::ScmStage(vec![stage_path.clone()])
-                                            };
-                                            this.dispatch_action(act, cx);
-                                        }))
-                                        .child(if entry_area == ScmArea::Staged {
-                                            "−"
-                                        } else {
-                                            "+"
-                                        }),
-                                )
-                                .when(entry_area != ScmArea::Staged, |el| {
+                                                "+"
+                                            }),
+                                    )
+                                })
+                                .when(!sp.scm_remote && entry_area != ScmArea::Staged, |el| {
                                     el.child(
                                         div()
                                             .id(SharedString::from(format!(

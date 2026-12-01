@@ -19,9 +19,61 @@ cd -P "$dir" && [ "$(pwd -P)" = "$dir" ] || exit 2
     ))
 }
 
+const STATUS: &str = "git rev-parse --show-prefix || exit 3\nexec git -c core.fsmonitor=false --literal-pathspecs status --porcelain=v2 -z --branch --untracked-files=all -- .\n";
+
 fn script(root: &str) -> Result<String, String> {
-    Ok(setup(root)?
-        + "git rev-parse --show-prefix || exit 3\nexec git -c core.fsmonitor=false --literal-pathspecs status --porcelain=v2 -z --branch --untracked-files=all -- .\n")
+    Ok(setup(root)? + STATUS)
+}
+
+fn index_script(root: &str, paths: &[String], unstage: bool) -> Result<String, String> {
+    if paths.is_empty() || paths.len() > 5000 {
+        return Err("Select between one and 5,000 files.".into());
+    }
+    let mut input = setup(root)?;
+    input.push_str("set --");
+    for path in paths {
+        if !clean(path)
+            || path
+                .split('/')
+                .any(|p| matches!(p, "" | "." | "..") || p.eq_ignore_ascii_case(".git"))
+        {
+            return Err("Invalid path in remote Git selection.".into());
+        }
+        input.push(' ');
+        input.push_str(&crate::launch::posix_quote(path));
+        if input.len() > 1024 * 1024 {
+            return Err("Selected Git paths exceed the input limit.".into());
+        }
+    }
+    input.push_str(
+        r#"
+for name do
+    part="./$name"
+    [ ! -d "$part" ] || exit 2
+    while [ "$part" != "." ]; do
+        [ ! -L "$part" ] || exit 2
+        part=${part%/*}
+    done
+done
+printf '%s\0' "$@" | git -c core.fsmonitor=false --literal-pathspecs "#,
+    );
+    input.push_str(if unstage { "reset -q" } else { "add" });
+    input.push_str(" --pathspec-from-file=- --pathspec-file-nul >/dev/null || exit 4\n");
+    input.push_str(STATUS);
+    Ok(input)
+}
+
+pub(crate) fn change_index(
+    host: Host,
+    root: &str,
+    paths: &[String],
+    unstage: bool,
+) -> Result<ParsedGitStatus, String> {
+    let script = index_script(root, paths, unstage)?;
+    let reply = capture(tokio::process::Command::new("ssh"), host, &script).map_err(|_| {
+        "Could not confirm the remote index change. Refresh Git status before retrying.".to_owned()
+    })?;
+    parse(&reply)
 }
 
 fn diff_script(
@@ -139,6 +191,84 @@ fn capture(mut ssh: tokio::process::Command, host: Host, input: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires WSL sshd and Windows OpenSSH"]
+    fn remote_index_over_ssh_before_and_after_first_commit_preserves_working_bytes() {
+        use crate::scm_changes_panel::ScmArea;
+        let (_server, _local, config) = crate::ssh_reconnect::openssh_tests::isolated_server();
+        let call = |input: &str| {
+            let mut ssh = tokio::process::Command::new("ssh");
+            ssh.arg("-F").arg(&config);
+            capture(
+                ssh,
+                Host {
+                    alias: "fixture".into(),
+                    ..Default::default()
+                },
+                input,
+            )
+        };
+        let root = call(
+            r#"set -eu
+cd "$HOME"
+git init -q repo
+cd repo
+mkdir project
+cd project
+printf base > "a [1]'s"
+printf other > "a 1's"
+printf outside > ../outside
+pwd -P
+"#,
+        )
+        .unwrap();
+        let root = root.trim_end();
+        let run = |args: &str| call(&(setup(root).unwrap() + args));
+        let index = |names: &[&str], unstage| {
+            let names = names.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+            let reply = call(&index_script(root, &names, unstage)?)?;
+            parse(&reply)
+        };
+        let name = "a [1]'s";
+        let staged = index(&[name], false).unwrap();
+        assert_eq!(
+            staged
+                .entries
+                .iter()
+                .filter(|e| e.area == ScmArea::Staged)
+                .count(),
+            1
+        );
+        assert!(
+            staged
+                .entries
+                .iter()
+                .any(|e| e.area == ScmArea::Staged && e.path == name)
+        );
+        let empty = index(&[name], true).unwrap();
+        assert!(empty.entries.iter().all(|e| e.area == ScmArea::Untracked));
+        assert_eq!(run(r#"cat "a [1]'s""#).unwrap(), "base");
+        index(&[name], false).unwrap();
+        run(r#"git -c user.email=test@example.invalid -c user.name=Fixture -c commit.gpgsign=false commit -qm initial && mv "a [1]'s" renamed"#).unwrap();
+        let renamed = index(&[name, "renamed"], false).unwrap();
+        assert!(
+            renamed
+                .entries
+                .iter()
+                .any(|e| e.path == "renamed" && e.old_path.as_deref() == Some(name))
+        );
+        run("printf worktree > renamed").unwrap();
+        let reset = index(&[name, "renamed"], true).unwrap();
+        assert!(!reset.entries.iter().any(|e| e.area == ScmArea::Staged));
+        assert_eq!(run("cat renamed").unwrap(), "worktree");
+        run("mkdir folder && touch folder/other && ln -s .. alias").unwrap();
+        assert!(index(&["renamed", "folder"], false).is_err());
+        assert!(index(&["alias/outside"], false).is_err());
+        assert!(index(&["../outside"], false).is_err());
+        assert!(run("git diff --cached --name-only").unwrap().is_empty());
+    }
+
     #[cfg(windows)]
     #[test]
     #[ignore = "requires WSL sshd and Windows OpenSSH"]

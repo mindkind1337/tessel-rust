@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 254/304 (83.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 255/305 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/203 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Depuis Changements, ouvrir un diff SSH en lecture seule dans un onglet du projet, distinct pour la version indexée et la copie de travail.
+Indexer ou désindexer les fichiers sélectionnés dans un projet SSH depuis les deux interfaces. Le panneau relit le statut après l’opération.
 
-38 tests de référence Vue pour le contrôle de version, dont les versions du fichier et le renommage. Tests natifs sur Windows et OpenSSH avec dépôt temporaire dans WSL, ainsi que vérifications des onglets et des réponses tardives.
+Les cinq tests Vue d’indexation et désindexation sur le commit de référence. Dépôt temporaire via OpenSSH avec renommage et premier commit. Changement de projet entre affichage et clic GPUI.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Depuis Changements, ouvrir un diff SSH en lecture seule dans un onglet du projet
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-269-773088 | Indexer et désindexer depuis Changements SSH, y compris renommage et dépôt sans premier commit | À faire |
+| task-270-248679 | Créer un commit depuis le panneau Git SSH et conserver le brouillon de chaque projet si Git refuse | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

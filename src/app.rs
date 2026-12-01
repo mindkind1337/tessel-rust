@@ -13960,6 +13960,31 @@ impl Tessel {
         }
         let _ = self.git_result.select(owner);
     }
+    fn change_scm_index(&mut self, paths: &[String], unstage: bool) {
+        self.sync_git_project();
+        if self.git_result.busy() || self.scm_state.busy() {
+            return;
+        }
+        if self.scm_state.remote_source().is_some() {
+            if let Err(error) = self.scm_state.change_remote_index(paths, unstage) {
+                self.error = error;
+            }
+        } else if unstage {
+            match self.scm_state.unstage_paths(paths) {
+                Ok(valid) => {
+                    self.git_start_work(move |root| crate::git::unstage_files(&root, &valid))
+                }
+                Err(error) => self.error = error,
+            }
+        } else {
+            match self.scm_state.stage_paths(paths) {
+                Ok(valid) => {
+                    self.git_start_work(move |root| crate::git::stage_files(&root, &valid))
+                }
+                Err(error) => self.error = error,
+            }
+        }
+    }
     fn git_start_work(
         &mut self,
         work: impl FnOnce(PathBuf) -> Result<String, String> + Send + 'static,
@@ -14034,13 +14059,14 @@ impl Tessel {
         self.scm_panel
             .set_view_mode(self.state.git_prefs.scm_view_mode.into_panel());
         let local = self.state.active().is_some();
+        let can_index = local || self.scm_state.remote_source().is_some();
         let action = self.scm_panel.show(
             ui,
             ScmChangesInput {
                 project_selected: self.state.active_project.is_some(),
                 loaded: self.scm_state.result.is_some(),
                 busy: self.scm_state.busy() || self.git_result.busy(),
-                read_only: !local,
+                read_only: !can_index,
                 french,
                 error: error.map(String::as_str),
                 status: status.map(|parsed| ScmStatusSnapshot::from_parsed(true, parsed)),
@@ -14051,8 +14077,8 @@ impl Tessel {
                     can_refresh: true,
                     can_open_diff: true,
                     can_open_file: local,
-                    can_stage: local,
-                    can_unstage: local,
+                    can_stage: can_index,
+                    can_unstage: can_index,
                     can_discard: local,
                     can_commit: local,
                     can_remote: local,
@@ -14069,22 +14095,8 @@ impl Tessel {
             }) => {
                 self.open_scm_diff(area, path, old_path, pinned);
             }
-            Some(ScmChangesAction::Unstage(paths)) if !self.git_result.busy() => {
-                match self.scm_state.unstage_paths(&paths) {
-                    Ok(paths) => {
-                        self.git_start_work(move |root| crate::git::unstage_files(&root, &paths))
-                    }
-                    Err(error) => self.error = error,
-                }
-            }
-            Some(ScmChangesAction::Stage(paths)) if !self.git_result.busy() => {
-                match self.scm_state.stage_paths(&paths) {
-                    Ok(paths) => {
-                        self.git_start_work(move |root| crate::git::stage_files(&root, &paths))
-                    }
-                    Err(error) => self.error = error,
-                }
-            }
+            Some(ScmChangesAction::Unstage(paths)) => self.change_scm_index(&paths, true),
+            Some(ScmChangesAction::Stage(paths)) => self.change_scm_index(&paths, false),
             Some(ScmChangesAction::RequestDiscard { area, paths }) if !self.git_result.busy() => {
                 if !paths.is_empty() {
                     let copy = if paths.len() == 1
@@ -17638,6 +17650,44 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn remote_index_action_from_previous_project_cannot_change_the_new_project() {
+        use gpui_bridge::GpuiAction;
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().to_owned()), false, || {});
+        let host = workspace::Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let key = host.identity().into_owned();
+        app.state.hosts.push(host);
+        app.state.add_remote_project(&key, "/first").unwrap();
+        app.sync_git_project();
+        let previous = app.scm_state.selection_generation();
+        app.state.add_remote_project(&key, "/second").unwrap();
+        app.sync_git_project();
+        let current = app.scm_state.selection_generation();
+        assert_ne!(previous, current);
+        app.scm_state.result = Some(Ok(crate::scm_changes_panel::parse_porcelain_v2_status(
+            b"? same.txt\0",
+            10,
+        )));
+        app.apply_gpui_action(GpuiAction::ScmChangeIndex {
+            generation: previous,
+            paths: vec!["same.txt".into()],
+            unstage: false,
+        });
+        assert!(!app.scm_state.busy());
+        app.apply_gpui_action(GpuiAction::ScmChangeIndex {
+            generation: current,
+            paths: vec!["absent.txt".into()],
+            unstage: false,
+        });
+        assert!(!app.scm_state.busy());
+        assert!(app.error.contains("refresh status"));
+    }
 
     #[cfg(feature = "visual-test")]
     #[test]

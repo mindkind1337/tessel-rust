@@ -599,6 +599,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_ahead: usize,
     pub scm_behind: usize,
     pub scm_remote: bool,
+    pub scm_generation: u64,
     pub scm_busy: bool,
     pub scm_commit_busy: bool,
     pub scm_commit_msg: String,
@@ -1269,8 +1270,11 @@ pub(crate) enum GpuiAction {
         base: String,
     },
     ScmCommit,
-    ScmStage(Vec<String>),
-    ScmUnstage(Vec<String>),
+    ScmChangeIndex {
+        generation: u64,
+        paths: Vec<String>,
+        unstage: bool,
+    },
     ScmRequestDiscard {
         area: crate::scm_changes_panel::ScmArea,
         paths: Vec<String>,
@@ -5524,6 +5528,7 @@ impl Tessel {
             scm_ahead: scm_ahead as usize,
             scm_behind: scm_behind as usize,
             scm_remote,
+            scm_generation: self.scm_state.selection_generation(),
             scm_busy: self.commit_in_flight || self.git_result.busy() || self.scm_state.busy(),
             scm_commit_busy: self.gpui_scm_busy(),
             scm_commit_msg: self
@@ -8191,26 +8196,14 @@ impl Tessel {
                     self.error = tr("Select a project first.").into();
                 }
             }
-            GpuiAction::ScmStage(paths) => {
-                if !self.git_result.busy() {
-                    match self.scm_state.stage_paths(&paths) {
-                        Ok(valid) => {
-                            self.git_start_work(move |root| crate::git::stage_files(&root, &valid));
-                        }
-                        Err(e) => self.error = e,
-                    }
-                }
-            }
-            GpuiAction::ScmUnstage(paths) => {
-                if !self.git_result.busy() {
-                    match self.scm_state.unstage_paths(&paths) {
-                        Ok(valid) => {
-                            self.git_start_work(move |root| {
-                                crate::git::unstage_files(&root, &valid)
-                            });
-                        }
-                        Err(e) => self.error = e,
-                    }
+            GpuiAction::ScmChangeIndex {
+                generation,
+                paths,
+                unstage,
+            } => {
+                self.sync_git_project();
+                if self.scm_state.selection_generation() == generation {
+                    self.change_scm_index(&paths, unstage);
                 }
             }
             GpuiAction::ScmRequestDiscard { area, paths } => {
