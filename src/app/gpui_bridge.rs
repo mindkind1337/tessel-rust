@@ -1543,6 +1543,45 @@ impl QuitAction {
 }
 
 impl Tessel {
+    pub(crate) fn gpui_running_quit_prompt(&self) -> Option<bool> {
+        self.pending_exit.then_some(self.skip_running_quit_prompt)
+    }
+
+    pub(crate) fn gpui_open_running_quit(&mut self) -> bool {
+        if !self.running_at_quit().any()
+            || self.native_exit_pending()
+            || self.share.hosting()
+            || !self.gpui_exit_actions().contains(&QuitAction::Remember)
+        {
+            return false;
+        }
+        self.pending_exit = true;
+        self.skip_running_quit_prompt = false;
+        true
+    }
+
+    pub(crate) fn gpui_toggle_running_quit(&mut self) {
+        if self.pending_exit {
+            self.skip_running_quit_prompt = !self.skip_running_quit_prompt;
+        }
+    }
+
+    pub(crate) fn gpui_close_running_quit(&mut self, confirmed: bool) {
+        if !self.pending_exit {
+            return;
+        }
+        let remember = self.skip_running_quit_prompt;
+        self.cancel_quit_prompt();
+        if confirmed && self.gpui_exit_actions().contains(&QuitAction::Quit) {
+            let action = if remember && self.running_sessions_require_confirm() {
+                QuitAction::Remember
+            } else {
+                QuitAction::Quit
+            };
+            self.gpui_finish_exit(action);
+        }
+    }
+
     pub(crate) fn gpui_exit_message(&self) -> String {
         let french = self.state.language == crate::i18n::Language::French;
         let mut lines = Vec::new();
@@ -2741,7 +2780,7 @@ impl Tessel {
     }
 
     fn gpui_has_non_search_modal(&self) -> bool {
-        self.overlay.is_some() || self.gpui_has_aux_modal()
+        self.pending_exit || self.overlay.is_some() || self.gpui_has_aux_modal()
     }
     fn gpui_has_aux_modal(&self) -> bool {
         self.side_panels_ui.sessions_modal_open || self.gpui_has_aux_modal_except_sessions()

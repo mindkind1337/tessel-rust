@@ -13,8 +13,14 @@ Référence Vue `36f02bab`. Les tests indiqués utilisent des données de test. 
 
 ## Fermeture de Compatibility
 
-Une demande de fermeture limitée aux sessions en activité affiche le nombre d’agents et de terminaux, en français ou en anglais. Le test de la boîte de dialogue clique sur la case et sur Annuler, rouvre la boîte, puis clique sur la case et sur Quitter. Il rouvre le stockage du profil pour vérifier la préférence enregistrée. Les fichiers modifiés et les opérations en attente conservent leurs contrôles de fermeture propres. La validation de P01-03 à P01-05 dans la fenêtre GPUI reste ouverte.
+Une demande de fermeture limitée aux sessions en activité affiche le nombre d’agents et de terminaux, en français ou en anglais. Le test de la boîte de dialogue clique sur la case et sur Annuler, rouvre la boîte, puis clique sur la case et sur Quitter. Il rouvre le stockage du profil pour vérifier la préférence enregistrée. Les fichiers modifiés et les opérations en attente conservent leurs contrôles de fermeture propres. P01-03 reste ouvert pour la comparaison des différents types de sessions.
 
 ## Fermeture de la fenêtre principale GPUI
 
 La croix et la demande de fermeture du système passent par la même vérification. La boîte de dialogue propose les actions permises pour les fichiers locaux, les modifications distantes et les sessions en cours. La disponibilité de l’action est vérifiée de nouveau au moment de répondre. Le test de fenêtre `main_window_quit_prompt_cancels_then_saves_before_close` exerce l’annulation, une seconde demande pendant la première et l’enregistrement sur disque. La comparaison visuelle avec Vue, la fermeture par Alt+F4 dans l’application distribuée et la reprise d’un terminal distant après fermeture restent à valider.
+
+### Fermer avec un terminal actif
+
+GPUI affiche le nombre de sessions, la case « Ne plus demander » et les boutons Annuler et Quitter. Le test de fenêtre `running_quit_checkbox_cancels_then_persists_after_confirm` passe par le gestionnaire de fermeture système, coche la case, annule, puis vérifie que la fenêtre reste ouverte et que la case repart décochée. Après confirmation, il rouvre le profil et vérifie la préférence sur disque. La référence `quitConfirm.spec.js` exerce la même règle et la transmission de la valeur par le composant Vue. Le test de Compatibility clique sur les contrôles de sa boîte de dialogue et rouvre également le profil.
+
+Pour P01-05, le test Rust `quit_confirmation_localizes_counts_and_resume_notice` et la suite Vue `quitConfirm.spec.js` vérifient le même texte pour un agent en anglais, un terminal en français, et trois agents avec six terminaux dans les deux langues. Les tests de fermeture GPUI et Compatibility complètent cette comparaison en vérifiant la préférence après réouverture du profil.

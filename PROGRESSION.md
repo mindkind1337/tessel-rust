@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 204/248 (82.3 %) |
+| Cartes clôturées dans le tableau de Hopper | 205/249 (82.3 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 4/203 (2.0%) |
+| Parcours inventoriés avec parité vérifiée | 6/203 (3.0%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -88,7 +88,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 
 | Domaine | Scénarios inventoriés | Implémentations confirmées | Comparaisons validées | Critère à couvrir |
 |---|---:|---:|---:|---|
-| Native application | 6 | 0 | 0/6 (0%) | Rust GUI and backend; no Electron/Vue runtime |
+| Native application | 6 | 2 | 2/6 (33%) | Rust GUI and backend; no Electron/Vue runtime |
 | Exact UI parity | 10 | 0 | 0/10 (0%) | Same chrome, project sidebar, pane grids/tabs, side panels, menus, themes, shortcuts and behavior as Tessel |
 | Terminals | 8 | 0 | 0/8 (0%) | Real PTY, input, resize, ANSI, background draining, shutdown, scrollback |
 | Projects | 14 | 0 | 0/14 (0%) | Persistent roots, selection, no process starts on restore |
@@ -287,8 +287,8 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P01-01](docs/parity/APP_LIFECYCLE.md) | Démarrer une version distribuée avec un profil vierge. | À confirmer | À vérifier |
 | [P01-02](docs/parity/APP_LIFECYCLE.md) | Minimiser la fenêtre, puis la restaurer. | À confirmer | À vérifier |
 | [P01-03](docs/parity/APP_LIFECYCLE.md) | Quitter avec des terminaux actifs, arrêtés ou endormis. | À confirmer | À vérifier |
-| [P01-04](docs/parity/APP_LIFECYCLE.md) | Annuler la fermeture avec la case de mémorisation cochée. | À confirmer | À vérifier |
-| [P01-05](docs/parity/APP_LIFECYCLE.md) | Confirmer la fermeture et mémoriser ce choix. | À confirmer | À vérifier |
+| [P01-04](docs/parity/APP_LIFECYCLE.md) | Annuler la fermeture avec la case de mémorisation cochée. | Oui | Oui |
+| [P01-05](docs/parity/APP_LIFECYCLE.md) | Confirmer la fermeture et mémoriser ce choix. | Oui | Oui |
 | [P01-06](docs/parity/APP_LIFECYCLE.md) | Suivre les ressources après le redémarrage du processus de fenêtre. | À confirmer | À vérifier |
 | [P13-01](docs/parity/AGENT_TOOLS.md) | Activer les outils pour un agent. | À confirmer | À vérifier |
 | [P13-02](docs/parity/AGENT_TOOLS.md) | Exécuter une opération d’équipe authentifiée. | Oui | Oui |

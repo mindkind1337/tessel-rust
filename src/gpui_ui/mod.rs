@@ -26,6 +26,7 @@ mod new_task_view;
 mod outline_icons;
 mod panel_query_inputs;
 mod question_inputs;
+mod quit_dialog;
 pub(crate) mod remote_inputs;
 pub(crate) mod remote_view;
 mod scm_input;
@@ -139,6 +140,7 @@ pub(crate) struct TesselGpuiRoot {
     settings_controls: settings_number::Controls,
     image_menu_item: FocusHandle,
     image_menu_viewport: Option<gpui::Size<gpui::Pixels>>,
+    quit_dialog: quit_dialog::Controls,
     quit_prompt_open: bool,
     _poller_task: Task<()>,
 }
@@ -153,11 +155,16 @@ impl TesselGpuiRoot {
     }
 
     fn request_window_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.quit_prompt_open {
+        if self.quit_prompt_open || self.app.gpui_running_quit_prompt().is_some() {
             return false;
         }
         if self.app.gpui_exit_ready() || !self.app.window_close_needs_confirmation() {
             return true;
+        }
+        if self.app.gpui_open_running_quit() {
+            self.quit_dialog.open(window, cx);
+            cx.notify();
+            return false;
         }
         let french = self.app.state.language == crate::i18n::Language::French;
         let actions = self.app.gpui_exit_actions();
@@ -476,6 +483,7 @@ impl TesselGpuiRoot {
             settings_controls: settings_number::Controls::new(cx),
             image_menu_item: cx.focus_handle(),
             image_menu_viewport: None,
+            quit_dialog: quit_dialog::Controls::new(cx),
             quit_prompt_open: false,
             _poller_task: poller_task,
         }
@@ -2195,6 +2203,7 @@ impl Render for TesselGpuiRoot {
             .text_color(tokens.text)
             .font_family(ui_font_family())
             .on_action(cx.listener(linear_view::submit))
+            .capture_key_down(cx.listener(quit_dialog::handle_key))
             .capture_key_down(cx.listener(modal_query_input::find_settings))
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_mouse_move(cx.listener(Self::handle_mouse_move))
@@ -2315,6 +2324,9 @@ impl Render for TesselGpuiRoot {
                 ),
                 |el, modal| el.child(modal),
             )
+            .when_some(quit_dialog::render(self, &tokens, cx), |el, modal| {
+                el.child(modal)
+            })
     }
 }
 

@@ -18,6 +18,67 @@ use serde_json::json;
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn running_quit_checkbox_cancels_then_persists_after_confirm(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let profile = dir.path().join("state");
+    let view = cx.add_window(|window, cx| {
+        super::TesselGpuiRoot::install_close_handler(window, cx);
+        let mut root = super::TesselGpuiRoot::new_in_dir(Some(profile.clone()), false, cx);
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(dir.path().to_owned()));
+        root.app.install_terminal_find_fixture();
+        root
+    });
+    let close = |cx: &mut gpui::TestAppContext| {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert!(!visual.simulate_close());
+    };
+    let click = |cx: &mut gpui::TestAppContext, id: &'static str| {
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let p = visual.debug_bounds(id).unwrap().center();
+        visual.simulate_click(p, gpui::Modifiers::default());
+    };
+    close(cx);
+    cx.refresh().unwrap();
+    cx.simulate_keystrokes(view.into(), "tab space");
+    view.update(cx, |root, _, _| {
+        assert_eq!(root.app.gpui_running_quit_prompt(), Some(true))
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "escape");
+    view.update(cx, |root, _, _| {
+        assert!(root.app.state.general_prefs.confirm_quit_running);
+        assert!(root.app.gpui_running_quit_prompt().is_none());
+    })
+    .unwrap();
+    close(cx);
+    click(cx, "quit-remember");
+    view.update(cx, |root, _, _| {
+        assert_eq!(root.app.gpui_running_quit_prompt(), Some(true))
+    })
+    .unwrap();
+    click(cx, "quit-cancel");
+    view.update(cx, |root, _, _| {
+        assert_eq!(root.app.gpui_running_quit_prompt(), None);
+        assert!(root.app.state.general_prefs.confirm_quit_running);
+    })
+    .unwrap();
+    close(cx);
+    view.update(cx, |root, _, _| {
+        assert_eq!(root.app.gpui_running_quit_prompt(), Some(false))
+    })
+    .unwrap();
+    click(cx, "quit-remember");
+    click(cx, "quit-confirm");
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    let reopened = Tessel::new_for_gpui_in_dir(Some(profile), false, || {});
+    assert!(!reopened.state.general_prefs.confirm_quit_running);
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn main_window_quit_prompt_cancels_then_saves_before_close(cx: &mut gpui::TestAppContext) {
     use crate::files::Document;
 
