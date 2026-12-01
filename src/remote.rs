@@ -164,8 +164,31 @@ fn transport_args(host: &Host, sftp: bool) -> Result<Vec<String>, String> {
     args.push(if sftp { "sftp" } else { "sh -s" }.into());
     Ok(args)
 }
+#[cfg(test)]
+fn test_shell() -> std::path::PathBuf {
+    use std::{path::PathBuf, process::Command};
+    if cfg!(windows) {
+        let paths = Command::new("where.exe").arg("git.exe").output().unwrap();
+        String::from_utf8_lossy(&paths.stdout)
+            .lines()
+            .filter_map(|line| {
+                Some(
+                    PathBuf::from(line.trim())
+                        .parent()?
+                        .parent()?
+                        .join("bin/sh.exe"),
+                )
+            })
+            .find(|p| p.is_file())
+            .expect("Git for Windows shell")
+    } else {
+        PathBuf::from("sh")
+    }
+}
 #[path = "remote/file_history.rs"]
 pub(crate) mod file_history;
+#[path = "remote/project_status.rs"]
+pub(crate) mod project_status;
 pub fn execute(host: Host, action: Action) -> Result<Reply, String> {
     execute_inner(host, action, None)
 }

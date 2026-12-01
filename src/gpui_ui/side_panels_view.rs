@@ -1523,46 +1523,48 @@ fn render_scm_changes_tab(
                 .flex_wrap()
                 .items_center()
                 .gap(px(3.0))
-                .child(render_chip(
-                    "gpui-scm-fetch",
-                    "Fetch".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::ScmRemoteOp(ScmRemoteOp::Fetch),
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-scm-pull",
-                    "Pull".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::ScmRemoteOp(ScmRemoteOp::Pull),
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-scm-push",
-                    "Push".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::ScmRemoteOp(ScmRemoteOp::Push),
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-scm-notes",
-                    "Notes".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::OpenNotesModal,
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-scm-review",
-                    "Review".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::OpenReviewModal,
-                    cx,
-                ))
+                .when(!sp.scm_remote, |el| {
+                    el.child(render_chip(
+                        "gpui-scm-fetch",
+                        "Fetch".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::ScmRemoteOp(ScmRemoteOp::Fetch),
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-scm-pull",
+                        "Pull".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::ScmRemoteOp(ScmRemoteOp::Pull),
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-scm-push",
+                        "Push".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::ScmRemoteOp(ScmRemoteOp::Push),
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-scm-notes",
+                        "Notes".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::OpenNotesModal,
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-scm-review",
+                        "Review".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::OpenReviewModal,
+                        cx,
+                    ))
+                })
                 .child(
                     div()
                         .id("gpui-scm-refresh")
@@ -1656,14 +1658,16 @@ fn render_scm_changes_tab(
                             entries.len()
                         ))),
                 )
-                .child(render_chip(
-                    format!("gpui-scm-bulk-{area:?}"),
-                    bulk_lbl.to_owned(),
-                    false,
-                    tokens,
-                    bulk_action,
-                    cx,
-                )),
+                .when(!sp.scm_remote, |el| {
+                    el.child(render_chip(
+                        format!("gpui-scm-bulk-{area:?}"),
+                        bulk_lbl.to_owned(),
+                        false,
+                        tokens,
+                        bulk_action,
+                        cx,
+                    ))
+                }),
         );
 
         for (e_idx, entry) in entries.iter().enumerate() {
@@ -1688,17 +1692,19 @@ fn render_scm_changes_tab(
                     .justify_between()
                     .gap(px(4.0))
                     .hover(|s| s.bg(tokens.surface_2))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.dispatch_action(
-                            GpuiAction::ScmOpenDiff {
-                                area: entry_area,
-                                path: path.clone(),
-                                old_path: old_path.clone(),
-                                pinned: true,
-                            },
-                            cx,
-                        );
-                    }))
+                    .when(!sp.scm_remote, |el| {
+                        el.on_click(cx.listener(move |this, _, _, cx| {
+                            this.dispatch_action(
+                                GpuiAction::ScmOpenDiff {
+                                    area: entry_area,
+                                    path: path.clone(),
+                                    old_path: old_path.clone(),
+                                    pinned: true,
+                                },
+                                cx,
+                            );
+                        }))
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -1730,71 +1736,79 @@ fn render_scm_changes_tab(
                                     .child(SharedString::from(entry.path.clone())),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(3.0))
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!(
-                                        "gpui-scm-toggle-{entry_area:?}-{e_idx}"
-                                    )))
-                                    .px(px(5.0))
-                                    .py(px(1.0))
-                                    .rounded(px(3.0))
-                                    .bg(tokens.surface_2)
-                                    .text_size(px(10.5))
-                                    .text_color(tokens.text_strong)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        let act = if entry_area == ScmArea::Staged {
-                                            GpuiAction::ScmUnstage(vec![stage_path.clone()])
-                                        } else {
-                                            GpuiAction::ScmStage(vec![stage_path.clone()])
-                                        };
-                                        this.dispatch_action(act, cx);
-                                    }))
-                                    .child(if entry_area == ScmArea::Staged {
-                                        "−"
-                                    } else {
-                                        "+"
-                                    }),
-                            )
-                            .when(entry_area != ScmArea::Staged, |el| {
-                                el.child(
+                    .when(!sp.scm_remote, |el| {
+                        el.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(3.0))
+                                .child(
                                     div()
                                         .id(SharedString::from(format!(
-                                            "gpui-scm-discard-{entry_area:?}-{e_idx}"
+                                            "gpui-scm-toggle-{entry_area:?}-{e_idx}"
                                         )))
                                         .px(px(5.0))
                                         .py(px(1.0))
                                         .rounded(px(3.0))
                                         .bg(tokens.surface_2)
                                         .text_size(px(10.5))
-                                        .text_color(tokens.danger)
+                                        .text_color(tokens.text_strong)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             cx.stop_propagation();
-                                            this.dispatch_action(
-                                                GpuiAction::ScmRequestDiscard {
-                                                    area: entry_area,
-                                                    paths: vec![discard_path.clone()],
-                                                },
-                                                cx,
-                                            );
+                                            let act = if entry_area == ScmArea::Staged {
+                                                GpuiAction::ScmUnstage(vec![stage_path.clone()])
+                                            } else {
+                                                GpuiAction::ScmStage(vec![stage_path.clone()])
+                                            };
+                                            this.dispatch_action(act, cx);
                                         }))
-                                        .child("↺"),
+                                        .child(if entry_area == ScmArea::Staged {
+                                            "−"
+                                        } else {
+                                            "+"
+                                        }),
                                 )
-                            }),
-                    ),
+                                .when(entry_area != ScmArea::Staged, |el| {
+                                    el.child(
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "gpui-scm-discard-{entry_area:?}-{e_idx}"
+                                            )))
+                                            .px(px(5.0))
+                                            .py(px(1.0))
+                                            .rounded(px(3.0))
+                                            .bg(tokens.surface_2)
+                                            .text_size(px(10.5))
+                                            .text_color(tokens.danger)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                this.dispatch_action(
+                                                    GpuiAction::ScmRequestDiscard {
+                                                        area: entry_area,
+                                                        paths: vec![discard_path.clone()],
+                                                    },
+                                                    cx,
+                                                );
+                                            }))
+                                            .child("↺"),
+                                    )
+                                }),
+                        )
+                    }),
             );
         }
         changes_scroll = changes_scroll.child(sec);
     }
 
-    if sp.scm_entries.is_empty() {
+    if sp.scm_entries.is_empty() && sp.scm_error.is_none() {
         changes_scroll = changes_scroll.child(render_empty_note(
-            if french {
+            if sp.scm_busy {
+                if french {
+                    "Chargement…"
+                } else {
+                    "Loading…"
+                }
+            } else if french {
                 "Arbre de travail propre."
             } else {
                 "Working tree clean."
@@ -1812,9 +1826,9 @@ fn render_scm_changes_tab(
         .flex_col()
         .gap(px(6.0))
         .child(top_bar)
-        .child(commit_row)
+        .when(!sp.scm_remote, |el| el.child(commit_row))
         .child(changes_scroll)
-        .child(commits_dock)
+        .when(!sp.scm_remote, |el| el.child(commits_dock))
         .into_any_element()
 }
 

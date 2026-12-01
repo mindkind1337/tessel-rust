@@ -598,6 +598,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_branch: Option<String>,
     pub scm_ahead: usize,
     pub scm_behind: usize,
+    pub scm_remote: bool,
     pub scm_busy: bool,
     pub scm_commit_busy: bool,
     pub scm_commit_msg: String,
@@ -5222,8 +5223,16 @@ impl Tessel {
             .panels
             .right_open
             .then_some(self.state.panels.right_tab);
+        let scm_remote = self
+            .state
+            .active_project
+            .and_then(|id| self.state.remote_project(id))
+            .is_some();
         if visible == Some(SideTab::Changes) {
             self.sync_git_project();
+            if scm_remote && self.scm_state.result.is_none() {
+                self.scm_state.refresh();
+            }
         }
         use crate::side_panels_model::{
             build_dashboard, filter_and_sort_task_history, now_unix_ms,
@@ -5506,7 +5515,8 @@ impl Tessel {
             scm_branch,
             scm_ahead: scm_ahead as usize,
             scm_behind: scm_behind as usize,
-            scm_busy: self.commit_in_flight || self.git_result.busy(),
+            scm_remote,
+            scm_busy: self.commit_in_flight || self.git_result.busy() || self.scm_state.busy(),
             scm_commit_busy: self.gpui_scm_busy(),
             scm_commit_msg: self
                 .gpui_scm_draft()

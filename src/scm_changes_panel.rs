@@ -2639,9 +2639,9 @@ impl ScmChangesPanel {
 
                 if input.read_only {
                     let ro_note = if input.french {
-                        "Lecture seule : l'hôte ne vous a pas autorisé à indexer, commiter ou abandonner des modifications."
+                        "Les modifications de ce projet sont affichées en lecture seule."
                     } else {
-                        "Read-only: the host has not let you stage, commit or discard changes."
+                        "Changes for this project are shown in read-only mode."
                     };
                     Self::render_notice_banner(ui, body_w, ro_note, false, colors);
                 } else if (input.capabilities.can_commit || input.capabilities.can_remote)

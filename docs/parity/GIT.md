@@ -30,3 +30,7 @@ Comparaison du 1er décembre sur des dépôts Git temporaires. La suite Vue `sou
 | Soumettre depuis le panneau | Le test GPUI `native_scm_real_hook_refusal_keeps_message_then_success_clears_once` soumet le brouillon, observe un refus réel de Git, puis la réussite du second essai. La suite Compatibility `ui_scm_changes_panel` exerce la commande de commit depuis le panneau. |
 
 Ces résultats couvrent les critères fonctionnels des deux lignes. La présentation visuelle du panneau, les branches distantes et les opérations depuis Live Share ont leurs propres vérifications.
+
+## Statut des projets SSH · 1er décembre 2026
+
+Le test `remote_status_over_ssh_uses_the_selected_project_directory` utilise le client OpenSSH de Windows et un serveur temporaire dans WSL. La lecture depuis un sous-dossier retourne uniquement son fichier. Un second dépôt de test couvre les trois catégories de changements. Un test de changement d’hôte vérifie que le résultat tardif du premier hôte est écarté. Le diff, les actions d’écriture et la comparaison visuelle du panneau SSH restent à vérifier séparément.

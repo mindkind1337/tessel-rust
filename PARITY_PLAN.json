@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "ba45b4a",
+  "last_verified_rust_commit": "3b47eb9",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-264-257532",
     "area": "Projets SSH et dossier de travail distant",
-    "status": "Le projet SSH conserve son identité et son dossier après redémarrage. Les vues Changements et Chat, la recherche de dossiers et la connexion interactive restent à intégrer et à comparer."
+    "status": "Le panneau Changements lit le statut du dossier Git sur l’hôte SSH sélectionné. Les actions Git distantes, le chat natif et la comparaison visuelle restent ouverts."
   },
   "reports": [
     {
@@ -546,6 +546,13 @@
       "completed": "Ajouter ce projet enregistre le profil SSH et le dossier vérifié. Le projet réapparaît dans la barre latérale après redémarrage. Fichiers et le lancement d’un shell utilisent ce dossier distant.",
       "validation": "Essai sur profil temporaire avec lecture du dossier simulée, écriture puis réouverture de workspace.json. Vérification de la sélection, du doublon, du refus d’un chemin non vérifié et du comportement si l’hôte disparaît.",
       "remaining": "Valider sur une connexion SSH de bout en bout, puis raccorder Changements et le chat natif et terminer la comparaison du sélecteur de dossier."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b638",
+      "completed": "Changements affiche la branche et les fichiers indexés, modifiés et non suivis du projet SSH dans les deux interfaces.",
+      "validation": "Dépôt Git temporaire avec sous-dossier et changements distincts dans et hors du projet. Sélection entre hôtes et rejet des réponses tardives. Connexion OpenSSH authentifiée entre Windows et un serveur WSL temporaire avec clé hôte vérifiée. Le panneau signale aussi un profil supprimé.",
+      "remaining": "Diff et mutations Git distantes, chat natif distant et comparaison visuelle de bout en bout."
     }
   ],
   "domains": [

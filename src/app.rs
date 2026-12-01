@@ -2829,7 +2829,9 @@ impl Tessel {
                 }
             }
         }
+        let status_pending = self.scm_state.busy();
         self.scm_state.poll();
+        native_changed |= status_pending && !self.scm_state.busy();
         self.poll_worktrees();
         native_changed |= self.poll_owner_task_launches();
         self.explorer_tree.poll();
@@ -6676,9 +6678,9 @@ impl Tessel {
             self.right_fullscreen = false;
             return;
         }
-        if self.state.active().is_some()
+        if self.state.active_project.is_some()
             && (self.right_tool_visible(RightTab::Changes)
-                || self.right_tool_visible(RightTab::Files))
+                || (self.state.active().is_some() && self.right_tool_visible(RightTab::Files)))
             && self.scm_state.result.is_none()
             && !self.scm_state.busy()
             && !self.git_result.busy()
@@ -13835,7 +13837,21 @@ impl Tessel {
         if let Some(owner) = &owner {
             self.gpui_extra.scm_drafts.ensure(owner);
         }
-        if self.scm_state.select(owner.clone()) {
+        let remote = self
+            .state
+            .active_project
+            .and_then(|id| self.state.remote_project(id))
+            .map(|project| {
+                let host = self
+                    .state
+                    .hosts
+                    .iter()
+                    .find(|host| host.identity() == project.target_id)
+                    .cloned();
+                (project.clone(), host)
+            });
+        let changed_remote = self.scm_state.select_remote(remote);
+        if self.scm_state.select(owner.clone()) || changed_remote {
             self.scm_panel.reset();
             self.pending_scm_discard = None;
             self.commit_in_flight = false;
@@ -13908,13 +13924,14 @@ impl Tessel {
             .set_group_order(self.state.git_prefs.scm_group_order.into_panel());
         self.scm_panel
             .set_view_mode(self.state.git_prefs.scm_view_mode.into_panel());
+        let local = self.state.active().is_some();
         let action = self.scm_panel.show(
             ui,
             ScmChangesInput {
-                project_selected: self.state.active().is_some(),
+                project_selected: self.state.active_project.is_some(),
                 loaded: self.scm_state.result.is_some(),
                 busy: self.scm_state.busy() || self.git_result.busy(),
-                read_only: false,
+                read_only: !local,
                 french,
                 error: error.map(String::as_str),
                 status: status.map(|parsed| ScmStatusSnapshot::from_parsed(true, parsed)),
@@ -13923,13 +13940,13 @@ impl Tessel {
                     .map(|(area, rel)| (*area, rel.as_str())),
                 capabilities: ScmCapabilities {
                     can_refresh: true,
-                    can_open_diff: true,
-                    can_open_file: true,
-                    can_stage: true,
-                    can_unstage: true,
-                    can_discard: true,
-                    can_commit: true,
-                    can_remote: true,
+                    can_open_diff: local,
+                    can_open_file: local,
+                    can_stage: local,
+                    can_unstage: local,
+                    can_discard: local,
+                    can_commit: local,
+                    can_remote: local,
                 },
             },
         );
@@ -17574,6 +17591,17 @@ mod tests {
         assert!(matches!(restored.view, View::Remote));
         assert_eq!(restored.remote.terminal_host(&[]), Some(host));
         restored.state.hosts.clear();
+        restored.toggle_right_tool(RightTab::Changes);
+        let snapshot = restored.gpui_snapshot(960., 640., 5.);
+        assert!(snapshot.side_panels.scm_remote);
+        assert!(
+            snapshot
+                .side_panels
+                .scm_error
+                .as_ref()
+                .is_some_and(|s| s.contains("unavailable"))
+        );
+        assert!(snapshot.side_panels.scm_entries.is_empty());
         restored.select_work_tab();
         restored.new_session_placed(Launch::Shell, None);
         assert!(restored.sessions.iter().all(|s| s.project != Some(id)));

@@ -404,6 +404,32 @@ pub(crate) mod openssh_tests {
 
     #[test]
     #[ignore = "requires WSL sshd and Windows OpenSSH"]
+    fn remote_status_over_ssh_uses_the_selected_project_directory() {
+        let (fixture, _local, config) = isolated_server();
+        wsl(&[
+            "sh",
+            "-ec",
+            r#"cd "$1" && git init -q repo && mkdir repo/project && touch "repo/project/ssh file" repo/outside"#,
+            "sh",
+            &fixture.0,
+        ]);
+        let mut ssh = tokio::process::Command::new("ssh");
+        ssh.arg("-F").arg(config);
+        let status = crate::remote::project_status::run(
+            ssh,
+            Host {
+                alias: "fixture".into(),
+                ..Default::default()
+            },
+            &format!("{}/repo/project", fixture.0),
+        )
+        .unwrap();
+        assert_eq!(status.entries.len(), 1);
+        assert_eq!(status.entries[0].path, "ssh file");
+    }
+
+    #[test]
+    #[ignore = "requires WSL sshd and Windows OpenSSH"]
     fn saved_host_connection_test_authenticates_refuses_unknown_keys_and_times_out() {
         use crate::ssh_connection_test::{Failure, run};
         let (fixture, local, config) = isolated_server();

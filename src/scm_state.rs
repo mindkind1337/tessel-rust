@@ -15,6 +15,12 @@ type StatusResult = Result<ParsedGitStatus, String>;
 #[derive(Default)]
 pub struct ScmState {
     owner: Option<Owner>,
+    remote: Option<(
+        crate::workspace::RemoteProject,
+        Option<crate::workspace::Host>,
+    )>,
+    remote_generation: u64,
+    remote_pending: Option<(u64, Receiver<StatusResult>)>,
     pending: Option<(Owner, Receiver<StatusResult>)>,
     pub result: Option<StatusResult>,
 }
@@ -90,12 +96,43 @@ impl ScmState {
         true
     }
 
+    pub fn select_remote(
+        &mut self,
+        project: Option<(
+            crate::workspace::RemoteProject,
+            Option<crate::workspace::Host>,
+        )>,
+    ) -> bool {
+        if self.remote == project {
+            return false;
+        }
+        self.remote = project;
+        self.remote_generation = self.remote_generation.wrapping_add(1);
+        self.result = None;
+        true
+    }
+
     pub fn busy(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.remote_pending.is_some()
     }
 
     pub fn refresh(&mut self) {
         if self.busy() {
+            return;
+        }
+        if let Some((project, host)) = &self.remote {
+            let Some(host) = host.clone() else {
+                self.result = Some(Err(
+                    "The saved SSH host for this project is unavailable.".into()
+                ));
+                return;
+            };
+            let root = project.root.clone();
+            let (sender, receiver) = mpsc::channel();
+            self.remote_pending = Some((self.remote_generation, receiver));
+            thread::spawn(move || {
+                let _ = sender.send(crate::remote::project_status::load(host, &root));
+            });
             return;
         }
         let Some(owner) = self.owner.clone() else {
@@ -109,6 +146,17 @@ impl ScmState {
     }
 
     pub fn poll(&mut self) {
+        if let Some((generation, receiver)) = &self.remote_pending {
+            let result = match receiver.try_recv() {
+                Err(TryRecvError::Empty) => return,
+                Ok(result) => result,
+                Err(TryRecvError::Disconnected) => Err("Remote Git status worker stopped.".into()),
+            };
+            if self.remote_generation == *generation {
+                self.result = Some(result);
+            }
+            self.remote_pending = None;
+        }
         let Some((owner, receiver)) = &self.pending else {
             return;
         };
@@ -381,6 +429,28 @@ mod tests {
         assert!(state.stage_paths(&["file \u{e9}.txt".into()]).is_err());
         state.select(None);
         assert!(state.file_path("file é.txt").is_none());
+    }
+
+    #[test]
+    fn remote_status_switching_hosts_never_grants_local_file_authority_or_reuses_a_late_reply() {
+        let project = |target: &str| crate::workspace::RemoteProject {
+            id: 1,
+            target_id: target.into(),
+            root: "/project".into(),
+            name: "project".into(),
+        };
+        let mut state = ScmState::default();
+        state.select_remote(Some((project("first"), None)));
+        let (sender, receiver) = mpsc::channel();
+        state.remote_pending = Some((state.remote_generation, receiver));
+        state.select_remote(Some((project("second"), None)));
+        sender.send(Ok(ParsedGitStatus::default())).unwrap();
+        state.poll();
+        assert!(state.result.is_none());
+        state.refresh();
+        assert!(state.result.as_ref().unwrap().is_err());
+        assert!(state.file_path("file").is_none());
+        assert!(state.stage_paths(&["file".into()]).is_err());
     }
 
     #[test]

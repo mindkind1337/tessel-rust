@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 25,
     "Review": 17,
-    "Done": 252
+    "Done": 253
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-267-855919",
-      "title": "Raccorder Changements à la racine Git du projet SSH et vérifier la sélection entre hôtes"
+      "id": "task-268-231506",
+      "title": "Ouvrir depuis Changements le diff SSH du fichier indexé, modifié ou non suivi dans les deux interfaces"
     },
     {
       "state": "Doing",

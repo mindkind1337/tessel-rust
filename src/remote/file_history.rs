@@ -198,7 +198,7 @@ fn run(host: Host, input: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{path::PathBuf, process::Command};
+    use std::process::Command;
 
     #[test]
     fn remote_history_checks_scope_and_rejects_partial_replies() {
@@ -229,23 +229,7 @@ mod tests {
     #[test]
     fn remote_history_script_pages_real_git_across_a_literal_rename() {
         let dir = tempfile::tempdir().unwrap();
-        let sh = if cfg!(windows) {
-            let paths = Command::new("where.exe").arg("git.exe").output().unwrap();
-            String::from_utf8_lossy(&paths.stdout)
-                .lines()
-                .filter_map(|line| {
-                    Some(
-                        PathBuf::from(line.trim())
-                            .parent()?
-                            .parent()?
-                            .join("bin/sh.exe"),
-                    )
-                })
-                .find(|p| p.is_file())
-                .expect("Git for Windows shell")
-        } else {
-            PathBuf::from("sh")
-        };
+        let sh = super::super::test_shell();
         let root = Command::new(&sh)
             .current_dir(dir.path())
             .args(["-c", "pwd -P"])
