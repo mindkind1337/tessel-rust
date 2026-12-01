@@ -512,10 +512,8 @@ fn explorer_folder_fold_persists_and_header_creation_reopens_the_project_root(
     });
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
-    let head = visual
-        .debug_bounds("explorer-folder-head")
-        .unwrap()
-        .center();
+    let head = visual.debug_bounds("explorer-folder-head").unwrap();
+    let head = gpui::point(head.left() + gpui::px(6.), head.center().y);
     visual.simulate_click(head, Default::default());
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
@@ -541,7 +539,12 @@ fn explorer_folder_fold_persists_and_header_creation_reopens_the_project_root(
     .unwrap();
     cx.refresh().unwrap();
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    let restored = visual.debug_bounds("explorer-folder-head").unwrap();
+    visual.simulate_mouse_move(restored.center(), None, Default::default());
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     let add = visual.debug_bounds("gpui-ex-new-file").unwrap().center();
+    visual.simulate_mouse_move(add, None, Default::default());
     visual.simulate_click(add, Default::default());
     view.update(cx, |root, _, _| {
         let s = root.app.gpui_snapshot(960., 640., 4.);

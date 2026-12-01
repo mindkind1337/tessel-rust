@@ -18,3 +18,23 @@ First source audit on 1 December 2026. Vue test names link to the pinned desktop
 | P05-12 · Navigate breadcrumbs in a local source file and a file on an SSH host. | Check project-relative folders and enclosing symbols; clicking a symbol selects its correct location without changing the remote root. [editorVsCode](https://github.com/mindkind1337/tessel/blob/36f02babd0c4b948ec04caf279cc704101472418/src/renderer/src/__tests__/editorVsCode.spec.js) | [src/app/gpui_bridge.rs](../../src/app/gpui_bridge.rs) |
 
 Shared-file authorization, SSH transport and the rendering of PDFs, media and HTML have separate domain requirements. One matching screenshot cannot verify the file contents, mutation behavior or isolation cases above.
+
+## Explorer comparison on 1 December
+
+The reference demo at Vue commit 36f02bab and native GPUI opened the synthetic sample-shop project in English with collapsed folders. The native profile read the same fixture files from disk. Both client captures measured 2854 × 1498 pixels. The images below show the same rightmost 660 pixels between the title and status bars.
+
+| Vue reference | GPUI before the changes (b574) |
+| --- | --- |
+| ![Vue Files panel](captures/2026-12-01/vue-files.png) | ![Initial native Files panel](captures/2026-12-01/gpui-files-b574.png) |
+
+Both trees show db, docs, src, package.json and README.md in that order. Vue's simulator provides Git decorations that are absent from the plain native fixture. The native search controls, side tabs, tree spacing, Outline and Timeline sections still differ. This capture covers a collapsed local tree. The other interaction scenarios above require separate verification.
+
+To repeat the tree comparison, use the FILES export from web-demo/src/scenario.js at the pinned commit. In an isolated copy of the demo, start with one workspace using PROJECT.cwd, open the Files side tab, and leave the folder rows collapsed. For Rust, write each FILES entry beneath a temporary sample-shop directory, open it as the active project in an isolated profile, and select Files. Keep both clients in English, wait for README.md to appear, and capture at the client size above. Git status is comparable only when the native fixture has an equivalent repository and working changes.
+
+In the rendered Vue fixture the seven named tab buttons each measured 36 × 36 CSS pixels. Files alone had aria-selected=true. Its tooltip included Ctrl+Shift+X. Changes and Tasks included Ctrl+Shift+G and Ctrl+Shift+K respectively. The remaining accessible names were Dashboard, Task history — time and cost, Past conversations, and Conversations. The b574 native capture instead showed text tabs, with some labels clipped.
+
+### GPUI after the explorer changes
+
+![Native Files panel with the full project name and hover actions](captures/2026-12-01/gpui-files-b575.png)
+
+In the resting state the full sample-shop name is visible, the disclosure arrows render as vectors, and file rows show their names without a column of trash icons. The restored-folder test hovers the header, invokes New file and verifies that the project reopens and the prompt targets the correct directory.

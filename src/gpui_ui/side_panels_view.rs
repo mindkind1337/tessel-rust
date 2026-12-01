@@ -353,6 +353,7 @@ fn explorer_section_toggle(
     title: &str,
     open: bool,
     action: GpuiAction,
+    tokens: &GpuiThemeTokens,
     cx: &Context<TesselGpuiRoot>,
 ) -> gpui::Stateful<gpui::Div> {
     let key_action = action.clone();
@@ -380,7 +381,18 @@ fn explorer_section_toggle(
         .truncate()
         .cursor_pointer()
         .on_click(cx.listener(move |root, _, _, cx| root.dispatch(action.clone(), cx)))
-        .child(format!("{} {title}", if open { "▾" } else { "▸" }))
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .child(
+            if open {
+                GpuiIcon::ChevronDown
+            } else {
+                GpuiIcon::ChevronRight
+            }
+            .render(12., tokens.text),
+        )
+        .child(div().min_w_0().truncate().child(title.to_owned()))
 }
 
 fn render_open_editors(
@@ -392,7 +404,7 @@ fn render_open_editors(
     let title = if french {
         "Éditeurs ouverts"
     } else {
-        "Open editors"
+        "Open Editors"
     };
     let dirty = sp.open_editors.iter().filter(|e| e.dirty).count();
     let toggle = explorer_section_toggle(
@@ -400,6 +412,7 @@ fn render_open_editors(
         title,
         sp.open_editors_shown,
         GpuiAction::ExplorerToggleEditors,
+        tokens,
         cx,
     );
     let mut header = div()
@@ -602,83 +615,93 @@ fn render_explorer_tab(
 
     let explorer_height = std::rc::Rc::new(std::cell::Cell::new(0.));
     let toolbar = div()
+        .id("explorer-project-toolbar")
+        .on_hover(cx.listener(|root, hovered: &bool, _, cx| {
+            root.explorer_input.header_hovered = *hovered;
+            cx.notify();
+        }))
+        .w_full()
+        .h(px(24.))
+        .flex_shrink_0()
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(4.0))
         .child(explorer_section_toggle(
             "explorer-folder-head",
             &ex.root_title,
             sp.folder_shown,
             GpuiAction::ExplorerToggleFolder,
+            tokens,
             cx,
         ))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(3.0))
-                .child(render_chip(
-                    "gpui-ex-new-file",
-                    "+F".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::ExplorerNewItem { dir: false },
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-ex-new-dir",
-                    "+D".to_owned(),
-                    false,
-                    tokens,
-                    GpuiAction::ExplorerNewItem { dir: true },
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-ex-dotfiles",
-                    ".*".to_owned(),
-                    ex.show_dotfiles,
-                    tokens,
-                    GpuiAction::ExplorerToggleDotfiles,
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-ex-compact",
-                    "a/b".to_owned(),
-                    ex.compact_folders,
-                    tokens,
-                    GpuiAction::ExplorerToggleCompact,
-                    cx,
-                ))
-                .child(render_chip(
-                    "gpui-ex-collapse",
-                    if french {
-                        "Tout replier"
-                    } else {
-                        "Collapse all"
-                    }
-                    .into(),
-                    false,
-                    tokens,
-                    GpuiAction::ExplorerCollapseFolders,
-                    cx,
-                ))
-                .child(
-                    div()
-                        .id("gpui-ex-refresh")
-                        .w(px(22.0))
-                        .h(px(22.0))
-                        .rounded(px(tokens.radius_px - 1.0))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .hover(|s| s.bg(tokens.surface_2))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.dispatch_action(GpuiAction::ExplorerRefresh, cx);
-                        }))
-                        .child(GpuiIcon::RefreshCw.render(11.5, tokens.text_dim)),
-                ),
-        );
+        .when(explorer_input.header_hovered, |bar| {
+            bar.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_shrink_0()
+                    .gap(px(3.0))
+                    .child(render_chip(
+                        "gpui-ex-new-file",
+                        "+F".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::ExplorerNewItem { dir: false },
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-ex-new-dir",
+                        "+D".to_owned(),
+                        false,
+                        tokens,
+                        GpuiAction::ExplorerNewItem { dir: true },
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-ex-dotfiles",
+                        ".*".to_owned(),
+                        ex.show_dotfiles,
+                        tokens,
+                        GpuiAction::ExplorerToggleDotfiles,
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-ex-compact",
+                        "a/b".to_owned(),
+                        ex.compact_folders,
+                        tokens,
+                        GpuiAction::ExplorerToggleCompact,
+                        cx,
+                    ))
+                    .child(render_chip(
+                        "gpui-ex-collapse",
+                        if french {
+                            "Tout replier"
+                        } else {
+                            "Collapse all"
+                        }
+                        .into(),
+                        false,
+                        tokens,
+                        GpuiAction::ExplorerCollapseFolders,
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .id("gpui-ex-refresh")
+                            .w(px(22.0))
+                            .h(px(22.0))
+                            .rounded(px(tokens.radius_px - 1.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .hover(|s| s.bg(tokens.surface_2))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dispatch_action(GpuiAction::ExplorerRefresh, cx);
+                            }))
+                            .child(GpuiIcon::RefreshCw.render(11.5, tokens.text_dim)),
+                    ),
+            )
+        });
 
     let mut scroll = div()
         .id("gpui-explorer-scroll")
@@ -881,6 +904,7 @@ fn render_explorer_tab(
                     row.dir,
                     cx,
                 )
+                .group("explorer-file-row")
                 .debug_selector(move || format!("explorer-file-row-{idx}"))
                 .pl(px(6.0 + indent))
                 .pr(px(6.0))
@@ -928,6 +952,8 @@ fn render_explorer_tab(
                 .child(
                     div()
                         .id(("gpui-ex-del", idx as u64))
+                        .invisible()
+                        .group_hover("explorer-file-row", |s| s.visible())
                         .w(px(18.0))
                         .h(px(18.0))
                         .rounded(px(3.0))

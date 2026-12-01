@@ -16,3 +16,13 @@ First pass on 1 December 2026 against Vue 36f02bab. Each row requires an observe
 On 1 December, 23 native terminal tests passed. The additional preset test started six Command Prompt panes and checked an expanded command result in each. The Explorer test executed a relative file read from the selected directory. These checks cover the tested shell and runtime only.
 
 The initial grid also appears in P04-14 for project restoration. The two scenarios share evidence and cannot be added together to estimate development effort. Local, remote and floating terminal lifetimes, graphics, keyboard and clipboard behavior still require end-to-end comparison.
+
+## Docked transcript comparison on 1 December
+
+The Vue demo received the ANSI byte sequence used by Terminal::visual_fixture through its simulated PTY. The renderer used its GPU acceleration Off setting. Native Compatibility opened its terminal fixture in a temporary profile. Both English client captures were 2560 × 1600 pixels. The images show equal-sized unscaled crops beginning at each terminal header.
+
+| Vue terminal | Rust Compatibility terminal, b574 |
+| --- | --- |
+| ![Vue terminal transcript](captures/2026-12-01/vue-terminal-compat-size.png) | ![Compatibility terminal transcript](captures/2026-12-01/compat-terminal-b574.png) |
+
+Both render the accented line, blue background, underline and green foreground. The glyphs, line spacing, fixture selection, pane title and header controls differ. The default GPUI renderer still needs its own comparison at matched dimensions. This pair does not increment the five-screen GPUI metric.

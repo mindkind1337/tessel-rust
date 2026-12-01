@@ -13,6 +13,7 @@ struct Binding {
 }
 #[derive(Default)]
 pub(crate) struct Input {
+    pub(super) header_hovered: bool,
     binding: Option<Binding>,
     pub outline_focus: std::cell::OnceCell<gpui::FocusHandle>,
     pub(super) menu: Option<super::explorer_menu::Menu>,
@@ -99,10 +100,10 @@ impl Input {
             .state(b.state.downgrade())
             .key_context("EditableText TesselExplorerFilter")
             .placeholder(match (content, french) {
-                (true, true) => "Rechercher dans les fichiers…",
-                (true, false) => "Search file contents…",
-                (false, true) => "Filtrer les fichiers…",
-                (false, false) => "Filter files…",
+                (true, true) => "Rechercher dans les fichiers",
+                (true, false) => "Search in files",
+                (false, true) => "Rechercher des fichiers",
+                (false, false) => "Search files",
             })
             .on_action(cx.listener(move |root, _: &Clear, w, cx| clear(root, &expected, w, cx)))
             .on_action(cx.listener(|_, _: &ConsumeEnter, _, _| {}))

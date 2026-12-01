@@ -69,3 +69,7 @@ Build with the visual-test feature and run scripts/verify-first-open.ps1 with -B
 The GPUI frame measured 2854 × 1498 physical pixels. The Vue capture used 1427 × 749 CSS pixels and device scale 2. Both opened in English with six terminals. The native runtime checks confirmed equal row heights, equal column widths, the first pane selected, stable pane identities on restart and an intentionally empty layout staying empty. The Vue source builds equal row and column sizes and initially selects the first leaf.
 
 The Vue sidebar names Workspace 1 and the selected shell. GPUI groups the panes under Unassigned Sessions and labels them Terminal. The toolbar actions, file-panel tabs, empty explorer and status bar also differ. These captures cover one shell configuration. French, compact sizing, matching shell contents and the remaining screens still require comparison.
+
+### Files panel
+
+[Compare the pinned Vue renderer and native GPUI with the same synthetic project](FILES_EDITOR.md#explorer-comparison-on-1-december). This is the third of the five baseline screens compared at the same client size.

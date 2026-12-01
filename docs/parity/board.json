@@ -2,10 +2,10 @@
   "date": "2026-12-01",
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
-    "To do": 5,
+    "To do": 6,
     "Doing": 18,
     "Review": 17,
-    "Done": 166
+    "Done": 168
   },
   "open": [
     {
@@ -32,6 +32,11 @@
       "state": "To do",
       "id": "task-25-653849",
       "title": "Isoler les fixtures Live Share parallèles des quotas globaux de mutations"
+    },
+    {
+      "state": "To do",
+      "id": "task-133-526916",
+      "title": "Rétablir les sept onglets à icônes du panneau latéral GPUI avec noms accessibles et raccourcis de Vue"
     },
     {
       "state": "Doing",
