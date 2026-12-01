@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "2797373",
+  "last_verified_rust_commit": "40aacfe",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-163-448570",
-    "area": "Tableau des tâches",
-    "status": "Le relais couvre les conversations natives Codex et Claude. Le signal des terminaux et les vérifications avec les clients réels restent ouverts."
+    "card": "task-240-595984",
+    "area": "Visionneuse d’images",
+    "status": "Comparaison de la taille ajustée et de la taille réelle, retour au document et commande de visionneuse externe (P15-09)."
   },
   "reports": [
     {
@@ -427,6 +427,13 @@
       "completed": "Le rendu PDF suit la densité de pixels de l’écran dans GPUI et Compatibilité. Un changement de densité renouvelle les images et conserve le zoom logique.",
       "validation": "Essais à densité 1 et 2, zoom de 25 à 400 %, défilement jusqu’à la page 32 et remplacement pendant un rendu. Le défaut de remplacement de la référence Vue a été reproduit, signalé et vérifié corrigé avec PdfView au commit 2da85e6.",
       "remaining": "Le PDF illisible et les autres scénarios ouverts restent suivis séparément."
+    },
+    {
+      "date": "2026-12-01",
+      "build": "b621",
+      "completed": "Le lecteur Compatibilité affiche le message localisé pour un PDF illisible et conserve le diagnostic au survol.",
+      "validation": "PDF tronqué puis page valide, action JavaScript de démonstration et formulaire XFA comparés à une page statique dans Chromium et avec le lecteur Rust.",
+      "remaining": "Les autres scénarios de la migration restent ouverts."
     }
   ],
   "domains": [
@@ -1201,9 +1208,15 @@
       "domain": "P15",
       "scenario": "Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA.",
       "acceptance": "Vérifier le message de lecture impossible et la désactivation des scripts et des formulaires XFA.",
-      "implementation_complete": false,
-      "parity_verified": false,
-      "source": "docs/parity/DOCUMENTS.md"
+      "implementation_complete": true,
+      "parity_verified": true,
+      "source": "docs/parity/DOCUMENTS.md",
+      "current_acceptance_artifacts": [
+        "docs/parity/DOCUMENTS.md",
+        "tests/fixtures/vue_pdf_width.mjs",
+        "src/gpui_ui/pdf_tests.rs::unreadable_pdf_replaces_reading_notice_inside_viewport",
+        "src/pdf.rs::damaged_pdf_then_static_pages_with_document_actions_and_xfa"
+      ]
     },
     {
       "id": "P15-04",

@@ -4,9 +4,9 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 239/284 (84.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 240/286 (83.9 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
-| Parcours inventoriés avec parité vérifiée | 21/203 (10.3%) |
+| Parcours inventoriés avec parité vérifiée | 22/203 (10.8%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
 | Conversion complète et identique à Vue | Pourcentage global en attente de l’inventaire exhaustif |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le rendu PDF suit la densité de pixels de l’écran dans GPUI et Compatibilité. Un changement de densité renouvelle les images et conserve le zoom logique.
+Le lecteur Compatibilité affiche le message localisé pour un PDF illisible et conserve le diagnostic au survol.
 
-Essais à densité 1 et 2, zoom de 25 à 400 %, défilement jusqu’à la page 32 et remplacement pendant un rendu. Le défaut de remplacement de la référence Vue a été reproduit, signalé et vérifié corrigé avec PdfView au commit 2da85e6.
+PDF tronqué puis page valide, action JavaScript de démonstration et formulaire XFA comparés à une page statique dans Chromium et avec le lecteur Rust.
 
 ## Travail ouvert
 
-45 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+46 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -63,6 +63,7 @@ Essais à densité 1 et 2, zoom de 25 à 400 %, défilement jusqu’à la page 3
 | task-140-973807 | Capturer la fenêtre Rust avec la barre de navigation et le contenu WebView2 du même document local | En cours |
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
+| task-240-595984 | Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09) | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
@@ -103,7 +104,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Native agent chat | 12 | 0 | 0/12 (0%) | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 6 | 1 | 1/6 (17%) | Authenticated scoped tools, approval UI, messages and task board |
 | Browser | 8 | 0 | 0/8 (0%) | Engine integration; isolated profiles; navigation/download tests |
-| Documents | 13 | 7 | 7/13 (54%) | HTML trust, PDF, images, Markdown, office documents |
+| Documents | 13 | 8 | 8/13 (62%) | HTML trust, PDF, images, Markdown, office documents |
 | Credentials | 6 | 0 | 0/6 (0%) | OS-protected storage; explicit agent opt-in; never available to guests |
 | Live Share | 7 | 0 | 0/7 (0%) | Authenticated transport; project scope; explicit guest rights; secret-isolation tests |
 | Connectors/account/sync | 7 | 0 | 0/7 (0%) | Match existing service contracts; token isolation and consent |
@@ -168,7 +169,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P05-12](docs/parity/FILES_EDITOR.md) | Navigate breadcrumbs in a local source file and a file on an SSH host. | À confirmer | À vérifier |
 | [P15-01](docs/parity/DOCUMENTS.md) | Ouvrir un PDF multipage dont les pages ont des largeurs différentes. | Oui | Oui |
 | [P15-02](docs/parity/DOCUMENTS.md) | Faire défiler un PDF long, zoomer et changer de document pendant le rendu. | Oui | Oui |
-| [P15-03](docs/parity/DOCUMENTS.md) | Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA. | À confirmer | À vérifier |
+| [P15-03](docs/parity/DOCUMENTS.md) | Ouvrir un PDF endommagé et des PDF de test contenant un script ou un formulaire XFA. | Oui | Oui |
 | [P15-04](docs/parity/DOCUMENTS.md) | Ouvrir un DOCX avec titres, listes imbriquées, tableau et liens. | Oui | Oui |
 | [P15-05](docs/parity/DOCUMENTS.md) | Ouvrir un ODT avec espaces, titres, listes et tableau, puis un document vide. | Oui | Oui |
 | [P15-06](docs/parity/DOCUMENTS.md) | Parcourir des présentations PPTX et ODP avec plusieurs diapositives, puis une présentation vide. | Oui | Oui |

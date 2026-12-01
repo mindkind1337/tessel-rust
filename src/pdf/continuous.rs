@@ -169,13 +169,18 @@ impl PdfView {
             });
         });
         if !self.error.is_empty() {
-            ui.colored_label(egui::Color32::LIGHT_RED, &self.error);
+            ui.colored_label(egui::Color32::LIGHT_RED, tr("This PDF could not be read."))
+                .on_hover_text(&self.error);
             if ui.button(tr("Retry page")).clicked() {
                 self.error.clear();
             }
         }
         if let Some((_, (_, error))) = self.continuous.failures.first_key_value() {
-            ui.colored_label(egui::Color32::LIGHT_RED, error);
+            ui.colored_label(
+                egui::Color32::LIGHT_RED,
+                tr("This page could not be displayed."),
+            )
+            .on_hover_text(error);
             if ui.button(tr("Retry page")).clicked() {
                 self.continuous.failures.clear();
             }

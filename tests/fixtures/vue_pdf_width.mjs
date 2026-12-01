@@ -8,6 +8,11 @@ import puppeteer from 'puppeteer-core'
 // Run from the pinned Vue checkout with its dependencies installed.
 const pdf = await readFile(process.env.TESSEL_PDF_FIXTURE)
 const longPdf = await readFile(join(dirname(process.env.TESSEL_PDF_FIXTURE), 'long-pages.pdf'))
+const fixtures = { 'mixed-widths.pdf': pdf.toString('base64'), 'long-pages.pdf': longPdf.toString('base64'),
+  'damaged.pdf': Buffer.from('%PDF-1.7\ntruncated').toString('base64') }
+for (const name of ['static-page', 'document-action', 'xfa-form']) {
+  fixtures[name + '.pdf'] = (await readFile(join(dirname(process.env.TESSEL_PDF_FIXTURE), name + '.pdf'))).toString('base64')
+}
 const server = await createServer({
   configFile: false,
   cacheDir: '.vite-pdf-comparison',
@@ -30,10 +35,10 @@ const server = await createServer({
       if (id !== '/pdf-comparison.js') return
       return `import { createApp, h, ref } from 'vue'
         import View from '/src/renderer/src/components/PdfView.vue'
-        const file = ref(location.search === '?long' ? 'long-pages.pdf' : 'mixed-widths.pdf')
+        const file = ref(new URLSearchParams(location.search).get('file') || 'mixed-widths.pdf')
         window.openFixture = name => { file.value = name }
         window.shellApi = { viewImage: async name => {
-          const data = name === 'mixed-widths.pdf' ? '${pdf.toString('base64')}' : '${longPdf.toString('base64')}'
+          const data = ${JSON.stringify(fixtures)}[name]
           return {ok:true,dataUrl:'data:application/pdf;base64,'+data}
         }}
         createApp({render: () => h(View,{file:file.value})}).mount('#app')`
@@ -49,6 +54,27 @@ try {
   const page = await browser.newPage()
   await page.setViewport({ width: 648, height: 850, deviceScaleFactor: 1 })
   page.on('pageerror', error => console.error(error.message))
+  const url = `http://127.0.0.1:${server.httpServer.address().port}/pdf-check.html`
+  let dialogs = 0
+  page.on('dialog', async dialog => { dialogs++; await dialog.dismiss() })
+  await page.goto(url + '?file=damaged.pdf')
+  await page.waitForFunction(() => document.querySelector('.fview-note.error')?.textContent === 'This PDF could not be read.')
+  await page.evaluate(() => window.openFixture('static-page.pdf'))
+  let baseline
+  for (const file of ['static-page', 'document-action', 'xfa-form']) {
+    if (file !== 'static-page') await page.goto(url + '?file=' + file + '.pdf')
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('canvas.pdf-page')
+      return canvas && canvas.getContext('2d').getImageData(20, 20, 1, 1).data[2] === 255
+        && canvas.getContext('2d').getImageData(20, 20, 1, 1).data[0] === 0
+    })
+    const image = await page.$eval('canvas.pdf-page', canvas => canvas.toDataURL())
+    if (file === 'static-page') baseline = image
+    else assert.equal(image, baseline)
+    assert.equal(await page.$$eval('.pdf-pages-wrap input, .pdf-pages-wrap textarea, .pdf-pages-wrap .error', nodes => nodes.length), 0)
+  }
+  assert.equal(dialogs, 0)
+  console.log('Damaged PDF recovered, document action and XFA displayed only static page pixels.')
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/pdf-check.html`)
   for (const [width, scale] of [[648, 1], [948, 1.5], [348, 0.5]]) {
     await page.setViewport({ width, height: 850, deviceScaleFactor: 1 })
@@ -68,7 +94,7 @@ try {
     assert.deepEqual(state, { count: '2 pages', zoom: `${scale*100} %`, heights: [180 * scale, 320 * scale] })
   }
   await page.setViewport({ width: 188, height: 850, deviceScaleFactor: 2 })
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/pdf-check.html?long`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/pdf-check.html?file=long-pages.pdf`)
   await page.waitForFunction(() => document.querySelectorAll('canvas').length === 32 && document.querySelector('.pdf-zoom').textContent === '100 %')
   const zoom = async (button, expected) => {
     await page.click('button[aria-label="' + button + '"]')

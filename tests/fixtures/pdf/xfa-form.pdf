@@ -1,0 +1,39 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 5 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 25 >>
+stream
+0 0 1 rg 0 0 100 100 re f
+endstream
+endobj
+5 0 obj
+<< /Fields [] /XFA 6 0 R >>
+endobj
+6 0 obj
+<< /Length 155 >>
+stream
+<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><subform name="sheet"><field name="example"><ui><textEdit/></ui></field></subform></template>
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000131 00000 n 
+0000000235 00000 n 
+0000000310 00000 n 
+0000000353 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+559
+%%EOF

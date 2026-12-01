@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
     "To do": 6,
-    "Doing": 22,
+    "Doing": 23,
     "Review": 17,
-    "Done": 239
+    "Done": 240
   },
   "open": [
     {
@@ -147,6 +147,11 @@
       "state": "Doing",
       "id": "task-212-935354",
       "title": "Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-240-595984",
+      "title": "Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09)"
     },
     {
       "state": "Review",

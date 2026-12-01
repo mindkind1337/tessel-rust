@@ -653,6 +653,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn damaged_pdf_then_static_pages_with_document_actions_and_xfa() {
+        let cancel = AtomicBool::new(false);
+        assert!(render(b"%PDF-1.7\ntruncated", 0, 1., &cancel).is_err());
+        let baseline = render(
+            include_bytes!("../tests/fixtures/pdf/static-page.pdf"),
+            0,
+            1.,
+            &cancel,
+        )
+        .unwrap();
+        assert_eq!(baseline.image.size, [100, 100]);
+        assert_eq!(baseline.image.pixels[5050], egui::Color32::BLUE);
+        for bytes in [
+            include_bytes!("../tests/fixtures/pdf/document-action.pdf").as_slice(),
+            include_bytes!("../tests/fixtures/pdf/xfa-form.pdf").as_slice(),
+        ] {
+            let page = render(bytes, 0, 1., &cancel).unwrap();
+            assert_eq!(page.pages, 1);
+            assert_eq!(page.image.size, baseline.image.size);
+            assert_eq!(page.image.pixels, baseline.image.pixels);
+        }
+    }
+
+    #[test]
     #[ignore = "subprocess entry for PDF rendering tests"]
     fn isolated_worker_entry() {
         let Some(input) = std::env::var_os("TESSEL_TEST_PDF_INPUT") else {
