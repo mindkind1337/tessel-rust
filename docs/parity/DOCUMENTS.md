@@ -65,3 +65,9 @@ Le [PDF rouge de 32 pages](../../tests/fixtures/pdf/long-pages.pdf) et le PDF bl
 Le test Chromium ouvre un fichier tronqué, vérifie le message « This PDF could not be read. », puis ouvre une page valide dans le même composant. Trois PDF synthétiques représentent la même page bleue de 100 × 100 points. Le premier sert de témoin, le deuxième contient une action JavaScript demandant une boîte de dialogue, et le troisième contient un formulaire XFA avec un champ de texte. Le test compare le contenu complet des canevas et compte les dialogues et les champs affichés.
 
 En Rust, le test passe les mêmes fichiers au lecteur en processus isolé, vérifie le refus du document tronqué, puis compare chaque pixel des deux variantes au témoin. GPUI vérifie aussi que le message de lecture impossible remplace l’indicateur de chargement. Le mode Compatibilité traduit le message et donne accès au diagnostic du moteur au survol.
+
+## P15-09 — Visionneuse d’images
+
+Le [test Chromium](../../tests/fixtures/vue_image_viewer.mjs) ouvre un portrait synthétique de 100 × 2 000 pixels dans ImageViewer. Avec une fenêtre de 900 × 720 pixels, le portrait ajusté mesure 27 × 543 pixels dans Vue. Le script vérifie les dimensions naturelles après un clic, le défilement, le chemin remis à la commande externe, la fermeture par Échap et le retour en mode ajusté à la réouverture. La commande externe disparaît lorsque le document Vue ne dispose que de données en mémoire.
+
+Dans l’éditeur Rust, cliquer sur une image locale ouvre la visionneuse dans les deux interfaces. Les tests vérifient le passage en taille réelle et le retour au document. L’ouverture de l’application système utilise les contrôles de chemin de l’explorateur. L’association Windows effective dépend de l’application choisie sur le poste. Le parcours Vue pour une image du chat disponible uniquement en mémoire reste ouvert.

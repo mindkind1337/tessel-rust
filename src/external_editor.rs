@@ -174,6 +174,33 @@ pub(crate) fn open(
     open_with(root, file, |p| open_in_code(p, position), system_open)
 }
 
+pub(crate) fn open_image(root: &Path, file: &Path) -> Result<(), String> {
+    let supported = |path: &Path| {
+        path.extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| crate::raster_preview::supported(&ext.to_ascii_lowercase()))
+    };
+    let unavailable = "This image is no longer available.";
+    if !supported(file) {
+        return Err(unavailable.into());
+    }
+    match open_with(
+        root,
+        file,
+        |_| false,
+        |canonical| {
+            if supported(canonical) {
+                system_open(canonical)
+            } else {
+                Err(unavailable.into())
+            }
+        },
+    )? {
+        None => Ok(()),
+        Some(_) => Err(unavailable.into()),
+    }
+}
+
 pub(crate) fn under_project(root: &Path, file: &Path) -> bool {
     let file = dunce::simplified(file);
     file.starts_with(dunce::simplified(root))

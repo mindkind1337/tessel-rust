@@ -759,6 +759,7 @@ pub(crate) struct NativeSearchScope {
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub(crate) struct GpuiModalsSnapshot {
+    pub image_viewer: Option<(u64, bool)>,
     pub palette_open: bool,
     pub palette_query: String,
     pub palette_selected: usize,
@@ -1124,6 +1125,9 @@ pub(crate) enum GpuiAction {
         base: String,
         text: String,
     },
+    OpenImageViewer(u64),
+    ToggleImageSize(u64),
+    OpenImageExternally(u64),
     ImageMenu(u64, Option<(f32, f32)>),
     DownloadImage(u64),
     PdfFit(u64),
@@ -4592,6 +4596,7 @@ impl Tessel {
         } else {
             self.overlay.map(|ov| {
                 tr(match ov {
+                    Overlay::Image { .. } => "Image",
                     Overlay::Settings => "Settings",
                     Overlay::Share => "Live Share",
                     Overlay::Help => "Keyboard shortcuts",
@@ -6039,6 +6044,10 @@ impl Tessel {
         };
 
         GpuiModalsSnapshot {
+            image_viewer: match self.overlay {
+                Some(Overlay::Image { id, full }) => Some((id, full)),
+                _ => None,
+            },
             palette_open: self.command_palette.open,
             palette_query: self.command_palette.query.clone(),
             palette_selected: self.command_palette.index,
@@ -7191,6 +7200,35 @@ impl Tessel {
                     && !doc.preview_mode
                 {
                     doc.apply_native_edit(instance_id, &base, text);
+                }
+            }
+            GpuiAction::OpenImageViewer(id) => {
+                if self.view == View::Files
+                    && !self.gpui_has_open_modal()
+                    && self
+                        .documents
+                        .get(self.active_document)
+                        .is_some_and(|doc| doc.instance_id() == id && doc.image.is_some())
+                {
+                    self.overlay = Some(Overlay::Image { id, full: false });
+                }
+            }
+            GpuiAction::ToggleImageSize(id) => {
+                if let Some(Overlay::Image { id: current, full }) = &mut self.overlay
+                    && *current == id
+                {
+                    *full = !*full;
+                }
+            }
+            GpuiAction::OpenImageExternally(id) => {
+                if matches!(self.overlay, Some(Overlay::Image {id: current,..}) if id == current)
+                    && let Some(doc) = self
+                        .documents
+                        .get(self.active_document)
+                        .filter(|doc| doc.instance_id() == id)
+                    && let Err(error) = crate::external_editor::open_image(&doc.root, &doc.path)
+                {
+                    self.error = error;
                 }
             }
             GpuiAction::ImageMenu(id, position) => {

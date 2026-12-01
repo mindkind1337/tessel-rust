@@ -3,7 +3,7 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
   "counts": {
     "To do": 6,
-    "Doing": 23,
+    "Doing": 24,
     "Review": 17,
     "Done": 240
   },
@@ -152,6 +152,11 @@
       "state": "Doing",
       "id": "task-240-595984",
       "title": "Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09)"
+    },
+    {
+      "state": "Doing",
+      "id": "task-243-239477",
+      "title": "Comparer le parcours HTML source, texte, aperçu et liens du projet (P15-10)"
     },
     {
       "state": "Review",

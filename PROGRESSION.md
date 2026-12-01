@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 240/286 (83.9 %) |
+| Cartes clôturées dans le tableau de Hopper | 240/287 (83.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 22/203 (10.8%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Le lecteur Compatibilité affiche le message localisé pour un PDF illisible et conserve le diagnostic au survol.
+Une image locale peut être agrandie dans la visionneuse puis refermée pour retrouver son document.
 
-PDF tronqué puis page valide, action JavaScript de démonstration et formulaire XFA comparés à une page statique dans Chromium et avec le lecteur Rust.
+Le portrait synthétique mesure 100 × 2 000 pixels. La référence Vue et les deux vues Rust ont été exercées avec les commandes de zoom et de fermeture.
 
 ## Travail ouvert
 
-46 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+47 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -64,6 +64,7 @@ PDF tronqué puis page valide, action JavaScript de démonstration et formulaire
 | task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | En cours |
 | task-212-935354 | Rejouer la coupure SSH depuis le bureau GPUI Windows empaqueté et comparer les deux modes (SSH-11) | En cours |
 | task-240-595984 | Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09) | En cours |
+| task-243-239477 | Comparer le parcours HTML source, texte, aperçu et liens du projet (P15-10) | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

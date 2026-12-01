@@ -2457,6 +2457,9 @@ fn render_image_stage(
             preview_image_pixels(image.clone())
                 .id("local-preview-image")
                 .debug_selector(|| "local-preview-image".into())
+                .on_click(cx.listener(move |root, _, _, cx| {
+                    root.dispatch(GpuiAction::OpenImageViewer(id), cx)
+                }))
                 .on_mouse_down(
                     gpui::MouseButton::Right,
                     cx.listener(move |root, event: &gpui::MouseDownEvent, window, cx| {

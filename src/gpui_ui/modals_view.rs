@@ -51,6 +51,104 @@ pub(crate) fn render_active_modals_and_popovers(
     let m = &snapshot.modals;
     let french = snapshot.french;
 
+    if let Some((id, full)) = m.image_viewer
+        && let Some(doc) = snapshot
+            .active_document
+            .as_ref()
+            .filter(|doc| doc.instance_id == id)
+        && let (Some(image), Some([w, h])) = (&doc.media_pixels, doc.image_dims)
+    {
+        let picture = super::editor_view::preview_image_pixels(image.clone())
+            .id("viewer-pixels")
+            .debug_selector(|| "viewer-pixels".into())
+            .cursor_pointer()
+            .on_click(cx.listener(move |root, _, _, cx| {
+                cx.stop_propagation();
+                root.dispatch(GpuiAction::ToggleImageSize(id), cx);
+            }));
+        let pixels = if full {
+            div()
+                .id(("image-viewer-scroll", id))
+                .size_full()
+                .overflow_scroll()
+                .child(picture.w(px(w as f32)).h(px(h as f32)))
+                .into_any_element()
+        } else {
+            super::editor_view::fitted_preview_image(picture, [w, h]).into_any_element()
+        };
+        let bar = div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .p(px(8.))
+            .child(doc.title.clone())
+            .child(format!("{w} × {h}"))
+            .child(div().flex_1().child(crate::i18n::tr(if full {
+                "Click to fit"
+            } else {
+                "Click to see full size"
+            })))
+            .child(modal_btn(
+                "image-viewer-external",
+                crate::i18n::tr("Open in viewer").into(),
+                false,
+                tokens,
+                GpuiAction::OpenImageExternally(id),
+                cx,
+            ))
+            .child(modal_btn(
+                "image-viewer-close",
+                "×".into(),
+                false,
+                tokens,
+                GpuiAction::CloseOverlays,
+                cx,
+            ));
+        let card = div()
+            .id("image-viewer-card")
+            .debug_selector(|| "image-viewer-card".into())
+            .size_full()
+            .max_w(px(1400.))
+            .bg(tokens.surface)
+            .rounded(px(10.))
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+            .child(bar)
+            .child(
+                div()
+                    .id("image-viewer-stage")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .p(px(20.))
+                    .on_click(
+                        cx.listener(|root, _, _, cx| root.dispatch(GpuiAction::CloseOverlays, cx)),
+                    )
+                    .child(pixels),
+            );
+        layers.push(
+            div()
+                .id("image-viewer-backdrop")
+                .absolute()
+                .top(px(40.))
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .p(px(24.))
+                .flex()
+                .justify_center()
+                .bg(rgba_with_alpha(tokens.bg, 0.86))
+                .occlude()
+                .on_click(
+                    cx.listener(|root, _, _, cx| root.dispatch(GpuiAction::CloseOverlays, cx)),
+                )
+                .child(card)
+                .into_any_element(),
+        );
+    }
     if m.launch_menu_open {
         layers.push(render_launch_menu_popover(snapshot, tokens, cx));
     }

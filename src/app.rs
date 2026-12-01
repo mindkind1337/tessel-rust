@@ -692,6 +692,7 @@ enum View {
 use crate::workspace::SideTab as RightTab;
 #[derive(Clone, Copy, PartialEq)]
 enum Overlay {
+    Image { id: u64, full: bool },
     Settings,
     Share,
     Help,
@@ -8583,7 +8584,14 @@ impl Tessel {
                 ui.label(&d.tools.image_download_notice);
             }
             if let Some(texture) = &d.texture {
-                crate::files::show_fitted_image(ui, texture).context_menu(|ui| {
+                let response = crate::files::show_fitted_image(ui, texture);
+                if response.clicked() {
+                    self.overlay = Some(Overlay::Image {
+                        id: d.instance_id(),
+                        full: false,
+                    });
+                }
+                response.context_menu(|ui| {
                     if ui
                         .button(if french {
                             "Télécharger…"
@@ -11404,6 +11412,74 @@ impl Tessel {
         let Some(overlay) = self.overlay else {
             return;
         };
+        if let Overlay::Image { id, full } = overlay {
+            let Some(doc) = self
+                .documents
+                .get(self.active_document)
+                .filter(|doc| doc.instance_id() == id)
+            else {
+                self.overlay = None;
+                return;
+            };
+            let Some(texture) = &doc.texture else {
+                self.overlay = None;
+                return;
+            };
+            let mut close = false;
+            let mut toggle = false;
+            let mut external = false;
+            let modal = egui::Modal::new(egui::Id::new(("image-viewer", id))).show(ctx, |ui| {
+                let size =
+                    (ctx.content_rect().size() - egui::vec2(50., 100.)).max(egui::vec2(1., 1.));
+                ui.set_max_size(size);
+                ui.set_min_size(size);
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong(doc.path.file_name().unwrap_or_default().to_string_lossy());
+                    let [w, h] = texture.size();
+                    ui.label(format!("{w} × {h}"));
+                    ui.label(tr(if full {
+                        "Click to fit"
+                    } else {
+                        "Click to see full size"
+                    }));
+                    external = ui.button(tr("Open in viewer")).clicked();
+                    close = ui.button(tr("Close")).clicked();
+                });
+                let stage = ui.available_rect_before_wrap();
+                let picture = if full {
+                    egui::ScrollArea::both()
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::Image::new(texture)
+                                    .fit_to_exact_size(texture.size_vec2())
+                                    .sense(egui::Sense::click()),
+                            )
+                        })
+                        .inner
+                } else {
+                    crate::files::show_fitted_image(ui, texture)
+                };
+                toggle = picture.clicked();
+                if ui.input(|i| {
+                    i.pointer.primary_clicked()
+                        && i.pointer
+                            .interact_pos()
+                            .is_some_and(|p| stage.contains(p) && !picture.rect.contains(p))
+                }) {
+                    close = true;
+                }
+            });
+            if external && let Err(error) = crate::external_editor::open_image(&doc.root, &doc.path)
+            {
+                self.error = error;
+            }
+            if close || modal.should_close() {
+                self.overlay = None;
+            } else if toggle {
+                self.overlay = Some(Overlay::Image { id, full: !full });
+            }
+            return;
+        }
         if overlay == Overlay::RenameAgent {
             self.rename_agent_dialog(ctx);
             return;
@@ -11454,6 +11530,7 @@ impl Tessel {
             ui.set_width((ctx.content_rect().width() - 50.0).clamp(260.0, 880.0));
             ui.horizontal(|ui| {
                 ui.heading(tr(match overlay {
+                    Overlay::Image { .. } => "Image",
                     Overlay::Settings => "Settings",
                     Overlay::Share => "Share",
                     Overlay::Help => "Keyboard shortcuts",
@@ -18101,6 +18178,71 @@ $lock.Dispose()
             app.documents[0].text,
             r#"{"first":"😀",replacement,"last":3}"#
         );
+    }
+
+    #[test]
+    fn compatibility_image_viewer_toggles_pixels_and_returns_to_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("portrait.png");
+        image::RgbaImage::new(100, 2000).save(&path).unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(dir.path().join("state")), false, || {});
+        let mut doc = Document::open(dir.path(), &path).unwrap();
+        let ctx = egui::Context::default();
+        // Measure the image rectangle without the antialiasing fringe.
+        ctx.tessellation_options_mut(|settings| settings.feathering = false);
+        let texture = ctx.load_texture("portrait", doc.image.take().unwrap(), Default::default());
+        let texture_id = texture.id();
+        doc.texture = Some(texture);
+        let id = doc.instance_id();
+        app.documents = vec![doc];
+        app.active_document = 0;
+        app.overlay = Some(Overlay::Image { id, full: false });
+        let mut frame = |events| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900., 720.),
+                )),
+                events,
+                ..Default::default()
+            };
+            let output = ctx.run(input, |ctx| app.show_overlay(ctx));
+            ctx.tessellate(output.shapes, output.pixels_per_point)
+                .into_iter()
+                .find_map(|p| match p.primitive {
+                    egui::epaint::Primitive::Mesh(m) if m.texture_id == texture_id => {
+                        Some(m.calc_bounds())
+                    }
+                    _ => None,
+                })
+        };
+        for _ in 0..3 {
+            frame(vec![]);
+        }
+        let fitted = frame(vec![]).unwrap();
+        assert!(fitted.height() > 0. && fitted.height() < 720.);
+        for pressed in [true, false] {
+            frame(vec![
+                egui::Event::PointerMoved(fitted.center()),
+                egui::Event::PointerButton {
+                    pos: fitted.center(),
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                },
+            ]);
+        }
+        let natural = frame(vec![]).unwrap();
+        assert_eq!(natural.size(), egui::vec2(100., 2000.));
+        frame(vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        }]);
+        assert!(app.overlay.is_none());
+        assert_eq!(app.documents[app.active_document].instance_id(), id);
     }
 
     #[test]
