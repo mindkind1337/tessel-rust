@@ -4,7 +4,7 @@ Suivi du 2026-12-01 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 184/227 (81.1 %) |
+| Cartes clôturées dans le tableau de Hopper | 186/230 (80.9 %) |
 | Domaines avec un premier inventaire de scénarios | 8/20 (40 %) |
 | Écrans comparés à taille égale (Vue et GPUI) | 4/5 (80 %) |
 | Écrans entièrement validés | 0/5 (0 %) |
@@ -24,13 +24,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les colonnes du tableau local et partagé classent les cartes par date d’arrivée. Les cartes anciennes sans date et les cartes arrivées au même instant conservent leur ordre relatif.
+Les dates des cartes GPUI utilisent les chiffres tabulaires de la référence. Le tableau de tâches compte six parcours supplémentaires, dont les décisions, les rapports, les dépendances et le relais après limite d’utilisation.
 
-La suite Vue du tableau compte 26 tests. Les contrôles Rust couvrent la réouverture du projet, le déplacement, les égalités et le classement après application de la limite de partage.
+24 exemples montés dans Vue ont été comparés exactement au formateur Rust utilisé par les deux interfaces, texte et infobulle compris, dans quatre variantes régionales. Dans Edge, une carte française de 260 pixels conserve le libellé dans ses limites avec une police de 10,5 pixels et des chiffres tabulaires.
 
 ## Travail ouvert
 
-43 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+44 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -40,6 +40,7 @@ La suite Vue du tableau compte 26 tests. Les contrôles Rust couvrent la réouve
 | task-11-60913 | Fermer la course canonicalize→open Live Share : accès par descripteur/handle et refus des substitutions de dossiers | À faire |
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
+| task-163-448570 | Porter le signal de limite d’utilisation vers les cartes En cours et le relais de tâche vers un agent disponible (P10-14) | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -95,7 +96,7 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | Agent terminals | 0 | — | À inventorier | Detect installed CLIs; project cwd; no invented provider flags |
 | SSH | 13 | 0 | 0/13 (0%) | Host verification, keepalive, explicit reconnect, remote cwd |
 | Remote filesystem | 0 | — | À inventorier | SFTP listing/read/save/download/create/rename/delete/previews; host verification; conflict protection |
-| Task board | 13 | 0 | 0/13 (0%) | Per-project cards; persistence; safe movement |
+| Task board | 19 | 1 | 0/19 (0%) | Per-project cards; persistence; safe movement |
 | Git | 0 | — | À inventorier | Nonblocking, bounded status/diff/log; explicit mutations; worktrees; no auto polling storms |
 | Native agent chat | 0 | — | À inventorier | Provider transports, streaming, approvals, resume and history |
 | Agent tools | 0 | — | À inventorier | Authenticated scoped tools, approval UI, messages and task board |
@@ -197,9 +198,15 @@ Le taux par domaine compte les scénarios inventoriés qui ont passé la compara
 | [P10-07](docs/parity/TASK_BOARD.md) | Supprimer une carte puis supprimer plusieurs tâches terminées. | À confirmer | À vérifier |
 | [P10-08](docs/parity/TASK_BOARD.md) | Modifier une seule tâche pendant que le tableau est ouvert. | À confirmer | À vérifier |
 | [P10-09](docs/parity/TASK_BOARD.md) | Fermer puis rouvrir le tableau avec des données existantes. | À confirmer | À vérifier |
-| [P10-10](docs/parity/TASK_BOARD.md) | Trier les cartes après plusieurs arrivées dans une colonne. | À confirmer | À vérifier |
+| [P10-10](docs/parity/TASK_BOARD.md) | Trier les cartes après plusieurs arrivées dans une colonne. | Oui | À vérifier |
 | [P10-11](docs/parity/TASK_BOARD.md) | Observer le chargement, une lecture en échec puis le tableau vide. | À confirmer | À vérifier |
 | [P10-12](docs/parity/TASK_BOARD.md) | Consulter le tableau partagé en lecture seule puis arrêter le partage. | À confirmer | À vérifier |
 | [P10-13](docs/parity/TASK_BOARD.md) | Modifier une carte partagée selon les permissions de la source. | À confirmer | À vérifier |
+| [P10-14](docs/parity/TASK_BOARD.md) | Atteindre la limite d’utilisation de l’agent affecté à une carte en cours. | À confirmer | À vérifier |
+| [P10-15](docs/parity/TASK_BOARD.md) | Terminer puis supprimer une dépendance de carte. | À confirmer | À vérifier |
+| [P10-16](docs/parity/TASK_BOARD.md) | Répondre à une décision demandée depuis une carte. | À confirmer | À vérifier |
+| [P10-17](docs/parity/TASK_BOARD.md) | Déplier un rapport de réussite puis un rapport d’échec. | À confirmer | À vérifier |
+| [P10-18](docs/parity/TASK_BOARD.md) | Afficher le coût du travail réalisé sur une carte. | À confirmer | À vérifier |
+| [P10-19](docs/parity/TASK_BOARD.md) | Afficher le volet de l’agent et ouvrir la revue d’une carte. | À confirmer | À vérifier |
 
 Les prochaines publications actualisent le plan, le relevé des cartes et les preuves de validation.

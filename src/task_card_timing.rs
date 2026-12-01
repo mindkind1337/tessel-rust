@@ -239,6 +239,88 @@ mod tests {
         );
     }
     #[test]
+    fn card_labels_match_mounted_vue_cards_in_four_locales() {
+        #[derive(serde::Deserialize)]
+        struct Sample {
+            locale: String,
+            index: usize,
+            text: String,
+            tooltip: String,
+        }
+        let at = |day, hour, minute| {
+            chrono::Local
+                .with_ymd_and_hms(2026, 1, day, hour, minute, 3)
+                .single()
+                .unwrap()
+                .timestamp_millis() as u64
+        };
+        let cases = [
+            (
+                0,
+                Timeline {
+                    created_at_ms: Some(at(8, 9, 5)),
+                    ..Default::default()
+                },
+            ),
+            (
+                0,
+                Timeline {
+                    column_since_ms: Some(at(7, 9, 5)),
+                    ..Default::default()
+                },
+            ),
+            (
+                3,
+                Timeline {
+                    created_at_ms: Some(at(7, 8, 5)),
+                    started_at_ms: Some(at(7, 9, 5)),
+                    done_at_ms: Some(at(8, 10, 28)),
+                    ..Default::default()
+                },
+            ),
+            (
+                2,
+                Timeline {
+                    doing_since_ms: Some(at(7, 9, 5)),
+                    ..Default::default()
+                },
+            ),
+            (
+                3,
+                Timeline {
+                    done_at_ms: Some(at(8, 10, 28)),
+                    ..Default::default()
+                },
+            ),
+            (0, Timeline::default()),
+        ];
+        let samples: Vec<Sample> =
+            serde_json::from_str(include_str!("../tests/fixtures/task_card_labels.json")).unwrap();
+        assert_eq!(samples.len(), 24);
+        let mut differences = Vec::new();
+        for sample in samples {
+            let (column, timeline) = &cases[sample.index];
+            let actual = labels(
+                timeline,
+                *column,
+                at(8, 12, 30),
+                sample.locale.starts_with("fr"),
+                &sample.locale,
+            );
+            if actual.text != sample.text || actual.tooltip != sample.tooltip {
+                differences.push((
+                    sample.locale,
+                    sample.index,
+                    actual,
+                    sample.text,
+                    sample.tooltip,
+                ));
+            }
+        }
+        assert!(differences.is_empty(), "{differences:#?}");
+    }
+
+    #[test]
     fn card_timing_uses_local_day_and_language() {
         let zone = chrono::FixedOffset::west_opt(5 * 3600).unwrap();
         let date = zone.with_ymd_and_hms(2026, 11, 12, 14, 5, 0).unwrap();

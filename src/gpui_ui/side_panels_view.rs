@@ -2404,6 +2404,7 @@ fn render_tasks_board_tab(
                     div()
                         .id(("task-timing", id))
                         .debug_selector(move || format!("task-timing-{id}"))
+                        .font_features(TASK_TIMING_FIGURES.clone())
                         .text_size(px(10.5))
                         .text_color(tokens.text_dim)
                         .whitespace_normal()
@@ -3548,6 +3549,9 @@ impl gpui::Render for TimelineTooltip {
         panel
     }
 }
+
+static TASK_TIMING_FIGURES: std::sync::LazyLock<gpui::FontFeatures> =
+    std::sync::LazyLock::new(|| gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])));
 
 struct TaskTimingTooltip {
     text: String,

@@ -1,0 +1,146 @@
+[
+  {
+    "locale": "en-US",
+    "index": 0,
+    "text": "Added 09:05 AM",
+    "tooltip": "Added 1/8/2026, 9:05:03 AM"
+  },
+  {
+    "locale": "en-US",
+    "index": 1,
+    "text": "Added Jan 7 09:05 AM",
+    "tooltip": "Added 1/7/2026, 9:05:03 AM"
+  },
+  {
+    "locale": "en-US",
+    "index": 2,
+    "text": "Started Jan 7 09:05 AM · done 10:28 AM · 1 d 1 h",
+    "tooltip": "Added 1/7/2026, 8:05:03 AM\nStarted 1/7/2026, 9:05:03 AM\nFinished 1/8/2026, 10:28:03 AM"
+  },
+  {
+    "locale": "en-US",
+    "index": 3,
+    "text": "Started Jan 7 09:05 AM",
+    "tooltip": "Started 1/7/2026, 9:05:03 AM"
+  },
+  {
+    "locale": "en-US",
+    "index": 4,
+    "text": "Done 10:28 AM",
+    "tooltip": "Finished 1/8/2026, 10:28:03 AM"
+  },
+  {
+    "locale": "en-US",
+    "index": 5,
+    "text": "",
+    "tooltip": ""
+  },
+  {
+    "locale": "en-CA",
+    "index": 0,
+    "text": "Added 09:05 a.m.",
+    "tooltip": "Added 2026-01-08, 9:05:03 a.m."
+  },
+  {
+    "locale": "en-CA",
+    "index": 1,
+    "text": "Added Jan 7 09:05 a.m.",
+    "tooltip": "Added 2026-01-07, 9:05:03 a.m."
+  },
+  {
+    "locale": "en-CA",
+    "index": 2,
+    "text": "Started Jan 7 09:05 a.m. · done 10:28 a.m. · 1 d 1 h",
+    "tooltip": "Added 2026-01-07, 8:05:03 a.m.\nStarted 2026-01-07, 9:05:03 a.m.\nFinished 2026-01-08, 10:28:03 a.m."
+  },
+  {
+    "locale": "en-CA",
+    "index": 3,
+    "text": "Started Jan 7 09:05 a.m.",
+    "tooltip": "Started 2026-01-07, 9:05:03 a.m."
+  },
+  {
+    "locale": "en-CA",
+    "index": 4,
+    "text": "Done 10:28 a.m.",
+    "tooltip": "Finished 2026-01-08, 10:28:03 a.m."
+  },
+  {
+    "locale": "en-CA",
+    "index": 5,
+    "text": "",
+    "tooltip": ""
+  },
+  {
+    "locale": "fr-CA",
+    "index": 0,
+    "text": "Ajoutée 09 h 05",
+    "tooltip": "Ajoutée 2026-01-08 09 h 05 min 03 s"
+  },
+  {
+    "locale": "fr-CA",
+    "index": 1,
+    "text": "Ajoutée 7 janv. 09 h 05",
+    "tooltip": "Ajoutée 2026-01-07 09 h 05 min 03 s"
+  },
+  {
+    "locale": "fr-CA",
+    "index": 2,
+    "text": "Commencée 7 janv. 09 h 05 · terminée 10 h 28 · 1 j 1 h",
+    "tooltip": "Ajoutée 2026-01-07 08 h 05 min 03 s\nCommencée 2026-01-07 09 h 05 min 03 s\nTerminée 2026-01-08 10 h 28 min 03 s"
+  },
+  {
+    "locale": "fr-CA",
+    "index": 3,
+    "text": "Commencée 7 janv. 09 h 05",
+    "tooltip": "Commencée 2026-01-07 09 h 05 min 03 s"
+  },
+  {
+    "locale": "fr-CA",
+    "index": 4,
+    "text": "Terminée 10 h 28",
+    "tooltip": "Terminée 2026-01-08 10 h 28 min 03 s"
+  },
+  {
+    "locale": "fr-CA",
+    "index": 5,
+    "text": "",
+    "tooltip": ""
+  },
+  {
+    "locale": "fr-FR",
+    "index": 0,
+    "text": "Ajoutée 09:05",
+    "tooltip": "Ajoutée 08/01/2026 09:05:03"
+  },
+  {
+    "locale": "fr-FR",
+    "index": 1,
+    "text": "Ajoutée 7 janv. 09:05",
+    "tooltip": "Ajoutée 07/01/2026 09:05:03"
+  },
+  {
+    "locale": "fr-FR",
+    "index": 2,
+    "text": "Commencée 7 janv. 09:05 · terminée 10:28 · 1 j 1 h",
+    "tooltip": "Ajoutée 07/01/2026 08:05:03\nCommencée 07/01/2026 09:05:03\nTerminée 08/01/2026 10:28:03"
+  },
+  {
+    "locale": "fr-FR",
+    "index": 3,
+    "text": "Commencée 7 janv. 09:05",
+    "tooltip": "Commencée 07/01/2026 09:05:03"
+  },
+  {
+    "locale": "fr-FR",
+    "index": 4,
+    "text": "Terminée 10:28",
+    "tooltip": "Terminée 08/01/2026 10:28:03"
+  },
+  {
+    "locale": "fr-FR",
+    "index": 5,
+    "text": "",
+    "tooltip": ""
+  }
+]
