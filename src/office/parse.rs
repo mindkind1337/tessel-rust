@@ -136,6 +136,8 @@ fn text_page(
 ) -> Result<Section, String> {
     let mut reader = Xml::from_str(source);
     let mut text = String::new();
+    let mut links = Vec::new();
+    let mut pending_link = None;
     let mut paragraphs = Vec::new();
     let mut capture = 0usize;
     let mut heading = 0;
@@ -191,6 +193,11 @@ fn text_page(
                         cell_paragraphs = 0;
                     }
                 }
+                if odf && document && capture > 0 && table_depth == 0 && n == "text:a" && !empty {
+                    pending_link = attribute(&e, "xlink:href")
+                        .filter(|target| super::allowed_link(target))
+                        .map(|target| (text.len(), target));
+                }
                 if odf && n == "text:list" && !empty {
                     odf_depth = odf_depth.saturating_add(1);
                 }
@@ -208,6 +215,7 @@ fn text_page(
                             table: None,
                             heading,
                             list_depth,
+                            links: std::mem::take(&mut links),
                             text: std::mem::take(&mut text),
                         });
                     }
@@ -267,6 +275,15 @@ fn text_page(
             Event::End(e) => {
                 let n = e.name();
                 let n = n.as_ref();
+                if n == "text:a"
+                    && let Some((start, target)) = pending_link.take()
+                    && start < text.len()
+                {
+                    links.push(super::TextLink {
+                        range: start..text.len(),
+                        target,
+                    });
+                }
                 if document && matches!(n, "w:tbl" | "table:table") {
                     table_depth = table_depth.saturating_sub(1);
                     if table_depth == 0 {
@@ -306,6 +323,7 @@ fn text_page(
                         table: None,
                         heading,
                         list_depth,
+                        links: std::mem::take(&mut links),
                         text: std::mem::take(&mut text),
                     });
                     heading = 0;
@@ -342,6 +360,7 @@ fn text_page(
             table: None,
             heading,
             list_depth,
+            links,
             text,
         });
     }

@@ -8558,7 +8558,14 @@ impl Tessel {
         } else if let Some(source) = &d.playback {
             source.show(ui);
         } else if let Some(office) = &mut d.office {
-            office.show(ui);
+            let ctx = ui.ctx().clone();
+            office.show_with_links(ui, |url| {
+                if url.to_ascii_lowercase().starts_with("mailto:") {
+                    ctx.open_url(egui::OpenUrl::new_tab(url));
+                } else {
+                    link = Some(url.to_owned());
+                }
+            });
         } else if let Some(pdf) = &mut d.pdf {
             pdf.show(ui);
         } else if d.media {

@@ -117,11 +117,15 @@ fn odt_text_preview_preserves_structure_and_reports_empty_documents() {
             assert_eq!((ps[2].list_depth, ps[2].text.as_str()), (1, "Item"));
             assert_eq!(ps[3].table.as_ref().unwrap()[0], ["Left", "Right"]);
             assert_eq!(ps[4].text, "Site");
+            assert_eq!(ps[4].links.len(), 1);
+            assert_eq!(ps[4].links[0].range, 0..4);
+            assert_eq!(ps[4].links[0].target, "https://example.org/");
         }
         let ctx = egui::Context::default();
-        let mut draw = || {
+        let mut draw = |events| {
             ctx.run(
                 egui::RawInput {
+                    events,
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
                         egui::vec2(1200., 800.),
@@ -133,8 +137,8 @@ fn odt_text_preview_preserves_structure_and_reports_empty_documents() {
                 },
             )
         };
-        draw();
-        let frame = draw();
+        draw(vec![]);
+        let frame = draw(vec![]);
         let labels: Vec<_> = frame
             .shapes
             .iter()
@@ -147,11 +151,77 @@ fn odt_text_preview_preserves_structure_and_reports_empty_documents() {
         if empty {
             assert!(labels.contains(&tr("This document has no text.")));
         } else {
+            let pos = frame
+                .shapes
+                .iter()
+                .find_map(|item| match &item.shape {
+                    egui::Shape::Text(t) if t.galley.text() == "Site" => {
+                        Some(t.visual_bounding_rect().center())
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            let mut events = vec![egui::Event::PointerMoved(pos)];
+            for pressed in [true, false] {
+                events.push(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                });
+            }
+            let result = draw(events);
+            assert!(result.platform_output.commands.iter().any(|command| matches!(command, egui::OutputCommand::OpenUrl(url) if url.url == "https://example.org/")));
             for label in ["Heading", "Item", "Left", "Right", "Site"] {
                 assert!(labels.contains(&label), "{label} missing in {labels:?}");
             }
         }
     }
+}
+
+#[test]
+fn odt_links_preserve_utf8_offsets_and_block_local_destinations() {
+    let xml = r#"<office:document xmlns:office="urn:o" xmlns:text="urn:t" xmlns:xlink="urn:x"><text:p>été <text:a xlink:href="mailto:test@example.org"><text:span>écrire</text:span></text:a> et <text:a xlink:href="file:///private">local</text:a></text:p></office:document>"#;
+    let mut book = parse::parse(&archive(&[("content.xml", xml)]), "odt").unwrap();
+    let p = &book.sections[0].paragraphs[0];
+    assert_eq!(p.text, "été écrire et local");
+    assert_eq!(p.links.len(), 1);
+    assert_eq!(&p.text[p.links[0].range.clone()], "écrire");
+    assert_eq!(p.links[0].target, "mailto:test@example.org");
+    assert!(book.validate("odt").is_ok());
+    book.sections[0].paragraphs[0].links[0].range.start += 1;
+    assert!(book.validate("odt").is_err());
+}
+
+#[cfg(all(feature = "visual-test", windows))]
+#[gpui::test]
+fn odt_click_opens_target_in_gpui_browser(cx: &mut gpui::TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("structured.odt");
+    let bytes = include_bytes!("../../tests/fixtures/odt/structured.odt");
+    std::fs::write(&path, bytes).unwrap();
+    let mut doc = crate::files::Document::open(dir.path(), &path).unwrap();
+    doc.office.as_mut().unwrap().book = Some(parse::parse(bytes, "odt").unwrap());
+    let window = cx.add_window(|_, cx| {
+        let mut root =
+            crate::gpui_ui::TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+        root.app.install_editor_input_fixture(vec![doc], 0);
+        root
+    });
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    let bounds = visual.debug_bounds("office-linked-paragraph-4").unwrap();
+    let click = gpui::point(bounds.left() + gpui::px(6.), bounds.center().y);
+    visual.simulate_click(click, Default::default());
+    cx.refresh().unwrap();
+    window
+        .update(cx, |root, _, _| {
+            assert_eq!(
+                root.app.gpui_browser_address().map(|(_, address)| address),
+                Some("https://example.org/")
+            );
+        })
+        .unwrap();
 }
 
 #[test]

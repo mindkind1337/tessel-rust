@@ -1013,6 +1013,7 @@ pub(crate) enum GpuiAction {
     },
     TerminalDismissDeviceLogin(Option<u64>),
     TerminalOpenTesselUrl(String),
+    OpenOfficeWebLink(String),
     // Native Chat (Codex & Claude) actions
     ChatConnect(u64),
     ChatStop(u64),
@@ -7682,7 +7683,8 @@ impl Tessel {
                 self.state.editor_prefs.show_git_ignored = next;
                 self.save();
             }
-            GpuiAction::Timeline(crate::file_timeline::Action::OpenWeb(url)) => {
+            GpuiAction::OpenOfficeWebLink(url)
+            | GpuiAction::Timeline(crate::file_timeline::Action::OpenWeb(url)) => {
                 if cfg!(windows)
                     && self.state.browser_prefs.open_links_in
                         != crate::workspace::OpenLinksTarget::System

@@ -2036,7 +2036,7 @@ pub(crate) fn render_office_summary(
             .debug_selector(|| "office-reading".into());
     }
     if !workbook {
-        let paragraph = |p: &crate::office::Paragraph| {
+        let paragraph = |(index, p): (usize, &crate::office::Paragraph)| {
             if let Some(rows) = &p.table {
                 let columns = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
                 return div()
@@ -2059,6 +2059,37 @@ pub(crate) fn render_office_summary(
                         }))
                     }));
             }
+            let body = if p.links.is_empty() {
+                gpui::SharedString::from(p.text.clone()).into_any_element()
+            } else {
+                let ranges: Vec<_> = p.links.iter().map(|link| link.range.clone()).collect();
+                let targets: Vec<_> = p.links.iter().map(|link| link.target.clone()).collect();
+                let styled = gpui::StyledText::new(p.text.clone()).with_highlights(
+                    ranges.iter().cloned().map(|range| {
+                        (
+                            range,
+                            gpui::HighlightStyle {
+                                color: Some(gpui::rgb_to_hsla(tokens.accent)),
+                                ..Default::default()
+                            },
+                        )
+                    }),
+                );
+                let owner = cx.weak_entity();
+                gpui::InteractiveText::new(("office-text-link", index), styled)
+                    .on_click(ranges, move |i, _, cx| {
+                        cx.stop_propagation();
+                        let target = targets[i].clone();
+                        if target.to_ascii_lowercase().starts_with("mailto:") {
+                            cx.open_url(&target);
+                        } else {
+                            let _ = owner.update(cx, |root, cx| {
+                                root.dispatch(GpuiAction::OpenOfficeWebLink(target), cx)
+                            });
+                        }
+                    })
+                    .into_any_element()
+            };
             let heading = p.heading;
             div()
                 .mb(px(8.))
@@ -2079,7 +2110,14 @@ pub(crate) fn render_office_summary(
                         .gap(px(6.))
                         .child("•")
                 })
-                .child(div().min_w_0().child(p.text.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .when(!p.links.is_empty(), |el| {
+                            el.debug_selector(move || format!("office-linked-paragraph-{index}"))
+                        })
+                        .child(body),
+                )
         };
         let column = || div().mx_auto().w_full().max_w(px(820.));
         let mut list = div()
@@ -2132,7 +2170,7 @@ pub(crate) fn render_office_summary(
                             .text_size(px(12.))
                             .child(label),
                     );
-                list = list.child(page.children(paragraphs.iter().map(paragraph)));
+                list = list.child(page.children(paragraphs.iter().enumerate().map(paragraph)));
             }
         } else {
             let mut page = column().debug_selector(|| "office-document-page".into());
@@ -2146,7 +2184,7 @@ pub(crate) fn render_office_summary(
                     .debug_selector(|| "office-document-empty".into()),
                 );
             } else {
-                page = page.children(summary.paragraphs.iter().map(paragraph));
+                page = page.children(summary.paragraphs.iter().enumerate().map(paragraph));
             }
             list = list.child(page);
         }

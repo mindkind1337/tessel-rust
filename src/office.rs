@@ -17,12 +17,31 @@ use std::{
 mod parse;
 const MAX_INPUT: usize = 32 * 1024 * 1024;
 const MAX_OUTPUT: usize = 8 * 1024 * 1024;
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct TextLink {
+    pub range: std::ops::Range<usize>,
+    pub target: String,
+}
+
+fn allowed_link(target: &str) -> bool {
+    if target.len() > 8192 || target.trim() != target || target.chars().any(char::is_control) {
+        return false;
+    }
+    url::Url::parse(target).is_ok_and(|url| match url.scheme() {
+        "http" | "https" => url.has_host() && url.username().is_empty() && url.password().is_none(),
+        "mailto" => !url.path().is_empty(),
+        _ => false,
+    })
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Paragraph {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<Vec<Vec<String>>>,
     pub heading: u8,
     pub list_depth: u8,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<TextLink>,
     pub text: String,
 }
 #[derive(Serialize, Deserialize)]
@@ -64,6 +83,18 @@ impl Book {
                     return Err("Invalid Office heading level".into());
                 }
                 bytes += paragraph.text.len();
+                let mut previous_end = 0;
+                for link in &paragraph.links {
+                    if link.range.start < previous_end
+                        || link.range.is_empty()
+                        || paragraph.text.get(link.range.clone()).is_none()
+                        || !allowed_link(&link.target)
+                    {
+                        return Err("Invalid Office hyperlink".into());
+                    }
+                    previous_end = link.range.end;
+                    bytes += link.target.len();
+                }
                 if let Some(rows) = &paragraph.table {
                     if rows.len() > 5000 || rows.iter().any(|row| row.len() > 200) {
                         return Err("Invalid document table dimensions".into());
@@ -91,7 +122,7 @@ impl Book {
         Ok(())
     }
 }
-fn show_paragraphs(ui: &mut egui::Ui, paragraphs: &[Paragraph]) {
+fn show_paragraphs(ui: &mut egui::Ui, paragraphs: &[Paragraph], open: &mut impl FnMut(&str)) {
     for (index, paragraph) in paragraphs.iter().enumerate() {
         if let Some(rows) = &paragraph.table {
             egui::Grid::new(("office-table", index))
@@ -104,6 +135,39 @@ fn show_paragraphs(ui: &mut egui::Ui, paragraphs: &[Paragraph]) {
                         ui.end_row();
                     }
                 });
+        } else if !paragraph.links.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.;
+                if paragraph.list_depth > 0 && paragraph.heading == 0 {
+                    ui.add_space(f32::from(paragraph.list_depth) * 20.);
+                    ui.label("• ");
+                }
+                let styled = |label: &str| {
+                    let text = egui::RichText::new(label);
+                    if paragraph.heading > 0 {
+                        text.strong().size(heading_size(paragraph.heading))
+                    } else {
+                        text
+                    }
+                };
+                let mut start = 0;
+                for link in &paragraph.links {
+                    if start < link.range.start {
+                        ui.label(styled(&paragraph.text[start..link.range.start]));
+                    }
+                    if ui
+                        .link(styled(&paragraph.text[link.range.clone()]))
+                        .on_hover_text(&link.target)
+                        .clicked()
+                    {
+                        open(&link.target);
+                    }
+                    start = link.range.end;
+                }
+                if start < paragraph.text.len() {
+                    ui.label(styled(&paragraph.text[start..]));
+                }
+            });
         } else if paragraph.heading > 0 {
             ui.label(
                 egui::RichText::new(&paragraph.text)
@@ -396,6 +460,10 @@ impl OfficeView {
         })
     }
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.show_with_links(ui, |url| ctx.open_url(egui::OpenUrl::new_tab(url)));
+    }
+    pub fn show_with_links(&mut self, ui: &mut egui::Ui, mut open: impl FnMut(&str)) {
         ui.small(tr("Read-only content preview · macros and formulas are not executed · formatting may differ"));
         self.poll_completed();
         if let Some(book) = &self.book {
@@ -427,7 +495,7 @@ impl OfficeView {
                                         "Slide"
                                     };
                                     ui.small(format!("{label} {}", index + 1));
-                                    show_paragraphs(ui, &page.paragraphs);
+                                    show_paragraphs(ui, &page.paragraphs, &mut open);
                                 });
                             });
                             ui.add_space(8.0);
@@ -443,7 +511,7 @@ impl OfficeView {
                         if paragraphs.is_empty() {
                             ui.label(tr("This document has no text."));
                         } else {
-                            show_paragraphs(ui, paragraphs);
+                            show_paragraphs(ui, paragraphs, &mut open);
                         }
                     });
                 return;
@@ -465,7 +533,7 @@ impl OfficeView {
             egui::ScrollArea::both()
                 .id_salt(("office-content", self.selected))
                 .show(ui, |ui| {
-                    show_paragraphs(ui, &page.paragraphs);
+                    show_paragraphs(ui, &page.paragraphs, &mut open);
                     if page.rows.is_empty() {
                         ui.label(tr("This sheet is empty."));
                     }
