@@ -260,6 +260,7 @@ impl SharePanel {
             return false;
         }
         self.guest_sub_view = GuestSubView::Files;
+        self.guest_git.deactivate_comparison_tab();
         self.select_guest_tab(key);
         true
     }
@@ -279,6 +280,9 @@ impl SharePanel {
     }
 
     pub(crate) fn guest_tab_active(&self, key: &FileKey) -> bool {
+        if self.guest_git_snapshot().active_tab.is_some() {
+            return false;
+        }
         self.guest_file_editor
             .document
             .as_ref()
@@ -590,6 +594,31 @@ impl SharePanel {
     }
 
     pub(crate) fn render_guest_document(&mut self, ui: &mut Ui, french: bool, workspace: bool) {
+        if workspace && let Some(tab) = self.guest_git_snapshot().active_comparison_tab() {
+            ui.heading(tab.key.title());
+            if tab.result.binary {
+                ui.label(if french {
+                    "Fichier binaire"
+                } else {
+                    "Binary file"
+                });
+            } else if tab.result.patch.line_count() == 0 {
+                ui.label(if french {
+                    "Contenu identique"
+                } else {
+                    "Identical content"
+                });
+            }
+            let height = ui.text_style_height(&egui::TextStyle::Monospace);
+            ScrollArea::both()
+                .id_salt("guest-comparison-workspace")
+                .show_rows(ui, height, tab.result.patch.line_count(), |ui, rows| {
+                    for i in rows {
+                        ui.monospace(tab.result.patch.line(i));
+                    }
+                });
+            return;
+        }
         if self.guest_preview.busy() {
             ui.spinner();
             ui.ctx().request_repaint_after(Duration::from_millis(50));

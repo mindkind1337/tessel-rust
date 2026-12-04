@@ -353,6 +353,7 @@ pub(crate) struct GpuiViewTabItem {
     pub kind: crate::view_tabs::Kind,
     pub doc_index: Option<usize>,
     pub guest_key: Option<crate::guest_file_editor::Key>,
+    pub guest_comparison: Option<crate::guest_git::TabKey>,
     pub selected: bool,
     pub dirty: bool,
     pub closable: bool,
@@ -3006,9 +3007,20 @@ impl Tessel {
             View::Files if self.project_document(self.active_document) => {
                 Some(GpuiAction::CloseDocumentTab(self.active_document))
             }
-            View::GuestFiles => self.share.active_workspace_file().cloned().map(|key| {
-                GpuiAction::Share(crate::share_panel::ShareGpuiAction::GuestCloseTab(key))
-            }),
+            View::GuestFiles => self
+                .share
+                .guest_git_snapshot()
+                .active_tab
+                .map(|key| {
+                    GpuiAction::Share(
+                        crate::share_panel::ShareGpuiAction::GuestGitCloseComparison(key),
+                    )
+                })
+                .or_else(|| {
+                    self.share.active_workspace_file().cloned().map(|key| {
+                        GpuiAction::Share(crate::share_panel::ShareGpuiAction::GuestCloseTab(key))
+                    })
+                }),
             _ => None,
         }
     }
@@ -4551,6 +4563,7 @@ impl Tessel {
             kind: crate::view_tabs::Kind::Terminal,
             doc_index: None,
             guest_key: None,
+            guest_comparison: None,
             selected: self.view == View::Work || self.empty_browser_grid(),
             dirty: false,
             closable: false,
@@ -4569,6 +4582,7 @@ impl Tessel {
                 kind: crate::view_tabs::Kind::Browser,
                 doc_index: None,
                 guest_key: None,
+                guest_comparison: None,
                 selected: self.view == View::Browser && self.browser.tab_id == id,
                 dirty: false,
                 closable: true,
@@ -4598,6 +4612,7 @@ impl Tessel {
                 kind,
                 doc_index: Some(i),
                 guest_key: None,
+                guest_comparison: None,
                 selected: self.view == View::Files && self.active_document == i,
                 dirty: doc.dirty(),
                 closable: true,
@@ -4620,8 +4635,33 @@ impl Tessel {
                 kind: crate::view_tabs::Kind::Editor,
                 doc_index: None,
                 guest_key: Some(key.clone()),
+                guest_comparison: None,
                 selected: self.view == View::GuestFiles && self.share.guest_tab_active(key),
                 dirty: self.share.guest_tab_dirty(key),
+                closable: true,
+                preview: false,
+                deleted: false,
+            });
+        }
+        let guest_git = self.share.guest_git_snapshot();
+        for tab in &guest_git.tabs {
+            view_tabs.push(GpuiViewTabItem {
+                #[cfg(windows)]
+                browser_id: None,
+                sound: None,
+                id: format!(
+                    "guest-comparison:{}:{}:{}:{}",
+                    tab.key.scope.session, tab.key.scope.project, tab.key.commit, tab.key.path
+                ),
+                title: tab.key.title(),
+                hint: tab.key.path.clone(),
+                kind: crate::view_tabs::Kind::Diff,
+                doc_index: None,
+                guest_key: None,
+                guest_comparison: Some(tab.key.clone()),
+                selected: self.view == View::GuestFiles
+                    && guest_git.active_tab.as_ref() == Some(&tab.key),
+                dirty: false,
                 closable: true,
                 preview: false,
                 deleted: false,

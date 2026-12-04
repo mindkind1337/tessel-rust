@@ -1,6 +1,13 @@
 use super::*;
 use crate::guest_git::{Action, Snapshot};
 impl SharePanel {
+    pub(crate) fn select_comparison_tab(&mut self, key: &crate::guest_git::TabKey) -> bool {
+        self.poll_guest_scope();
+        self.guest_git.select_comparison_tab(key)
+    }
+    pub(crate) fn close_comparison_tab(&mut self, key: &crate::guest_git::TabKey) {
+        self.guest_git.close_comparison_tab(key);
+    }
     pub fn request_guest_commit_comparison(
         &mut self,
         scope: crate::guest_task_board::Scope,
@@ -173,6 +180,17 @@ impl SharePanel {
                                             }
                                         }
                                         if let Some(result) = &view.comparison.result {
+                                            if ui
+                                                .button(if french {
+                                                    "Ouvrir la comparaison dans un onglet"
+                                                } else {
+                                                    "Open comparison in tab"
+                                                })
+                                                .clicked()
+                                            {
+                                                self.workspace_comparison_request =
+                                                    self.guest_git.open_comparison_tab(scope);
+                                            }
                                             ui.label(if result.binary {
                                                 if french {
                                                     "Fichier binaire"

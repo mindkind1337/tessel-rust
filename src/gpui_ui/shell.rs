@@ -246,7 +246,48 @@ fn render_center_column(
                             .flex_col()
                             .gap(px(6.))
                             .overflow_y_scroll();
-                        if let Some(files) = &snapshot.modals.share.guest_files {
+                        if let Some(tab) = snapshot.modals.share.guest_git.active_comparison_tab() {
+                            let result = tab.result.clone();
+                            let mut body = body
+                                .debug_selector(|| "guest-comparison-workspace".into())
+                                .child(tab.key.title());
+                            if result.binary {
+                                body = body.child(if snapshot.french {
+                                    "Fichier binaire"
+                                } else {
+                                    "Binary file"
+                                });
+                            } else if result.patch.line_count() == 0 {
+                                body = body.child(if snapshot.french {
+                                    "Contenu identique"
+                                } else {
+                                    "Identical content"
+                                });
+                            }
+                            if result.patch.line_count() > 0 {
+                                body = body.child(
+                                    gpui::uniform_list(
+                                        "guest-comparison-workspace-lines",
+                                        result.patch.line_count(),
+                                        cx.processor(
+                                            move |_, rows: std::ops::Range<usize>, _, _| {
+                                                rows.map(|i| {
+                                                    div()
+                                                        .font_family(
+                                                            super::theme::mono_font_family(),
+                                                        )
+                                                        .child(result.patch.line(i).to_owned())
+                                                })
+                                                .collect::<Vec<_>>()
+                                            },
+                                        ),
+                                    )
+                                    .flex_1()
+                                    .min_h_0(),
+                                );
+                            }
+                            body.into_any_element()
+                        } else if let Some(files) = &snapshot.modals.share.guest_files {
                             super::modals_view::render_guest_document(
                                 image_focus,
                                 body,
@@ -340,26 +381,42 @@ fn render_view_tabs_bar(
                 super::file_icons::render(path, tokens, tint).into_any_element()
             }
         };
-        let select = match kind {
-            crate::view_tabs::Kind::Terminal => Some(GpuiAction::SelectWorkTab),
-            #[cfg(windows)]
-            crate::view_tabs::Kind::Browser => tab.browser_id.map(GpuiAction::SelectBrowserPage),
-            crate::view_tabs::Kind::Editor | crate::view_tabs::Kind::Diff => guest_key
-                .clone()
-                .map(GpuiAction::SelectGuestDocument)
-                .or_else(|| doc_index.map(GpuiAction::SelectDocumentTab)),
-        };
-        let close = match kind {
-            #[cfg(windows)]
-            crate::view_tabs::Kind::Browser => tab.browser_id.map(GpuiAction::CloseBrowserPage),
-            _ => guest_key
-                .clone()
-                .map(|key| {
-                    GpuiAction::Share(crate::share_panel::ShareGpuiAction::GuestCloseTab(key))
-                })
-                .or_else(|| doc_index.map(GpuiAction::CloseDocumentTab)),
-        }
-        .filter(|_| closable);
+        let select = tab
+            .guest_comparison
+            .clone()
+            .map(|key| {
+                GpuiAction::Share(
+                    crate::share_panel::ShareGpuiAction::GuestGitSelectComparison(key),
+                )
+            })
+            .or_else(|| match kind {
+                crate::view_tabs::Kind::Terminal => Some(GpuiAction::SelectWorkTab),
+                #[cfg(windows)]
+                crate::view_tabs::Kind::Browser => {
+                    tab.browser_id.map(GpuiAction::SelectBrowserPage)
+                }
+                crate::view_tabs::Kind::Editor | crate::view_tabs::Kind::Diff => guest_key
+                    .clone()
+                    .map(GpuiAction::SelectGuestDocument)
+                    .or_else(|| doc_index.map(GpuiAction::SelectDocumentTab)),
+            });
+        let close = tab
+            .guest_comparison
+            .clone()
+            .map(|key| {
+                GpuiAction::Share(crate::share_panel::ShareGpuiAction::GuestGitCloseComparison(key))
+            })
+            .or_else(|| match kind {
+                #[cfg(windows)]
+                crate::view_tabs::Kind::Browser => tab.browser_id.map(GpuiAction::CloseBrowserPage),
+                _ => guest_key
+                    .clone()
+                    .map(|key| {
+                        GpuiAction::Share(crate::share_panel::ShareGpuiAction::GuestCloseTab(key))
+                    })
+                    .or_else(|| doc_index.map(GpuiAction::CloseDocumentTab)),
+            })
+            .filter(|_| closable);
         #[cfg(windows)]
         let speaker = tab.browser_id.zip(tab.sound);
         #[cfg(not(windows))]

@@ -1495,6 +1495,8 @@ fn render_share_modal(
                                                 GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, path.clone())), cx));
                                         }
                                         if let Some(result) = &git.comparison.result {
+                                            content = content.child(modal_btn("guest-commit-diff-open-tab", if french { "Ouvrir la comparaison dans un onglet" } else { "Open comparison in tab" }.into(), false, tokens,
+                                                GpuiAction::Share(ShareGpuiAction::GuestGitOpenComparison(scope)), cx));
                                             let title = if result.binary {
                                                 if french { "Fichier binaire" } else { "Binary file" }
                                             } else if result.patch.line_count() == 0 {

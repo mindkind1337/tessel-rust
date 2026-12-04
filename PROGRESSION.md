@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 264/313 (84.3 %) |
+| Cartes clôturées dans le tableau de Hopper | 265/314 (84.4 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Raccorder le clic sur un fichier de commit à un aperçu de comparaison invité dans GPUI et Compatibility. Calcul hors du fil UI, maximum deux workers, annulation des attentes, contrôle du commit/chemin et reprise après erreur.
+Ajouter des onglets de comparaison invités en lecture seule, identifiés par session/projet/commit/chemin. Réouverture sans doublon, sélection, fermeture et Ctrl+W; conservation lors du changement de commit, effacement lors du changement de projet ou session.
 
-Vingt-trois tests distincts réussis : dix-sept tests du contrôleur, deux tests de clic GPUI/Compatibility et quatre régressions du contrat historique. Les tests du contrôleur ont été recompilés après correction des avertissements. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.
+Vingt-quatre tests distincts réussis : dix-huit tests du contrôleur, deux tests de clic GPUI/Compatibility ouvrant la comparaison dans l’espace de travail et quatre régressions du contrat historique. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.
 
 ## Travail ouvert
 

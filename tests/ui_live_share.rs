@@ -1491,4 +1491,12 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
         out = draw_guest_files(&ctx, &mut panel, vec![]);
     }
     assert!(has_text_containing(&out.shapes, "Commit comparison"));
+    let button = find_text_center(&out.shapes, "Open comparison in tab").unwrap();
+    draw_guest_files(&ctx, &mut panel, click_events(button));
+    assert!(panel.workspace_comparison_request);
+    assert!(panel.guest_git_snapshot().active_comparison_tab().is_some());
+    let out = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| panel.render_guest_document(ui, false, true));
+    });
+    assert!(has_text_containing(&out.shapes, "a.txt ("));
 }

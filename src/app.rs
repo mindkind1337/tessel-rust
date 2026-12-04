@@ -2792,10 +2792,18 @@ impl Tessel {
     }
     fn poll(&mut self) -> bool {
         let mut native_changed = self.share.poll_guest_requests();
+        if std::mem::take(&mut self.share.workspace_comparison_request)
+            && self.share.guest_git_snapshot().active_tab.is_some()
+        {
+            self.view = View::GuestFiles;
+            self.overlay = None;
+            native_changed = true;
+        }
         native_changed |= self.commit_links.poll();
         native_changed |= self.poll_commit_activation();
         native_changed |= self.dialogs_toolbar_ui.poll_ssh_listing();
         if self.view == View::GuestFiles
+            && self.share.guest_git_snapshot().active_tab.is_none()
             && (self.share.workspace_tabs().is_empty()
                 || self.share.guest_sub_view != crate::share_panel::GuestSubView::Files)
         {
@@ -4412,6 +4420,33 @@ impl Tessel {
                         if close {
                             self.share.close_guest_tab(&key);
                         } else if self.share.select_workspace_file(key) {
+                            self.view = View::GuestFiles;
+                        }
+                    }
+                    let git = self.share.guest_git_snapshot();
+                    for comparison in &git.tabs {
+                        let title = comparison.key.title();
+                        let tab = crate::view_tabs::show(
+                            ui,
+                            crate::view_tabs::Tab {
+                                title: &title,
+                                file_path: Some(&comparison.key.path),
+                                hint: &comparison.key.path,
+                                kind: crate::view_tabs::Kind::Diff,
+                                selected: self.view == View::GuestFiles
+                                    && git.active_tab.as_ref() == Some(&comparison.key),
+                                dirty: false,
+                                closable: true,
+                                preview: false,
+                                deleted: false,
+                                has_file_menu: false,
+                            },
+                        );
+                        if tab.close {
+                            self.share.close_comparison_tab(&comparison.key);
+                        } else if tab.body.clicked()
+                            && self.share.select_comparison_tab(&comparison.key)
+                        {
                             self.view = View::GuestFiles;
                         }
                     }
@@ -16829,9 +16864,12 @@ impl eframe::App for Tessel {
                         ctx,
                         ui.is_enabled() && !self.floating.ui.is_open(),
                         egui::Modifiers::CTRL,
-                    ) && let Some(key) = self.share.active_workspace_file().cloned()
-                    {
-                        self.share.close_guest_tab(&key);
+                    ) {
+                        if let Some(key) = self.share.guest_git_snapshot().active_tab {
+                            self.share.close_comparison_tab(&key);
+                        } else if let Some(key) = self.share.active_workspace_file().cloned() {
+                            self.share.close_guest_tab(&key);
+                        }
                     }
                     egui::ScrollArea::vertical()
                         .id_salt("guest-workspace-document")

@@ -14,6 +14,9 @@ mod files;
 pub use files::CommitFiles;
 #[path = "guest_git_comparison.rs"]
 mod comparison;
+#[path = "guest_git_tabs.rs"]
+mod tabs;
+pub use tabs::{ComparisonTab, TabKey};
 
 pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +34,7 @@ pub enum Notice {
     Saved,
     WrongProject,
     TooLarge,
+    TabLimit,
     Host(String),
 }
 impl Notice {
@@ -51,6 +55,8 @@ impl Notice {
             (Self::TooLarge, true) => "Le message du commit doit contenir de 1 à 2 000 octets.",
             (Self::TooLarge, false) => "The commit message must contain 1 to 2,000 bytes.",
             (Self::Host(text), _) => return text.clone(),
+            (Self::TabLimit, true) => "Fermez une comparaison avant d’en ouvrir davantage (24 onglets maximum).",
+            (Self::TabLimit, false) => "Close a comparison before opening more (24-tab limit).",
         }.into()
     }
 }
@@ -67,6 +73,8 @@ pub struct Snapshot {
     pub files_pending: bool,
     pub files_notice: Option<Notice>,
     pub comparison: comparison::View,
+    pub tabs: Vec<ComparisonTab>,
+    pub active_tab: Option<TabKey>,
     pub hidden: u64,
     pub limited: bool,
     pub pending: bool,
@@ -105,6 +113,8 @@ impl Controller {
     pub fn bind(&mut self, scope: Option<Scope>, writable: bool) -> bool {
         let changed = self.view.scope != scope || self.view.writable != writable;
         if self.view.scope != scope {
+            self.view.tabs.clear();
+            self.view.active_tab = None;
             let uncertain = self
                 .pending
                 .take()

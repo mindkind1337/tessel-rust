@@ -210,6 +210,7 @@ pub struct SharePanel {
     save_then_close: Option<(crate::guest_file_editor::Key, u8)>,
     pub guest_new_file_name: String,
     guest_git: crate::guest_git::Controller,
+    pub(crate) workspace_comparison_request: bool,
     confirm_guest_git_discard: bool,
     guest_task_board: crate::guest_task_board::Controller,
 
@@ -268,6 +269,7 @@ impl Default for SharePanel {
             save_then_close: None,
             guest_new_file_name: String::new(),
             guest_git: Default::default(),
+            workspace_comparison_request: false,
             confirm_guest_git_discard: false,
             guest_task_board: Default::default(),
             pill_popover_open: false,
@@ -3481,6 +3483,9 @@ pub(crate) enum ShareGpuiAction {
     GuestGitSelect(crate::guest_task_board::Scope, String),
     GuestGitFiles(crate::guest_task_board::Scope),
     GuestGitComparison(crate::guest_task_board::Scope, String),
+    GuestGitOpenComparison(crate::guest_task_board::Scope),
+    GuestGitSelectComparison(crate::guest_git::TabKey),
+    GuestGitCloseComparison(crate::guest_git::TabKey),
     GuestFilesTab(crate::guest_task_board::Scope, bool),
     GuestDirectory(crate::guest_task_board::Scope, String),
     GuestPdfZoom(u64, f32),
@@ -3754,6 +3759,15 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestGitComparison(scope, path) => {
                 self.request_guest_commit_comparison(scope, &path);
+            }
+            ShareGpuiAction::GuestGitOpenComparison(scope) => {
+                self.workspace_comparison_request = self.guest_git.open_comparison_tab(scope);
+            }
+            ShareGpuiAction::GuestGitSelectComparison(key) => {
+                self.workspace_comparison_request = self.guest_git.select_comparison_tab(&key);
+            }
+            ShareGpuiAction::GuestGitCloseComparison(key) => {
+                self.guest_git.close_comparison_tab(&key);
             }
             ShareGpuiAction::GuestGitSelect(scope, hash) => {
                 self.poll_guest_scope();

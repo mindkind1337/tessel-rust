@@ -102,3 +102,7 @@ Expanding a commit requests `scm.commitFiles` for that exact selection. Both ren
 ### Guest commit comparison preview (b654)
 
 Changed-file rows request the selected commit’s versions and render a read-only unified preview in both history panels. A bounded worker pool computes the patch off the UI thread. Selection and scope changes drop pending results and cancel waiting workers; replies must echo the exact commit and path, with bounded UTF-8 text. Binary and identical-content states are explicit, and failed comparisons offer retry. This is an inline preview; Vue-style editor tabs, side-by-side mode and full visual parity remain pending.
+
+### Guest comparison workspace tabs (b655)
+
+The comparison preview offers Open comparison in tab in both renderers. Tabs have a typed session/project/commit/path identity and never become writable file documents or local paths. Reopening selects the existing tab; history selection changes keep open comparisons; project/session changes clear them. Selection and close actions are wired into the workspace strip and Ctrl+W. The 24-tab limit is explicit. Direct click-to-tab opening, split comparison layout and complete Vue visual parity remain pending.

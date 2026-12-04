@@ -1173,6 +1173,7 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
         "guest-tab-history",
         "guest-history-commit-0",
         "guest-commit-file-0",
+        "guest-commit-diff-open-tab",
     ] {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {
@@ -1203,7 +1204,7 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
         .unwrap();
         cx.refresh().unwrap();
         if gpui::VisualTestContext::from_window(view.into(), cx)
-            .debug_bounds("guest-commit-diff")
+            .debug_bounds("guest-comparison-workspace")
             .is_some()
         {
             break;
@@ -1245,6 +1246,7 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
             .guest_git;
         assert!(git.files.is_none());
         assert!(git.comparison.result.is_none());
+        assert!(git.tabs.is_empty());
         assert!(git.history.is_none());
         assert!(git.selected_commit.is_none());
     })

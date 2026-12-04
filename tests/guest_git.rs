@@ -483,3 +483,51 @@ fn guest_commit_comparison_discards_late_reply_after_selection_and_scope_changes
     assert!(c.snapshot().comparison.result.is_none());
     assert!(!c.snapshot().comparison.pending);
 }
+
+#[test]
+fn guest_commit_comparison_tabs_preserve_history_selection_and_clear_with_scope() {
+    let (mut c, scope, first, second) = compared_controller();
+    compare(&mut c, scope)
+        .send(Ok(compare_reply(&first)))
+        .unwrap();
+    wait_comparison(&mut c);
+    assert!(c.open_comparison_tab(scope));
+    assert!(c.open_comparison_tab(scope));
+    let view = c.snapshot();
+    assert_eq!(view.tabs.len(), 1);
+    let key = view.active_tab.unwrap();
+    assert_eq!(key.title(), format!("new.txt ({})", &first[..7]));
+    c.select_commit(scope, &second);
+    assert!(c.snapshot().comparison.result.is_none());
+    assert_eq!(c.snapshot().tabs.len(), 1);
+    c.deactivate_comparison_tab();
+    assert!(c.snapshot().active_comparison_tab().is_none());
+    assert!(c.select_comparison_tab(&key));
+    assert!(c.snapshot().active_comparison_tab().is_some());
+    let mut wrong = key.clone();
+    wrong.scope.session += 1;
+    assert!(!c.select_comparison_tab(&wrong));
+    c.close_comparison_tab(&key);
+    assert!(c.snapshot().tabs.is_empty());
+    assert!(c.snapshot().active_tab.is_none());
+    assert!(!c.select_comparison_tab(&key));
+    c.select_commit(scope, &first);
+    start_files(&mut c, scope, &first)
+        .send(Ok(files_reply(&first)))
+        .unwrap();
+    c.poll(Instant::now());
+    compare(&mut c, scope)
+        .send(Ok(compare_reply(&first)))
+        .unwrap();
+    wait_comparison(&mut c);
+    assert!(c.open_comparison_tab(scope));
+    c.bind(
+        Some(Scope {
+            session: scope.session + 1,
+            project: scope.project,
+        }),
+        false,
+    );
+    assert!(c.snapshot().tabs.is_empty());
+    assert!(c.snapshot().active_tab.is_none());
+}
