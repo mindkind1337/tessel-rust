@@ -100,6 +100,8 @@ pub struct Controller {
     pending: Option<Pending>,
     file_pending: Option<files::Pending>,
     comparison_pending: Option<comparison::Pending>,
+    comparison_navigation: Option<bool>,
+    navigation_ready: bool,
     revision: u64,
     oversized: bool,
 }

@@ -1482,7 +1482,7 @@ fn render_share_modal(
                                     for (index, file) in files.entries.iter().enumerate() {
                                         content = content.child(
                                             modal_btn(format!("guest-commit-file-{index}"), file.label(), git.comparison.path.as_deref() == Some(&file.path), tokens,
-                                                GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, file.path.clone())), cx),
+                                                GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, file.path.clone(), false)), cx),
                                         );
                                     }
                                     if let Some(path) = &git.comparison.path {
@@ -1492,7 +1492,7 @@ fn render_share_modal(
                                         }
                                         if let Some(notice) = &git.comparison.notice {
                                             content = content.child(notice.text(french)).child(modal_btn("guest-commit-diff-retry", if french { "Réessayer la comparaison" } else { "Retry comparison" }.into(), false, tokens,
-                                                GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, path.clone())), cx));
+                                                GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, path.clone(), false)), cx));
                                         }
                                         if let Some(result) = &git.comparison.result {
                                             content = content.child(modal_btn("guest-commit-diff-open-tab", if french { "Ouvrir la comparaison dans un onglet" } else { "Open comparison in tab" }.into(), false, tokens,
@@ -4684,8 +4684,14 @@ fn modal_btn_content(
             tokens.text_dim
         })
         .hover(|s| s.bg(tokens.surface_2).text_color(tokens.text_strong))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.dispatch_action(action.clone(), cx);
+        .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+            let mut action = action.clone();
+            if let GpuiAction::Share(ShareGpuiAction::GuestGitComparison(_, _, pinned)) =
+                &mut action
+            {
+                *pinned |= event.click_count() == 2;
+            }
+            this.dispatch_action(action, cx);
         }))
         .child(label)
         .into_any_element()

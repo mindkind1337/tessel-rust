@@ -531,3 +531,71 @@ fn guest_commit_comparison_tabs_preserve_history_selection_and_clear_with_scope(
     assert!(c.snapshot().tabs.is_empty());
     assert!(c.snapshot().active_tab.is_none());
 }
+
+#[test]
+fn guest_commit_navigation_replaces_preview_but_preserves_pinned_tabs() {
+    let (mut c, scope, first, _) = compared_controller();
+    let navigate = |c: &mut Controller, hash: &str, pinned: bool| {
+        let (tx, rx) = mpsc::channel();
+        assert!(c.navigate_comparison(scope, "new.txt", pinned, Instant::now(), |_| Ok(rx)));
+        tx.send(Ok(compare_reply(hash))).unwrap();
+        wait_comparison(c);
+        assert!(c.take_comparison_navigation());
+        assert!(!c.take_comparison_navigation());
+    };
+    navigate(&mut c, &first, false);
+    assert!(c.snapshot().tabs[0].preview);
+    let first_key = c.snapshot().active_tab.unwrap();
+    c.pin_comparison_tab(&first_key);
+    assert!(!c.snapshot().tabs[0].preview);
+    for hash in [&"cd".repeat(20), &"ef".repeat(20)] {
+        start(&mut c, scope, Action::History(50))
+            .send(Ok(history_reply(hash, 50)))
+            .unwrap();
+        c.poll(Instant::now());
+        c.select_commit(scope, hash);
+        start_files(&mut c, scope, hash)
+            .send(Ok(files_reply(hash)))
+            .unwrap();
+        c.poll(Instant::now());
+        navigate(&mut c, hash, false);
+        assert_eq!(c.snapshot().tabs.len(), 2);
+        assert_eq!(c.snapshot().tabs[0].key, first_key);
+        assert!(c.snapshot().tabs[1].preview);
+    }
+    assert!(
+        c.navigate_comparison(scope, "new.txt", true, Instant::now(), |_| panic!(
+            "cached result"
+        ))
+    );
+    assert!(!c.snapshot().tabs[1].preview);
+    assert!(c.take_comparison_navigation());
+}
+#[test]
+fn guest_commit_navigation_pending_double_click_does_not_duplicate_request() {
+    let (mut c, scope, first, second) = compared_controller();
+    let (tx, rx) = mpsc::channel();
+    assert!(c.navigate_comparison(scope, "new.txt", false, Instant::now(), |_| Ok(rx)));
+    assert!(
+        c.navigate_comparison(scope, "new.txt", true, Instant::now(), |_| panic!(
+            "duplicate request"
+        ))
+    );
+    tx.send(Ok(compare_reply(&first))).unwrap();
+    wait_comparison(&mut c);
+    assert!(c.take_comparison_navigation());
+    assert!(!c.snapshot().tabs[0].preview);
+    c.select_commit(scope, &second);
+    start_files(&mut c, scope, &second)
+        .send(Ok(files_reply(&second)))
+        .unwrap();
+    c.poll(Instant::now());
+    let (tx, rx) = mpsc::channel();
+    assert!(c.navigate_comparison(scope, "new.txt", false, Instant::now(), |_| Ok(rx)));
+    c.bind(None, false);
+    let _ = tx.send(Ok(compare_reply(&second)));
+    std::thread::sleep(Duration::from_millis(120));
+    c.poll(Instant::now());
+    assert!(!c.take_comparison_navigation());
+    assert!(c.snapshot().tabs.is_empty());
+}

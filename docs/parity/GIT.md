@@ -106,3 +106,7 @@ Changed-file rows request the selected commit’s versions and render a read-onl
 ### Guest comparison workspace tabs (b655)
 
 The comparison preview offers Open comparison in tab in both renderers. Tabs have a typed session/project/commit/path identity and never become writable file documents or local paths. Reopening selects the existing tab; history selection changes keep open comparisons; project/session changes clear them. Selection and close actions are wired into the workspace strip and Ctrl+W. The 24-tab limit is explicit. Direct click-to-tab opening, split comparison layout and complete Vue visual parity remain pending.
+
+### Direct guest comparison navigation (b656)
+
+A file click opens its loaded comparison directly in the workspace. Navigation intent is bound to the selected comparison and cleared with stale requests. Pending double-clicks promote the existing request rather than sending a duplicate. New previews replace only an unpinned preview; double-clicking the file or workspace tab keeps it open. Completed reads do not move focus back after the user closes the sharing modal. Side-by-side comparison and full visual parity remain open.

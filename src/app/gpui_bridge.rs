@@ -4663,7 +4663,7 @@ impl Tessel {
                     && guest_git.active_tab.as_ref() == Some(&tab.key),
                 dirty: false,
                 closable: true,
-                preview: false,
+                preview: tab.preview,
                 deleted: false,
             });
         }

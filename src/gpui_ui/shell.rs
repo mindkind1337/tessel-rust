@@ -356,6 +356,7 @@ fn render_view_tabs_bar(
         let selected = tab.selected;
         let doc_index = tab.doc_index;
         let guest_key = tab.guest_key.clone();
+        let comparison_key = tab.guest_comparison.clone();
         let kind = tab.kind;
         let closable = tab.closable;
         let tint = if selected {
@@ -523,6 +524,18 @@ fn render_view_tabs_bar(
                         move |root, event: &gpui::ClickEvent, window, cx| {
                             root.dispatch(select.clone(), cx);
                             root.focus_handle.focus(window, cx);
+                            if event.click_count() == 2
+                                && let Some(key) = &comparison_key
+                            {
+                                root.dispatch(
+                                    GpuiAction::Share(
+                                        crate::share_panel::ShareGpuiAction::GuestGitPinComparison(
+                                            key.clone(),
+                                        ),
+                                    ),
+                                    cx,
+                                );
+                            }
                             if event.click_count() == 2
                                 && let Some(index) = doc_index
                             {

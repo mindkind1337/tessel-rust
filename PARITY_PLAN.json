@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "951e12b",
+  "last_verified_rust_commit": "fa63120",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Onglets de comparaison invités validés dans les deux interfaces. Ouverture directe au clic, mode côte à côte, graphe et liens invités restent ouverts."
+    "status": "Ouverture directe et onglets aperçu/conservés invités validés. Mode côte à côte, graphe et liens invités restent ouverts."
   },
   "reports": [
     {
@@ -672,6 +672,13 @@
       "completed": "Ajouter des onglets de comparaison invités en lecture seule, identifiés par session/projet/commit/chemin. Réouverture sans doublon, sélection, fermeture et Ctrl+W; conservation lors du changement de commit, effacement lors du changement de projet ou session.",
       "validation": "Vingt-quatre tests distincts réussis : dix-huit tests du contrôleur, deux tests de clic GPUI/Compatibility ouvrant la comparaison dans l’espace de travail et quatre régressions du contrat historique. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.",
       "remaining": "Ouverture directe du fichier dans un onglet, mode côte à côte, graphe, références et liens de terminaux invités; comparaison visuelle complète."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b656",
+      "completed": "Ouvrir directement les comparaisons invitées au clic. Aperçu remplaçable au clic simple, onglet conservé au double-clic; promotion d’une requête en cours sans doublon et refus de reprendre le focus après fermeture du panneau.",
+      "validation": "Vingt-six tests distincts réussis : vingt tests du contrôleur, deux tests de clic GPUI/Compatibility sans bouton intermédiaire et quatre régressions du contrat historique. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.",
+      "remaining": "Mode côte à côte, graphe, références et liens de terminaux invités; comparaison visuelle complète."
     }
   ],
   "domains": [

@@ -2792,6 +2792,12 @@ impl Tessel {
     }
     fn poll(&mut self) -> bool {
         let mut native_changed = self.share.poll_guest_requests();
+        if self.share.take_comparison_navigation()
+            && self.overlay == Some(Overlay::Share)
+            && self.share.guest_sub_view == crate::share_panel::GuestSubView::Git
+        {
+            self.share.workspace_comparison_request = true;
+        }
         if std::mem::take(&mut self.share.workspace_comparison_request)
             && self.share.guest_git_snapshot().active_tab.is_some()
         {
@@ -4437,11 +4443,14 @@ impl Tessel {
                                     && git.active_tab.as_ref() == Some(&comparison.key),
                                 dirty: false,
                                 closable: true,
-                                preview: false,
+                                preview: comparison.preview,
                                 deleted: false,
                                 has_file_menu: false,
                             },
                         );
+                        if tab.keep_open {
+                            self.share.pin_comparison_tab(&comparison.key);
+                        }
                         if tab.close {
                             self.share.close_comparison_tab(&comparison.key);
                         } else if tab.body.clicked()

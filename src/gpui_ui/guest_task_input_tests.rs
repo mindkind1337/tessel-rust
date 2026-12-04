@@ -1173,7 +1173,6 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
         "guest-tab-history",
         "guest-history-commit-0",
         "guest-commit-file-0",
-        "guest-commit-diff-open-tab",
     ] {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {

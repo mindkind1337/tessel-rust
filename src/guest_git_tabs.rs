@@ -18,9 +18,13 @@ impl TabKey {
 pub struct ComparisonTab {
     pub key: TabKey,
     pub result: std::sync::Arc<comparison::Comparison>,
+    pub preview: bool,
 }
 impl Controller {
     pub fn open_comparison_tab(&mut self, scope: Scope) -> bool {
+        self.open_comparison_tab_mode(scope, false)
+    }
+    pub(super) fn open_comparison_tab_mode(&mut self, scope: Scope, preview: bool) -> bool {
         if self.view.scope != Some(scope) {
             return false;
         }
@@ -36,7 +40,12 @@ impl Controller {
             commit: commit.clone(),
             path: path.clone(),
         };
-        if !self.view.tabs.iter().any(|tab| tab.key == key) {
+        if let Some(tab) = self.view.tabs.iter_mut().find(|tab| tab.key == key) {
+            tab.preview &= preview;
+        } else {
+            if preview && let Some(index) = self.view.tabs.iter().position(|tab| tab.preview) {
+                self.view.tabs.remove(index);
+            }
             if self.view.tabs.len() >= 24 {
                 self.view.comparison.notice = Some(Notice::TabLimit);
                 return false;
@@ -44,10 +53,47 @@ impl Controller {
             self.view.tabs.push(ComparisonTab {
                 key: key.clone(),
                 result: result.clone(),
+                preview,
             });
         }
         self.view.active_tab = Some(key);
+        self.view.comparison.notice = None;
         true
+    }
+    pub fn navigate_comparison(
+        &mut self,
+        scope: Scope,
+        path: &str,
+        pinned: bool,
+        now: Instant,
+        send: impl FnOnce(Value) -> Result<Receiver<Reply>, String>,
+    ) -> bool {
+        if self.view.scope == Some(scope) && self.view.comparison.path.as_deref() == Some(path) {
+            if self.view.comparison.pending && self.comparison_navigation.is_some() {
+                if pinned {
+                    self.comparison_navigation = Some(false);
+                }
+                return true;
+            }
+            if self.view.comparison.result.is_some() {
+                self.navigation_ready = self.open_comparison_tab_mode(scope, !pinned);
+                return self.navigation_ready;
+            }
+        }
+        if self.start_comparison(scope, path, now, send) {
+            self.comparison_navigation = Some(!pinned);
+            true
+        } else {
+            false
+        }
+    }
+    pub fn take_comparison_navigation(&mut self) -> bool {
+        std::mem::take(&mut self.navigation_ready)
+    }
+    pub fn pin_comparison_tab(&mut self, key: &TabKey) {
+        if let Some(tab) = self.view.tabs.iter_mut().find(|tab| &tab.key == key) {
+            tab.preview = false;
+        }
     }
     pub fn select_comparison_tab(&mut self, key: &TabKey) -> bool {
         if self.view.scope != Some(key.scope) || !self.view.tabs.iter().any(|t| &t.key == key) {

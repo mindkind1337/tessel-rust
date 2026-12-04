@@ -1,6 +1,12 @@
 use super::*;
 use crate::guest_git::{Action, Snapshot};
 impl SharePanel {
+    pub(crate) fn take_comparison_navigation(&mut self) -> bool {
+        self.guest_git.take_comparison_navigation()
+    }
+    pub(crate) fn pin_comparison_tab(&mut self, key: &crate::guest_git::TabKey) {
+        self.guest_git.pin_comparison_tab(key);
+    }
     pub(crate) fn select_comparison_tab(&mut self, key: &crate::guest_git::TabKey) -> bool {
         self.poll_guest_scope();
         self.guest_git.select_comparison_tab(key)
@@ -12,13 +18,14 @@ impl SharePanel {
         &mut self,
         scope: crate::guest_task_board::Scope,
         path: &str,
+        pinned: bool,
     ) -> bool {
         self.poll_guest_scope();
         let Some(session) = &self.guest_session else {
             return false;
         };
         self.guest_git
-            .start_comparison(scope, path, Instant::now(), |payload| {
+            .navigate_comparison(scope, path, pinned, Instant::now(), |payload| {
                 session.request(payload)
             })
     }
@@ -157,8 +164,13 @@ impl SharePanel {
                                         });
                                     }
                                     for file in &files.entries {
-                                        if ui.button(file.label()).clicked() {
-                                            self.request_guest_commit_comparison(scope, &file.path);
+                                        let response = ui.button(file.label());
+                                        if response.clicked() {
+                                            self.request_guest_commit_comparison(
+                                                scope,
+                                                &file.path,
+                                                response.double_clicked(),
+                                            );
                                         }
                                     }
                                     if let Some(path) = &view.comparison.path {
@@ -176,7 +188,9 @@ impl SharePanel {
                                                 })
                                                 .clicked()
                                             {
-                                                self.request_guest_commit_comparison(scope, path);
+                                                self.request_guest_commit_comparison(
+                                                    scope, path, false,
+                                                );
                                             }
                                         }
                                         if let Some(result) = &view.comparison.result {

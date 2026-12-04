@@ -63,6 +63,8 @@ fn decode(value: Value, hash: &str, path: &str) -> Result<Comparison, Notice> {
 }
 impl Controller {
     pub(super) fn clear_comparison(&mut self) {
+        self.comparison_navigation = None;
+        self.navigation_ready = false;
         self.comparison_pending = None;
         self.view.comparison = View::default();
     }
@@ -153,6 +155,12 @@ impl Controller {
         match result {
             Ok(value) => self.view.comparison.result = Some(Arc::new(value)),
             Err(notice) => self.view.comparison.notice = Some(notice),
+        }
+        if let Some(preview) = self.comparison_navigation.take()
+            && self.view.comparison.result.is_some()
+            && let Some(scope) = self.view.scope
+        {
+            self.navigation_ready = self.open_comparison_tab_mode(scope, preview);
         }
         true
     }
