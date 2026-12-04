@@ -14502,7 +14502,7 @@ impl Tessel {
         self.remote_history.reset();
         if self.scm_state.remote_source().is_some() {
             self.remote_history
-                .request(crate::remote::project_history::Request::Log);
+                .request(crate::remote::project_history::Request::Log { base: None });
         }
         self.side_panels_ui.history_loading = self.remote_history.loading();
         self.side_panels_ui.expanded_commits.clear();

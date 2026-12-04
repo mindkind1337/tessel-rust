@@ -534,3 +534,129 @@ fn local_history_marks_attached_and_detached_head_without_inventing_remote_ident
         assert!(rows[1].graph.output.is_empty());
     }
 }
+
+#[test]
+fn history_context_colors_match_vue_without_short_name_guessing() {
+    use side_panels_model::history_refs::{Context, build};
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/guest_graph_vue.json")).unwrap();
+    for name in ["reference-colors", "detached"] {
+        let case = fixture["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap();
+        let page = &case["page"];
+        let id = |key: &str| page[key]["id"].as_str().unwrap_or("").to_string();
+        let context = Context {
+            head: page["currentRef"]["revision"].as_str().unwrap().into(),
+            current: id("currentRef"),
+            upstream: id("remoteRef"),
+            base: page["baseRef"]["id"].as_str().map(str::to_owned),
+        };
+        let nodes: Vec<CommitNode> = page["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| CommitNode {
+                hash: item["id"].as_str().unwrap().into(),
+                short_hash: String::new(),
+                parents: serde_json::from_value(item["parentIds"].clone()).unwrap(),
+                refs: item["references"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| r["id"].as_str().unwrap().into())
+                    .collect(),
+                author: String::new(),
+                date_short: String::new(),
+                subject: String::new(),
+                message: String::new(),
+            })
+            .collect();
+        let actual: Vec<_> = build(&nodes, &context)
+            .into_iter()
+            .map(|r| r.graph)
+            .collect();
+        let expected: Vec<git_history_graph::Row> =
+            serde_json::from_value(case["rows"].clone()).unwrap();
+        assert_eq!(actual, expected, "{name}");
+    }
+}
+
+#[test]
+fn local_history_uses_configured_upstream_and_explicit_base_on_real_git_refs() {
+    use git_history_graph::Color;
+    use side_panels_model::load_git_commit_history_with_base;
+    let repo = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(repo.path())
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/nonexistent-tessel-no-hooks",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{:?}: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    run(&["init", "-b", "main"]);
+    run(&["config", "user.name", "Test"]);
+    run(&["config", "user.email", "test@example.invalid"]);
+    for message in ["root", "base", "upstream", "head"] {
+        run(&["commit", "--allow-empty", "-m", message]);
+    }
+    run(&["update-ref", "refs/remotes/origin/main", "HEAD~1"]);
+    run(&["update-ref", "refs/remotes/origin/base", "HEAD~2"]);
+    run(&["branch", "origin/main"]);
+    run(&["branch", "comma,branch"]);
+    run(&["tag", "main"]);
+    run(&[
+        "config",
+        "remote.origin.url",
+        "https://example.invalid/repo",
+    ]);
+    run(&[
+        "config",
+        "remote.origin.fetch",
+        "+refs/heads/*:refs/remotes/origin/*",
+    ]);
+    run(&["config", "branch.main.remote", "origin"]);
+    run(&["config", "branch.main.merge", "refs/heads/main"]);
+    let rows = load_git_commit_history_with_base(repo.path(), 50, Some("origin/base")).unwrap();
+    assert_eq!(rows[0].graph.geometry.color, Color::Current);
+    assert_eq!(rows[1].graph.geometry.color, Color::Remote);
+    assert_eq!(rows[2].graph.geometry.color, Color::Base);
+    assert!(rows[0].graph.head);
+    assert!(rows[0].node.refs.contains(&"comma,branch".into()));
+    assert!(rows[0].node.refs.contains(&"tag: main".into()));
+    let duplicate =
+        load_git_commit_history_with_base(repo.path(), 50, Some("origin/main")).unwrap();
+    assert_eq!(duplicate[1].graph.geometry.color, Color::Remote);
+    for base in [
+        "",
+        "../main",
+        "origin/main^{commit}",
+        "origin/main\nother",
+        "origin/*",
+    ] {
+        assert!(load_git_commit_history_with_base(repo.path(), 50, Some(base)).is_err());
+    }
+    run(&["checkout", "--detach", "HEAD"]);
+    let detached = load_git_commit_history(repo.path(), 50).unwrap();
+    assert!(detached[0].graph.head);
+    assert!(
+        detached
+            .iter()
+            .all(|r| r.graph.geometry.color != Color::Remote)
+    );
+}

@@ -20,6 +20,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::git;
+#[path = "history_refs.rs"]
+pub mod history_refs;
 
 pub const MAX_TASK_HISTORY: usize = 2_000;
 pub const MAX_ACTIVITY_ENTRIES: usize = 1_000;
@@ -1676,7 +1678,7 @@ pub fn parse_git_log_output(raw: &str) -> Vec<CommitNode> {
             .map(str::to_owned)
             .collect();
         let refs = refs_raw
-            .split(',')
+            .split(", ")
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
@@ -1725,20 +1727,54 @@ pub fn build_git_history_lanes(nodes: &[CommitNode]) -> Vec<CommitHistoryRow> {
 }
 
 pub fn load_git_commit_history(cwd: &Path, limit: usize) -> Result<Vec<CommitHistoryRow>, String> {
+    load_git_commit_history_with_base(cwd, limit, None)
+}
+
+pub fn load_git_commit_history_with_base(
+    cwd: &Path,
+    limit: usize,
+    base: Option<&str>,
+) -> Result<Vec<CommitHistoryRow>, String> {
+    let base = history_refs::base_ref(base)?;
+    let head = run_git_safe(cwd, &["rev-parse", "--verify", "HEAD"])?
+        .trim()
+        .to_owned();
+    let current = run_git_safe(cwd, &["symbolic-ref", "--quiet", "HEAD"])
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    let upstream = if history_refs::valid_ref(&current) {
+        run_git_safe(cwd, &["for-each-ref", "--format=%(upstream)", &current])?
+            .trim()
+            .to_owned()
+    } else {
+        String::new()
+    };
     let cap = limit.clamp(1, 300).to_string();
     let raw = run_git_safe(
         cwd,
         &[
             "log",
             "--topo-order",
+            "--decorate=full",
             "-n",
             &cap,
             "--date=short",
             "--format=%H%x1f%h%x1f%P%x1f%an%x1f%ad%x1f%D%x1f%s",
+            &head,
+            "--",
         ],
     )?;
     let nodes = parse_git_log_output(&raw);
-    Ok(build_git_history_lanes(&nodes))
+    Ok(history_refs::build(
+        &nodes,
+        &history_refs::Context {
+            head,
+            current,
+            upstream,
+            base,
+        },
+    ))
 }
 
 pub fn load_commit_files(cwd: &Path, commit_hash: &str) -> Result<Vec<CommitChangedFile>, String> {

@@ -420,3 +420,5 @@ The GPUI SessionHistory icon follows the Tabler category glyph in Tessel’s Age
 Guest history reference ordering and remote-tracking deduplication in `src/guest_git_refs.rs` adapt `src/shared/gitHistoryGraph.js` from Tessel, derived from Orca (MIT, Copyright (c) 2026 Lovecast Inc.), under the existing license above.
 
 The graph topology and SVG-equivalent geometry in `src/git_history_graph.rs` (adapted to the guest protocol by `src/guest_git_graph.rs`) and its Vue-generated oracle fixture adapt `src/shared/gitHistoryGraph.js` (Orca/Tessel MIT, Copyright (c) 2026 Lovecast Inc.). Native graph colors follow `src/renderer/src/sourceControl.css`. The original license text is included above.
+
+The full-reference history context in `src/history_refs.rs` follows the `scmHistory` reference identity rules in Tessel `src/main/sourceControl.js` (MIT, Lovecast 2026).

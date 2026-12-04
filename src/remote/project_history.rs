@@ -4,7 +4,7 @@ use super::{
     project_status::{capture, setup},
 };
 use crate::side_panels_model::{
-    COMMIT_PROBE_LIMIT, CommitChangedFile, CommitHistoryRow, CommitNode, build_git_history_lanes,
+    COMMIT_PROBE_LIMIT, CommitChangedFile, CommitHistoryRow, CommitNode, history_refs,
 };
 use std::{
     collections::VecDeque,
@@ -14,12 +14,21 @@ use std::{
 fn repo(root: &str) -> Result<String, String> {
     Ok(setup(root)? + "top=$(git rev-parse --show-toplevel) && cd -P \"$top\" || exit 2\n")
 }
-fn log_script(root: &str) -> Result<String, String> {
+fn log_script(root: &str, base: Option<&str>) -> Result<String, String> {
+    history_refs::base_ref(base)?;
     Ok(repo(root)?
-        + &format!(
-            "git rev-parse --verify --quiet HEAD >/dev/null || exit 0\nexec git --no-pager log --no-show-signature --no-color --decorate=short --topo-order -n{COMMIT_PROBE_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' HEAD --\n"
-        ))
+        + r#"head=$(git rev-parse --verify --quiet HEAD) || exit 0
+current=$(git symbolic-ref --quiet HEAD) || current=
+upstream=
+if [ -n "$current" ]; then
+    upstream=$(git for-each-ref --format='%(upstream)' "$current") || exit 2
+fi
+printf 'tessel-history-v1\0%s\0%s\0%s\0' "$head" "$current" "$upstream"
+"# + &format!(
+        "exec git --no-pager log --no-show-signature --no-color --decorate=full --topo-order -n{COMMIT_PROBE_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' \"$head\" --\n"
+    ))
 }
+
 fn resolve_script(root: &str, hash: &str) -> Result<String, String> {
     if !(7..=40).contains(&hash.len())
         || !hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
@@ -45,10 +54,24 @@ pub(crate) fn resolve_commit(
     Ok(crate::commit_links::parse_commit(&raw, hash))
 }
 
-fn rows(raw: &str) -> Result<Vec<CommitHistoryRow>, String> {
+fn rows(raw: &str, base: Option<&str>) -> Result<Vec<CommitHistoryRow>, String> {
     if raw.is_empty() {
         return Ok(Vec::new());
     }
+    let mut header = raw.splitn(5, '\0');
+    if header.next() != Some("tessel-history-v1") {
+        return Err("Invalid remote history framing.".into());
+    }
+    let head = header.next().ok_or("Missing history HEAD.")?.to_owned();
+    let current = header.next().ok_or("Missing history branch.")?.to_owned();
+    let upstream = header.next().ok_or("Missing history upstream.")?.to_owned();
+    if !valid_hash(&head)
+        || (!current.is_empty() && !history_refs::valid_ref(&current))
+        || (!upstream.is_empty() && !history_refs::valid_ref(&upstream))
+    {
+        return Err("Invalid remote history context.".into());
+    }
+    let raw = header.next().ok_or("Missing history records.")?;
     let mut fields = raw
         .strip_suffix('\0')
         .ok_or("Incomplete remote Git history.")?
@@ -80,7 +103,15 @@ fn rows(raw: &str) -> Result<Vec<CommitHistoryRow>, String> {
             message: next()?.trim_end().into(),
         });
     }
-    Ok(build_git_history_lanes(&nodes))
+    Ok(history_refs::build(
+        &nodes,
+        &history_refs::Context {
+            head,
+            current,
+            upstream,
+            base: history_refs::base_ref(base)?,
+        },
+    ))
 }
 fn valid_hash(hash: &str) -> bool {
     matches!(hash.len(), 40 | 64) && hash.bytes().all(|b| b.is_ascii_hexdigit())
@@ -155,7 +186,7 @@ fn files(raw: &str) -> Result<Vec<CommitChangedFile>, String> {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Request {
-    Log,
+    Log { base: Option<String> },
     Files(String),
 }
 pub(crate) enum Reply {
@@ -165,9 +196,9 @@ pub(crate) enum Reply {
 impl Request {
     fn load(&self, ssh: tokio::process::Command, host: Host, root: &str) -> Result<Reply, String> {
         match self {
-            Self::Log => {
-                let out = capture(ssh, host, &log_script(root)?)?;
-                Ok(Reply::Log(rows(&out)?))
+            Self::Log { base } => {
+                let out = capture(ssh, host, &log_script(root, base.as_deref())?)?;
+                Ok(Reply::Log(rows(&out, base.as_deref())?))
             }
             Self::Files(hash) => Ok(Reply::Files(
                 hash.clone(),
@@ -245,17 +276,46 @@ impl Worker {
         result
     }
     pub fn loading(&self) -> bool {
-        self.queue.contains(&Request::Log)
+        self.queue.iter().any(|r| matches!(r, Request::Log { .. }))
             || self
                 .pending
                 .as_ref()
-                .is_some_and(|p| p.epoch == self.epoch && p.request == Request::Log)
+                .is_some_and(|p| p.epoch == self.epoch && matches!(p.request, Request::Log { .. }))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_history_context_is_framed_and_uses_full_ref_identities() {
+        let head = "a".repeat(40);
+        let parent = "b".repeat(40);
+        let raw = format!(
+            "tessel-history-v1\0{head}\0refs/heads/main\0refs/remotes/origin/main\0{head}\0aaaaaaa\0{parent}\0Author\x002026-12-04\0HEAD -> refs/heads/main, refs/heads/origin/main, tag: refs/tags/main\0Head\0Body\0{parent}\0bbbbbbb\0{}\0Author\x002026-12-03\0refs/remotes/origin/main\0Parent\0Body\0",
+            "c".repeat(40)
+        );
+        let rows = rows(&raw, None).unwrap();
+        assert_eq!(
+            rows[0].graph.geometry.color,
+            crate::git_history_graph::Color::Current
+        );
+        assert_eq!(
+            rows[1].graph.geometry.color,
+            crate::git_history_graph::Color::Remote
+        );
+        assert!(rows[0].graph.head);
+        assert!(rows[0].node.refs.contains(&"tag: main".into()));
+        assert!(log_script("/repo", Some("origin/main;touch sentinel")).is_err());
+        assert!(
+            log_script("/repo", None)
+                .unwrap()
+                .contains("--decorate=full")
+        );
+        assert!(super::rows(&raw.replace("refs/heads/main\0", "HEAD^\0"), None).is_err());
+        assert!(super::rows(raw.trim_end_matches('\0'), None).is_err());
+    }
 
     #[test]
     fn remote_commit_links_reject_expressions_and_shell_syntax() {
@@ -319,21 +379,21 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         worker.pending = Some(Pending {
             epoch: worker.epoch,
-            request: Request::Log,
+            request: Request::Log { base: None },
             reply: rx,
         });
-        worker.request(Request::Log);
+        worker.request(Request::Log { base: None });
         assert!(worker.queue.is_empty());
         worker.reset();
-        worker.request(Request::Log);
-        worker.request(Request::Log);
+        worker.request(Request::Log { base: None });
+        worker.request(Request::Log { base: None });
         assert_eq!(worker.queue.len(), 1);
         tx.send(Err("previous project".into())).ok().unwrap();
         assert!(worker.poll(None).is_none());
         assert!(worker.loading());
         assert!(tree_script("/tmp", "HEAD", None).is_err());
         assert!(files("R100\0old\0\0").is_err());
-        assert!(rows("truncated").is_err());
+        assert!(rows("truncated", None).is_err());
     }
 
     #[cfg(windows)]
@@ -355,7 +415,10 @@ mod tests {
             "set -eu\ncd \"$HOME\"\ngit init -qb main repo\ncd repo\nmkdir project\ngit config user.name Test\ngit config user.email test@example.invalid\ngit config commit.gpgsign false\npwd -P\n",
         );
         let root = format!("{}/project", path.trim_end());
-        let log = || match Request::Log.load(ssh(), host.clone(), &root).unwrap() {
+        let log = || match (Request::Log { base: None })
+            .load(ssh(), host.clone(), &root)
+            .unwrap()
+        {
             Reply::Log(rows) => rows,
             _ => unreachable!(),
         };
@@ -412,6 +475,36 @@ git merge -q --no-ff feature -m merge
         assert!(!patch.contains("main-only"));
         let patch = run(&tree_script(&root, &head.node.hash, Some(renamed)).unwrap());
         assert!(patch.contains("rename from old name"));
+        run(&(repo(&root).unwrap()
+            + r#"set -eu
+git update-ref refs/remotes/origin/main HEAD^1
+git update-ref refs/remotes/origin/base HEAD^2
+git config remote.origin.url https://example.invalid/repo
+git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+git config branch.main.remote origin
+git config branch.main.merge refs/heads/main
+git branch origin/main
+"#));
+        let Reply::Log(colored) = (Request::Log {
+            base: Some("origin/base".into()),
+        })
+        .load(ssh(), host.clone(), &root)
+        .unwrap() else {
+            panic!("history reply")
+        };
+        assert!(colored[0].graph.head);
+        assert!(
+            colored
+                .iter()
+                .flat_map(|r| &r.graph.output)
+                .any(|l| l.color == crate::git_history_graph::Color::Remote)
+        );
+        assert!(
+            colored
+                .iter()
+                .flat_map(|r| &r.graph.output)
+                .any(|l| l.color == crate::git_history_graph::Color::Base)
+        );
         let add_empty = |count| {
             run(&(repo(&root).unwrap()
                 + &format!(
