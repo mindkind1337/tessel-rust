@@ -264,3 +264,15 @@ History-control traversal, complete Compatibility button acceptance and matched 
 Validation: 19 distinct Rust tests passed: six comparison tests, seven native query tests, four commit-input tests and the directory/discard scope guards. The native event flow exercises view/filter controls, directory stage/unstage with real index checks and discard cancellation. The real-hook test traverses from the draft to Commit and back, rejects held activation, preserves a refused draft, then creates exactly one successful commit with the expected message. Composition remains focused on Tab/Shift+Tab. Three report-accounting tests also passed.
 
 Strict all-target/all-feature Clippy, formatting and diff checks passed.
+
+### Native history controls and preview intent (b679)
+
+The history toggle, refresh button, commits and expanded files now participate in native Tab/Shift+Tab order. Enter/Space activates them, and held activation events do not repeat the action. These controls remain outside Changes row-arrow traversal, matching the Vue history's ordinary buttons. Stable control identities use commit hashes and file paths instead of display offsets; focus requests scrolling into view. Pointer and keyboard activation both check the current SCM project generation.
+
+The reference ScmHistoryPanel opens a changed file as a preview on click and pins it on double-click. Native history previously pinned every click. It now previews on keyboard activation and single-click, and pins only on double-click. The existing project-bound cache and diff routes still validate the commit file before opening.
+
+This does not close all history parity. The 96–520 px resizer (including its keyboard controls and 33vh cap), loading/empty/error/retry presentation, refs help, detailed hover and matched visual acceptance remain open. These missing controls are tracked separately rather than counted as implemented by the keyboard work.
+
+Validation: five distinct native event tests passed. The new two-commit repository scenario covers toggle/refresh Tab order, Enter expansion, ignored held activation, traversal into changed files, keyboard and single-click previews, double-click pinning, backward traversal, collapsing/reopening and project-generation invalidation. The complete Changes keyboard flow and commit links from chat, local terminal and a synthetic remote terminal remain green.
+
+Strict all-target/all-feature Clippy, formatting and diff checks passed.

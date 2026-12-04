@@ -2,7 +2,8 @@
 use super::{FocusInputTarget, TesselGpuiRoot};
 use crate::app::gpui_bridge::GpuiAction;
 use gpui::{
-    Context, Div, FocusHandle, InteractiveElement, ParentElement, Stateful, Styled, Window, canvas,
+    Context, Div, FocusHandle, InteractiveElement, ParentElement, Stateful,
+    StatefulInteractiveElement, Styled, Window, canvas,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -321,4 +322,33 @@ pub(crate) fn action_button(
         },
         cx,
     )
+}
+
+/// History controls use immutable commit/path identities. Both pointer and keyboard
+/// activation reject a panel captured for a different project generation.
+pub(crate) fn history_control(
+    element: Stateful<Div>,
+    navigation: &RefCell<Navigation>,
+    key: String,
+    action: GpuiAction,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> Stateful<Div> {
+    let generation = navigation.borrow().generation;
+    let mouse_action = action.clone();
+    action_button(element, navigation, key, action, cx).on_click(cx.listener(
+        move |root, event: &gpui::ClickEvent, _, cx| {
+            cx.stop_propagation();
+            if !root.app.gpui_scm_navigation_current(generation) {
+                return;
+            }
+            let mut action = mouse_action.clone();
+            if let GpuiAction::SidePanels(
+                crate::side_panels_ui::SidePanelsAction::OpenCommitDiff { pinned, .. },
+            ) = &mut action
+            {
+                *pinned = event.click_count() == 2;
+            }
+            root.dispatch_action(action, cx);
+        },
+    ))
 }

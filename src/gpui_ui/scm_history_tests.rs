@@ -1,0 +1,211 @@
+use super::TesselGpuiRoot;
+use crate::{app::gpui_bridge::GpuiAction, workspace::SideTab};
+
+#[gpui::test]
+fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppContext) {
+    let cx = &mut gpui::TestAppContext::build_with_text_system(
+        test.dispatcher.clone(),
+        None,
+        gpui_platform::current_platform(true).text_system(),
+    );
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("repo");
+    std::fs::create_dir(&project).unwrap();
+    let git = |args: &[&str]| crate::git::run(&project, args, None).unwrap();
+    git(&["init", "-b", "main"]);
+    git(&["config", "user.name", "Fixture"]);
+    git(&["config", "user.email", "fixture@example.invalid"]);
+    git(&["config", "core.hooksPath", "/nonexistent"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    std::fs::write(project.join("file.txt"), "first\n").unwrap();
+    git(&["add", "file.txt"]);
+    git(&["commit", "-m", "first"]);
+    let first = git(&["rev-parse", "HEAD"]).trim().to_owned();
+    std::fs::write(project.join("file.txt"), "second\n").unwrap();
+    git(&["commit", "-am", "second"]);
+    let head = git(&["rev-parse", "HEAD"]).trim().to_owned();
+    // GPUI test selectors require static strings; these two allocations live only for this test process.
+    let commit_id: &'static str = Box::leak(format!("scm-history-commit-{head}").into_boxed_str());
+    let file_id: &'static str =
+        Box::leak(format!("scm-history-file-{head}-file.txt").into_boxed_str());
+    let view = cx.add_window(|_, cx| {
+        let mut root = TesselGpuiRoot::new_in_dir(Some(temp.path().join("state")), false, cx);
+        root.app.synthetic_native_profiles(temp.path());
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(project.clone()));
+        root.app
+            .apply_gpui_action(GpuiAction::SelectSideTab(SideTab::Changes));
+        if root
+            .app
+            .gpui_snapshot(960., 640., 4.)
+            .side_panels
+            .commits_open
+        {
+            root.app.apply_gpui_action(GpuiAction::ScmToggleCommitsOpen);
+        }
+        root
+    });
+    let click = |cx: &mut gpui::TestAppContext, selector: &'static str, count| {
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let position = visual.debug_bounds(selector).unwrap().center();
+        visual.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            click_count: count,
+            ..Default::default()
+        });
+        visual.simulate_event(gpui::MouseUpEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            click_count: count,
+            ..Default::default()
+        });
+    };
+    let focus_is = |cx: &mut gpui::TestAppContext, expected: &str| {
+        view.update(cx, |root, window, _| {
+            assert_eq!(
+                root.scm_input
+                    .navigation
+                    .borrow()
+                    .focused_key(window)
+                    .as_deref(),
+                Some(expected)
+            );
+        })
+        .unwrap();
+    };
+    let settle_history = |cx: &mut gpui::TestAppContext| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+        loop {
+            let ready = view
+                .update(cx, |root, _, cx| {
+                    root.poll_backend(cx);
+                    let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+                    !sp.history_loading && sp.commits.visible_rows().count() == 2
+                })
+                .unwrap();
+            if ready {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "history did not load");
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        cx.refresh().unwrap();
+    };
+    click(cx, "scm-history-toggle", 1);
+    settle_history(cx);
+    focus_is(cx, "gpui-scm-commits-toggle");
+    cx.simulate_keystrokes(view.into(), "tab");
+    focus_is(cx, "gpui-scm-history-refresh");
+    cx.simulate_keystrokes(view.into(), "space");
+    settle_history(cx);
+    focus_is(cx, "gpui-scm-history-refresh");
+    cx.simulate_keystrokes(view.into(), "tab enter");
+    cx.refresh().unwrap();
+    focus_is(cx, commit_id);
+    view.update(cx, |root, _, _| {
+        let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+        assert!(sp.commits_open && sp.expanded_commits.contains(&head));
+        assert_eq!(sp.commit_files[&head][0].path, "file.txt");
+    })
+    .unwrap();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        visual.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse("space").unwrap(),
+            is_held: true,
+            prefer_character_input: false,
+        });
+    }
+    cx.simulate_keystrokes(view.into(), "tab");
+    focus_is(cx, file_id);
+    cx.simulate_keystrokes(view.into(), "enter");
+    let settle_diff = |cx: &mut gpui::TestAppContext, preview| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+        loop {
+            let ready = view
+                .update(cx, |root, _, cx| {
+                    root.poll_backend(cx);
+                    let snapshot = root.app.gpui_snapshot(960., 640., 4.);
+                    snapshot
+                        .view_tabs
+                        .iter()
+                        .any(|t| t.title.contains("file.txt") && t.preview == preview)
+                })
+                .unwrap();
+            if ready {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "history diff did not open"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        cx.refresh().unwrap();
+    };
+    settle_diff(cx, true);
+    focus_is(cx, file_id);
+    click(cx, file_id, 1);
+    settle_diff(cx, true);
+    click(cx, file_id, 2);
+    settle_diff(cx, false);
+    cx.simulate_keystrokes(view.into(), "shift-tab space");
+    cx.refresh().unwrap();
+    focus_is(cx, commit_id);
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds(file_id)
+            .is_none()
+    );
+    cx.simulate_keystrokes(view.into(), "tab");
+    focus_is(cx, &format!("scm-history-commit-{first}"));
+    cx.simulate_keystrokes(view.into(), "shift-tab shift-tab shift-tab enter");
+    cx.refresh().unwrap();
+    focus_is(cx, "gpui-scm-commits-toggle");
+    view.update(cx, |root, _, _| {
+        assert!(
+            !root
+                .app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .commits_open
+        );
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "space");
+    settle_history(cx);
+    click(cx, commit_id, 1);
+    cx.refresh().unwrap();
+    focus_is(cx, commit_id);
+    view.update(cx, |root, _, _| {
+        let generation = root
+            .app
+            .gpui_snapshot(960., 640., 4.)
+            .side_panels
+            .scm_generation;
+        let other = temp.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(other));
+        assert!(!root.app.gpui_scm_navigation_current(generation));
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "enter");
+    cx.refresh().unwrap();
+    view.update(cx, |root, window, _| {
+        let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+        assert!(sp.expanded_commits.is_empty());
+        assert!(sp.commit_files.is_empty());
+        assert_ne!(
+            root.scm_input
+                .navigation
+                .borrow()
+                .focused_key(window)
+                .as_deref(),
+            Some(commit_id)
+        );
+    })
+    .unwrap();
+}

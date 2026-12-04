@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "c3d96f2",
+  "last_verified_rust_commit": "d605a01",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Navigation des lignes et contrôles Git natifs raccordée : Tab/Maj+Tab, Entrée/Espace, focus conservé et protection contre les répétitions. Restent le clavier de l’historique et la validation complète Compatibility, les captures comparables, le transport SSH de comparaison, les totaux et les liens de revue."
+    "status": "Navigation clavier des lignes, contrôles et commits/fichiers de l’historique Git natif raccordée. L’historique ouvre en aperçu et épingle au double clic. Restent son redimensionnement et ses états chargement/erreur/reprise, la validation complète Compatibility, les captures comparables, le transport SSH de comparaison, les totaux et les liens de revue."
   },
   "reports": [
     {
@@ -833,6 +833,13 @@
       "completed": "Native Git controls now support Tab/Shift+Tab and Enter/Space, including scoped commit/filter fields and file/folder/group actions. Held activation is suppressed; keyboard mutations retain focus on Refresh. Discard precedes index controls as in Vue.",
       "validation": "19 focused Rust tests and 3 report-accounting tests passed. Real Git stage/unstage/discard cancellation and hook refusal followed by one successful commit are exercised. Strict all-target/all-feature Clippy, formatting and diff checks pass.",
       "remaining": "History-control traversal, full Compatibility keyboard acceptance, matched visual verification, SSH branch comparison, totals and review links. No global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b679 (this publication)",
+      "completed": "Native history toggle, refresh, commit rows and changed files support Tab/Shift+Tab and Enter/Space with stable hash/path identities and project-generation checks. History files now preview on keyboard/single-click and pin on double-click, matching Vue.",
+      "validation": "Five native event tests pass, covering the real two-commit keyboard/pointer flow, Changes navigation and chat/local/synthetic-remote commit links. Strict all-target/all-feature Clippy, formatting and diff checks pass.",
+      "remaining": "History resize controls, loading/empty/error/retry states, refs help, full Compatibility keyboard acceptance and matched visual verification; broader Git comparison gaps remain open."
     }
   ],
   "domains": [

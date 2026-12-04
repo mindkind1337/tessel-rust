@@ -2405,6 +2405,16 @@ fn render_scm_commits_dock(
     let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
     let header = div()
         .id("gpui-scm-commits-toggle")
+        .when(true, |el| {
+            super::scm_navigation::history_control(
+                el,
+                &input.navigation,
+                "gpui-scm-commits-toggle".into(),
+                GpuiAction::ScmToggleCommitsOpen,
+                cx,
+            )
+        })
+        .focus(|style| style.bg(tokens.accent_soft))
         .debug_selector(|| "scm-history-toggle".into())
         .w_full()
         .px(px(6.0))
@@ -2417,9 +2427,6 @@ fn render_scm_commits_dock(
         .items_center()
         .justify_between()
         .hover(|s| s.bg(tokens.surface_2))
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.dispatch_action(GpuiAction::ScmToggleCommitsOpen, cx);
-        }))
         .child(
             div()
                 .flex()
@@ -2461,6 +2468,16 @@ fn render_scm_commits_dock(
         .child(
             div()
                 .id("gpui-scm-history-refresh")
+                .when(true, |el| {
+                    super::scm_navigation::history_control(
+                        el,
+                        &input.navigation,
+                        "gpui-scm-history-refresh".into(),
+                        GpuiAction::SidePanels(SidePanelsAction::RefreshCommits),
+                        cx,
+                    )
+                })
+                .focus(|style| style.bg(tokens.accent_soft))
                 .debug_selector(|| "scm-history-refresh".into())
                 .w(px(22.))
                 .h(px(22.))
@@ -2482,13 +2499,6 @@ fn render_scm_commits_dock(
                     })
                     .into()
                 })
-                .on_click(cx.listener(|this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.dispatch_action(
-                        GpuiAction::SidePanels(SidePanelsAction::RefreshCommits),
-                        cx,
-                    );
-                }))
                 .child(GpuiIcon::RefreshCw.render(11.5, tokens.text_dim)),
         );
 
@@ -2518,7 +2528,7 @@ fn render_scm_commits_dock(
             input.last_history_reveal.set(sp.commits.focus_generation);
         }
     }
-    for (c_idx, row) in sp.commits.visible_rows().enumerate() {
+    for row in sp.commits.visible_rows() {
         let hash = row.node.hash.clone();
         let expanded = sp.expanded_commits.contains(&hash);
         let graph_w = row.graph.geometry.width;
@@ -2540,7 +2550,7 @@ fn render_scm_commits_dock(
             )
         };
 
-        let toggle_hash = hash.clone();
+        let row_id = format!("scm-history-commit-{hash}");
         let tip = format!(
             "{} · {}\n{}",
             row.node.author, row.node.date_short, row.node.message
@@ -2548,7 +2558,21 @@ fn render_scm_commits_dock(
         let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
         list = list.child(
             div()
-                .id(("gpui-scm-commit-row", c_idx as u64))
+                .id(SharedString::from(row_id.clone()))
+                .debug_selector({
+                    let id = row_id.clone();
+                    move || id.clone()
+                })
+                .when(true, |el| {
+                    super::scm_navigation::history_control(
+                        el,
+                        &input.navigation,
+                        row_id,
+                        GpuiAction::SidePanels(SidePanelsAction::ToggleExpandCommit(hash.clone())),
+                        cx,
+                    )
+                })
+                .focus(|style| style.bg(tokens.accent_soft))
                 .when(sp.commits.selected.as_ref() == Some(&hash), |row| {
                     row.bg(tokens.accent_soft)
                 })
@@ -2567,14 +2591,6 @@ fn render_scm_commits_dock(
                 .items_center()
                 .gap(px(5.0))
                 .hover(|s| s.bg(tokens.surface_2))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.dispatch_action(
-                        GpuiAction::SidePanels(SidePanelsAction::ToggleExpandCommit(
-                            toggle_hash.clone(),
-                        )),
-                        cx,
-                    );
-                }))
                 .child(swimlane_canvas)
                 .child(
                     div()
@@ -2599,14 +2615,29 @@ fn render_scm_commits_dock(
         );
 
         if expanded && let Some(files) = sp.commit_files.get(&hash) {
-            for (f_idx, cf) in files.iter().enumerate() {
-                let c_hash = hash.clone();
-                let c_path = cf.path.clone();
+            for cf in files.iter() {
+                let file_id = format!("scm-history-file-{hash}-{}", cf.path);
                 list = list.child(
                     div()
-                        .id(SharedString::from(format!(
-                            "gpui-scm-cfile-{c_idx}-{f_idx}"
-                        )))
+                        .id(SharedString::from(file_id.clone()))
+                        .debug_selector({
+                            let id = file_id.clone();
+                            move || id.clone()
+                        })
+                        .when(true, |el| {
+                            super::scm_navigation::history_control(
+                                el,
+                                &input.navigation,
+                                file_id,
+                                GpuiAction::SidePanels(SidePanelsAction::OpenCommitDiff {
+                                    commit_hash: hash.clone(),
+                                    path: cf.path.clone(),
+                                    pinned: false,
+                                }),
+                                cx,
+                            )
+                        })
+                        .focus(|style| style.bg(tokens.accent_soft))
                         .pl(px(graph_w + 14.0))
                         .pr(px(6.0))
                         .py(px(2.0))
@@ -2615,16 +2646,6 @@ fn render_scm_commits_dock(
                         .items_center()
                         .gap(px(5.0))
                         .hover(|s| s.bg(tokens.surface))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.dispatch_action(
-                                GpuiAction::SidePanels(SidePanelsAction::OpenCommitDiff {
-                                    commit_hash: c_hash.clone(),
-                                    path: c_path.clone(),
-                                    pinned: true,
-                                }),
-                                cx,
-                            );
-                        }))
                         .child(
                             div()
                                 .font_family(mono_font_family())

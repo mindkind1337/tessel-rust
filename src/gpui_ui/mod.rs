@@ -51,6 +51,8 @@ pub mod theme;
 
 #[cfg(all(test, feature = "visual-test"))]
 mod pdf_tests;
+#[cfg(all(test, windows, feature = "visual-test"))]
+mod scm_history_tests;
 #[cfg(test)]
 mod styled_input_tests;
 #[cfg(test)]

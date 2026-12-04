@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 29,
     "Review": 17,
-    "Done": 290
+    "Done": 291
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-113-204486",
-      "title": "Compléter le parcours clavier de l’historique Git natif et vérifier les actions de commit contre Vue"
+      "id": "task-114-539095",
+      "title": "Porter les états chargement/erreur/reprise et le redimensionnement 96–520 px (clavier et souris) de l’historique Git Vue, avec aide sur les refs"
     },
     {
       "state": "Doing",
