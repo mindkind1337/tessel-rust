@@ -1125,6 +1125,7 @@ impl TesselGpuiRoot {
                         | FocusInputTarget::BrowserUrl
                         | FocusInputTarget::HelpQuery
                         | FocusInputTarget::SettingsSearch
+                        | FocusInputTarget::ScmFilter
                         | FocusInputTarget::ScmCommitMessage
                         | FocusInputTarget::ExplorerFilter
                         | FocusInputTarget::OutlineQuery

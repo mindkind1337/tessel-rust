@@ -4423,6 +4423,68 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
                 .is_some()
         );
     }
+    // Real header activation and native text input filter the committed rows.
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual.debug_bounds("scm-filter-open").unwrap().center();
+        visual.simulate_click(point, Default::default());
+    }
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    let old_filter_scope = view
+        .update(cx, |root, w, cx| {
+            use gpui::EntityInputHandler;
+            let state = root.panel_query_inputs.state().unwrap().clone();
+            state.update(cx, |s, cx| {
+                s.replace_text_in_range(None, " TWO.TXT ", w, cx)
+            });
+            super::panel_query_inputs::flush(root, cx);
+            root.app.gpui_panel_query_input().unwrap().0
+        })
+        .unwrap();
+    cx.refresh().unwrap();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert!(visual.debug_bounds("scm-branch-file-0").is_none());
+        assert!(visual.debug_bounds("scm-branch-file-1").is_some());
+    }
+    view.update(cx, |root, _, cx| {
+        root.dispatch_action(
+            GpuiAction::ScmCloseFilter {
+                scope: old_filter_scope,
+                clear: false,
+            },
+            cx,
+        );
+        assert_eq!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_filter,
+            " TWO.TXT "
+        );
+        root.dispatch_action(GpuiAction::ScmExpandFilter, cx);
+        let new_scope = root.app.gpui_panel_query_input().unwrap().0;
+        assert_ne!(old_filter_scope, new_scope);
+        root.dispatch_action(
+            GpuiAction::NativePanelQueryEdit {
+                scope: old_filter_scope,
+                base: " TWO.TXT ".into(),
+                text: "stale".into(),
+            },
+            cx,
+        );
+        assert_eq!(root.app.gpui_panel_query_input().unwrap().1, " TWO.TXT ");
+        root.dispatch_action(
+            GpuiAction::ScmCloseFilter {
+                scope: new_scope,
+                clear: true,
+            },
+            cx,
+        );
+    })
+    .unwrap();
+    cx.refresh().unwrap();
     for visible in [false, true] {
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
         let folder = visual

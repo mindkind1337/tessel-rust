@@ -200,6 +200,7 @@ pub(crate) enum GpuiFocusTarget {
     OutlineTree,
     OutlineQuery,
     ScmCommitMessage,
+    ScmFilter,
     TaskNewTitle,
     TaskRenameTitle,
     TaskDecisionAnswer,
@@ -596,6 +597,8 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub outline_folds: std::collections::HashSet<String>,
     pub outline_placeholder: &'static str,
     pub outline: Option<(u64, std::sync::Arc<Vec<crate::outline_tree::Symbol>>)>,
+    pub scm_filter_expanded: bool,
+    pub scm_filter: String,
     pub scm_comparison_pending: bool,
     pub scm_view_mode: crate::scm_changes_panel::ScmViewMode,
     pub scm_comparison_files: Option<crate::scm_changes_panel::CommittedFiles>,
@@ -1286,6 +1289,11 @@ pub(crate) enum GpuiAction {
     ScmRequestDiscard {
         area: crate::scm_changes_panel::ScmArea,
         paths: Vec<String>,
+    },
+    ScmExpandFilter,
+    ScmCloseFilter {
+        scope: NativePanelQueryScope,
+        clear: bool,
     },
     ScmToggleBranch(u64),
     ScmToggleBranchDir {
@@ -2454,6 +2462,7 @@ impl Tessel {
             {
                 GpuiFocusTarget::OutlineQuery
             }
+            SideTab::Changes if self.scm_panel.is_filter_expanded() => GpuiFocusTarget::ScmFilter,
             SideTab::Tasks if self.gpui_scm_owner().is_some() => GpuiFocusTarget::TaskNewTitle,
             SideTab::Dashboard => GpuiFocusTarget::DashboardQuery,
             SideTab::TaskHistory => GpuiFocusTarget::TaskHistoryQuery,
@@ -2466,6 +2475,7 @@ impl Tessel {
     pub(crate) fn gpui_panel_query_input(&self) -> Option<(NativePanelQueryScope, &str)> {
         let target = self.gpui_panel_query_context()?.0;
         let text = match target {
+            GpuiFocusTarget::ScmFilter => self.scm_panel.filter_query(),
             GpuiFocusTarget::OutlineQuery => &self.gpui_extra.outline_query.as_ref()?.1,
             GpuiFocusTarget::TaskNewTitle => &self.gpui_extra.new_task_title,
             GpuiFocusTarget::DashboardQuery => &self.side_panels_ui.dashboard_query,
@@ -3729,7 +3739,7 @@ impl Tessel {
             | GpuiFocusTarget::ExplorerTree
             | GpuiFocusTarget::OutlineTree
             | GpuiFocusTarget::OutlineQuery => false,
-            GpuiFocusTarget::ScmCommitMessage => false,
+            GpuiFocusTarget::ScmFilter | GpuiFocusTarget::ScmCommitMessage => false,
             GpuiFocusTarget::TaskNewTitle
             | GpuiFocusTarget::TaskRenameTitle
             | GpuiFocusTarget::TaskDecisionAnswer
@@ -5658,6 +5668,8 @@ impl Tessel {
             dashboard_filter: self.side_panels_ui.dashboard_filter,
             dashboard_query: self.side_panels_ui.dashboard_query.clone(),
             explorer,
+            scm_filter_expanded: self.scm_panel.is_filter_expanded(),
+            scm_filter: self.scm_panel.filter_query().to_owned(),
             scm_comparison_pending: self.scm_state.comparison.loading(),
             scm_view_mode: self.state.git_prefs.scm_view_mode.into_panel(),
             scm_comparison_files: self.scm_state.comparison.files(),
@@ -7853,6 +7865,7 @@ impl Tessel {
                     && self.gpui_panel_query_input() == Some((scope, base.as_str()))
                 {
                     match scope.target {
+                        GpuiFocusTarget::ScmFilter => self.scm_panel.set_filter_query(&text),
                         GpuiFocusTarget::OutlineQuery => {
                             if let Some((_, query)) = &mut self.gpui_extra.outline_query {
                                 *query = text;
@@ -8344,6 +8357,23 @@ impl Tessel {
                         french,
                     );
                     self.pending_scm_discard = Some((area, paths, copy));
+                }
+            }
+            GpuiAction::ScmExpandFilter => {
+                if !self.gpui_has_open_modal() && self.right_tool_visible(SideTab::Changes) {
+                    self.scm_panel.set_filter_expanded(true);
+                }
+            }
+            GpuiAction::ScmCloseFilter { scope, clear } => {
+                if self
+                    .gpui_panel_query_input()
+                    .is_some_and(|(current, _)| current == scope)
+                    && scope.target == GpuiFocusTarget::ScmFilter
+                {
+                    if clear {
+                        self.scm_panel.set_filter_query("");
+                    }
+                    self.scm_panel.set_filter_expanded(false);
                 }
             }
             GpuiAction::ScmToggleBranchDir { generation, key } => {

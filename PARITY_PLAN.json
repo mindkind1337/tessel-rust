@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "c01d4bb",
+  "last_verified_rust_commit": "e7ca229",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Arborescence/liste des fichiers commités partagée entre les deux interfaces, tri vérifié contre Vue et état vide différé pendant la comparaison. Restent les commandes de filtre/vue GPUI, le clavier, le transport SSH, les totaux et les liens de revue."
+    "status": "Filtre GPUI raccordé aux fichiers de travail et commités, avec saisie native et refus des événements périmés. Restent les commandes de vue GPUI et l’arborescence des fichiers de travail, le clavier, le transport SSH, les totaux, les liens de revue et les captures comparables."
   },
   "reports": [
     {
@@ -777,6 +777,13 @@
       "completed": "Arborescence/liste des fichiers commités partagée par GPUI et Compatibility : dossiers compactés et repliables, préférence de vue conservée, tri numérique Unicode aligné sur l’oracle Vue. Le panneau attend la comparaison avant de signaler un état vide.",
       "validation": "14 tests distincts réussis : 5 tests des workers/générations/replis, 1 parcours GPUI avec clics réels sur dossier et fichier, 8 tests Compatibility dont oracle Vue et état vide. Clippy strict toutes cibles/fonctionnalités, formatage et génération de l’oracle depuis la référence vérifiés.",
       "remaining": "Commandes de filtre/vue GPUI, clavier et captures comparables sous task-102-615960 ; SSH, totaux et liens de revue sous task-98-298064. Audit 25/204 inchangé ; aucune certification complète du panneau Git."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b671 (this publication)",
+      "completed": "Filtre du panneau Changes GPUI raccordé à la saisie native : chemins de travail et commités, sélection du texte à l’ouverture, Échap conserve la recherche, croix efface et ferme. Les événements d’une ancienne portée sont rejetés ; l’historique de saisie est isolé entre portées.",
+      "validation": "13 tests natifs distincts réussis : 6 tests de comparaison de branche avec parcours GPUI filtré et 7 tests de saisie des panneaux, dont Unicode/annulation/fermeture/changement de projet du filtre Git. Clippy strict toutes cibles/fonctionnalités validé.",
+      "remaining": "Task-104-105255 reste ouverte pour les commandes de vue et l’arborescence des fichiers de travail GPUI. Clavier, captures et écarts de filtre (limite 256 caractères, géométrie) restent à fermer ; SSH/totaux/liens de revue restent sous task-98-298064. Audit 25/204 inchangé."
     }
   ],
   "domains": [

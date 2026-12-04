@@ -53,7 +53,9 @@ pub(crate) fn render_side_panel_tab_body(
         SideTab::Files => {
             render_explorer_tab(sp, explorer_input, panel_query_inputs, french, tokens, cx)
         }
-        SideTab::Changes => render_scm_changes_tab(sp, scm_input, french, tokens, cx),
+        SideTab::Changes => {
+            render_scm_changes_tab(sp, scm_input, panel_query_inputs, french, tokens, cx)
+        }
         SideTab::Tasks => render_tasks_board_tab(
             sp,
             panel_query_inputs,
@@ -1478,10 +1480,13 @@ fn render_explorer_tab(
 fn render_scm_changes_tab(
     sp: &GpuiSidePanelsSnapshot,
     scm_input: &super::scm_input::Input,
+    panel_query_inputs: &super::panel_query_inputs::Inputs,
     french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> AnyElement {
+    let query = sp.scm_filter.trim().to_lowercase();
+    let matches = |path: &str| path.to_lowercase().contains(&query);
     let branch_lbl = sp.scm_branch.clone().unwrap_or_else(|| "HEAD".to_owned());
 
     let top_bar = div()
@@ -1621,7 +1626,11 @@ fn render_scm_changes_tab(
         (ScmArea::Unstaged, "CHANGES", "MODIFIÉS"),
         (ScmArea::Untracked, "UNTRACKED", "NON SUIVIS"),
     ] {
-        let entries: Vec<_> = sp.scm_entries.iter().filter(|e| e.area == area).collect();
+        let entries: Vec<_> = sp
+            .scm_entries
+            .iter()
+            .filter(|e| e.area == area && matches(&e.path))
+            .collect();
         if entries.is_empty() {
             continue;
         }
@@ -1638,7 +1647,7 @@ fn render_scm_changes_tab(
             .filter(|e| can_toggle(e))
             .map(|e| e.path.clone())
             .collect();
-        let show_bulk = !sp.scm_busy && !all_paths.is_empty();
+        let show_bulk = !sp.scm_busy && query.is_empty() && !all_paths.is_empty();
         let bulk_action = GpuiAction::ScmChangeIndex {
             generation,
             paths: all_paths,
@@ -1814,7 +1823,9 @@ fn render_scm_changes_tab(
         changes_scroll = changes_scroll.child(sec);
     }
 
-    if let Some(section) = &sp.scm_comparison_files {
+    if let Some(section) = &sp.scm_comparison_files
+        && !section.filtered(&query).is_empty()
+    {
         let generation = section.generation;
         let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
         let heading = format!(
@@ -1825,7 +1836,7 @@ fn render_scm_changes_tab(
             } else {
                 "Committed on Branch"
             },
-            section.files.len()
+            section.filtered(&query).len()
         );
         let mut committed = div().flex().flex_col().gap(px(2.0)).child(
             div()
@@ -1841,7 +1852,7 @@ fn render_scm_changes_tab(
                 .child(SharedString::from(heading)),
         );
         if !section.collapsed {
-            for row in section.rows(sp.scm_view_mode, "") {
+            for row in section.rows(sp.scm_view_mode, &query) {
                 use crate::scm_changes_panel::CommittedRow;
                 let (index, name, hint, depth) = match row {
                     CommittedRow::File {
@@ -1967,7 +1978,32 @@ fn render_scm_changes_tab(
         changes_scroll = changes_scroll.child(committed);
     }
 
-    if sp.scm_entries.is_empty()
+    if !query.is_empty()
+        && !sp.scm_entries.iter().any(|e| matches(&e.path))
+        && sp
+            .scm_comparison_files
+            .as_ref()
+            .is_none_or(|s| s.filtered(&query).is_empty())
+        && sp.scm_error.is_none()
+        && !sp.scm_busy
+        && !sp.scm_comparison_pending
+    {
+        changes_scroll = changes_scroll.child(
+            div()
+                .id("scm-filter-empty")
+                .debug_selector(|| "scm-filter-empty".into())
+                .child(render_empty_note(
+                    if french {
+                        "Aucun fichier modifié ne correspond au filtre."
+                    } else {
+                        "No changed files match the filter."
+                    },
+                    tokens,
+                )),
+        );
+    }
+    if query.is_empty()
+        && sp.scm_entries.is_empty()
         && sp.scm_error.is_none()
         && sp.scm_comparison_files.is_none()
         && !sp.scm_comparison_pending
@@ -1997,6 +2033,34 @@ fn render_scm_changes_tab(
         .flex_col()
         .gap(px(6.0))
         .child(top_bar)
+        .child(if sp.scm_filter_expanded {
+            panel_query_inputs.render(FocusInputTarget::ScmFilter, french, tokens, cx)
+        } else {
+            div()
+                .id("scm-filter-open")
+                .debug_selector(|| "scm-filter-open".into())
+                .cursor_pointer()
+                .text_size(px(11.))
+                .text_color(tokens.text_dim)
+                .on_click(cx.listener(|root, _, _, cx| {
+                    root.dispatch_action(GpuiAction::ScmExpandFilter, cx);
+                    root.focus_input = FocusInputTarget::ScmFilter;
+                }))
+                .child(SharedString::from(if query.is_empty() {
+                    if french {
+                        "Filtrer les fichiers".to_owned()
+                    } else {
+                        "Filter files".to_owned()
+                    }
+                } else {
+                    format!(
+                        "{}: {}",
+                        if french { "Filtre" } else { "Filter" },
+                        sp.scm_filter
+                    )
+                }))
+                .into_any_element()
+        })
         .when_some(sp.scm_comparison_summary.clone(), |el, summary| {
             el.child(
                 div()

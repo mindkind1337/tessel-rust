@@ -2335,7 +2335,7 @@ impl ScmChangesPanel {
     pub fn reset(&mut self) {
         self.committed = None;
         self.comparison_pending = false;
-        self.filter_expanded = false;
+        self.set_filter_expanded(false);
         self.focus_filter_next = false;
         self.filter_had_focus = false;
         self.filter_query.clear();
@@ -2387,6 +2387,10 @@ impl ScmChangesPanel {
         if !self.filter_query.is_empty() {
             self.filter_expanded = true;
         }
+    }
+
+    pub fn set_filter_expanded(&mut self, expanded: bool) {
+        self.filter_expanded = expanded;
     }
 
     #[must_use]

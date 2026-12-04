@@ -41,7 +41,10 @@ impl Inputs {
     ) {
         self.active = Some(scope);
         let retained = self.bindings.get(&scope.target).filter(|b| {
-            (scope.target != FocusInputTarget::OutlineQuery || scope == b.scope)
+            (!matches!(
+                scope.target,
+                FocusInputTarget::OutlineQuery | FocusInputTarget::ScmFilter
+            ) || scope == b.scope)
                 && (b.state.read(cx).as_str() == text || (b.too_long && b.synced == text))
         });
         if retained.is_some_and(|b| b.scope == scope) {
@@ -57,6 +60,9 @@ impl Inputs {
                 s
             })
         });
+        if scope.target == FocusInputTarget::ScmFilter {
+            state.update(cx, |s, cx| s.select_document(cx));
+        }
         let changed = cx.subscribe(&state, move |root, state, _: &TextChanged, cx| {
             if root
                 .panel_query_inputs
@@ -115,6 +121,8 @@ impl Inputs {
         let first = expected.clone();
         let add = expected.clone();
         let placeholder = match (target, french) {
+            (FocusInputTarget::ScmFilter, true) => "Filtrer les fichiers par nom",
+            (FocusInputTarget::ScmFilter, false) => "Filter files by name",
             (FocusInputTarget::OutlineQuery, true) => "Taper pour rechercher",
             (FocusInputTarget::OutlineQuery, false) => "Type to search",
             (FocusInputTarget::TaskNewTitle, true) => "Ajouter une tâche…",
@@ -206,7 +214,8 @@ impl Inputs {
                         )
                     })
                     .when(
-                        target == FocusInputTarget::OutlineQuery
+                        target == FocusInputTarget::ScmFilter
+                            || target == FocusInputTarget::OutlineQuery
                             || (target != FocusInputTarget::TaskNewTitle
                                 && !b.state.read(cx).as_str().is_empty()),
                         |el| {
@@ -226,7 +235,13 @@ impl Inputs {
             )
             .when(b.too_long, |el| {
                 el.child(div().text_size(px(10.)).text_color(tokens.warn).child(
-                    if target == FocusInputTarget::TaskNewTitle {
+                    if target == FocusInputTarget::ScmFilter {
+                        if french {
+                            "Filtre limité à 256 caractères"
+                        } else {
+                            "Filter limit: 256 characters"
+                        }
+                    } else if target == FocusInputTarget::TaskNewTitle {
                         if french {
                             "Titre limité à 1 000 caractères"
                         } else {
@@ -265,7 +280,9 @@ pub(crate) fn flush(root: &mut TesselGpuiRoot, cx: &mut Context<TesselGpuiRoot>)
         return;
     };
     let text = b.state.read(cx).as_str();
-    let too_long = text.len() > LIMIT
+    let too_long = (scope.target == FocusInputTarget::ScmFilter
+        && text.chars().count() > crate::scm_changes_panel::MAX_FILTER_CHARS)
+        || text.len() > LIMIT
         || (scope.target == FocusInputTarget::TaskNewTitle
             && text.chars().count() > crate::tasks_board_panel::MAX_TASK_TITLE_CHARS);
     if !too_long && text != base {
@@ -298,6 +315,20 @@ fn clear(
             .1
             .update(cx, |s, cx| s.marked_text_range(w, cx).is_some())
     {
+        return;
+    }
+    if token.0.target == FocusInputTarget::ScmFilter {
+        flush(root, cx);
+        root.dispatch_action(
+            GpuiAction::ScmCloseFilter {
+                scope: token.0,
+                clear: !escape,
+            },
+            cx,
+        );
+        root.focus_input = FocusInputTarget::None;
+        w.focus(&root.focus_handle, cx);
+        cx.notify();
         return;
     }
     if token.0.target == FocusInputTarget::OutlineQuery
@@ -406,6 +437,100 @@ mod tests {
             };
             cx.bind_keys(default_bindings().as_keybindings(Some(DEFAULT_INPUT_CONTEXT)));
         });
+    }
+
+    #[gpui::test]
+    fn scm_filter_native_edit_undo_escape_clear_and_stale_project(cx: &mut TestAppContext) {
+        bindings(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let view = cx.add_window(|_, cx| {
+            let mut root = TesselGpuiRoot::new_in_dir(Some(dir.path().join("state")), false, cx);
+            root.app
+                .apply_gpui_action(GpuiAction::AddProjectPath(dir.path().to_path_buf()));
+            root.app
+                .apply_gpui_action(GpuiAction::SelectSideTab(SideTab::Changes));
+            root.app.apply_gpui_action(GpuiAction::ScmExpandFilter);
+            root.focus_input = FocusInputTarget::ScmFilter;
+            root
+        });
+        cx.refresh().unwrap();
+        let token = view
+            .update(cx, |root, w, cx| {
+                let token = (
+                    root.app.gpui_panel_query_input().unwrap().0,
+                    root.panel_query_inputs.state().unwrap().clone(),
+                );
+                token.1.update(cx, |s, cx| {
+                    s.push_undo_stop();
+                    s.replace_text_in_range(None, "éclair😀.rs", w, cx);
+                    s.push_undo_stop();
+                });
+                flush(root, cx);
+                assert_eq!(root.app.gpui_panel_query_input().unwrap().1, "éclair😀.rs");
+                token
+            })
+            .unwrap();
+        cx.dispatch_action(view.into(), gpui_ce_elements::editable_text::actions::Undo);
+        cx.run_until_parked();
+        view.update(cx, |root, w, cx| {
+            flush(root, cx);
+            assert_eq!(root.app.gpui_panel_query_input().unwrap().1, "");
+            token
+                .1
+                .update(cx, |s, cx| s.replace_text_in_range(None, "keep", w, cx));
+            flush(root, cx);
+            clear(root, &token, w, cx, true);
+            assert!(root.app.gpui_panel_query_input().is_none());
+            assert!(root.focus_handle.is_focused(w));
+            assert_eq!(
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .scm_filter,
+                "keep"
+            );
+            root.dispatch_action(GpuiAction::ScmExpandFilter, cx);
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        view.update(cx, |root, w, cx| {
+            let current = (
+                root.app.gpui_panel_query_input().unwrap().0,
+                root.panel_query_inputs.state().unwrap().clone(),
+            );
+            assert_ne!(current.0, token.0);
+            clear(root, &token, w, cx, false);
+            assert_eq!(root.app.gpui_panel_query_input().unwrap().1, "keep");
+            clear(root, &current, w, cx, false);
+            assert!(
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .scm_filter
+                    .is_empty()
+            );
+            root.dispatch_action(GpuiAction::ScmExpandFilter, cx);
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        view.update(cx, |root, _, cx| {
+            let scope = root.app.gpui_panel_query_input().unwrap().0;
+            let other = dir.path().join("other");
+            std::fs::create_dir(&other).unwrap();
+            root.dispatch_action(GpuiAction::AddProjectPath(other), cx);
+            root.app.gpui_snapshot(960., 640., 4.);
+            root.dispatch_action(GpuiAction::ScmExpandFilter, cx);
+            root.dispatch_action(
+                GpuiAction::NativePanelQueryEdit {
+                    scope,
+                    base: "".into(),
+                    text: "obsolete".into(),
+                },
+                cx,
+            );
+            assert_eq!(root.app.gpui_panel_query_input().unwrap().1, "");
+        })
+        .unwrap();
     }
 
     #[gpui::test]
