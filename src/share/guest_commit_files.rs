@@ -164,6 +164,87 @@ pub(super) fn load(
     )
 }
 
+/// Read the selected change, deriving its original name from Git rather than
+/// trusting an oldPath supplied by the guest. Missing sides are empty only for
+/// an addition/deletion, never because a Git read failed.
+pub(super) fn versions(
+    git: &mut dyn GitRun,
+    prefix: &[String],
+    root: &Path,
+    hide: bool,
+    req: &Value,
+    sticky: &impl Fn(&[String]) -> Result<Vec<bool>>,
+) -> Result<Value> {
+    if req["area"].as_str() != Some("commit") {
+        return Err("This version reader requires a commit.".into());
+    }
+    let path = req["path"]
+        .as_str()
+        .filter(|p| safe_relative(p))
+        .ok_or("Invalid commit path.")?;
+    let page = load(git, prefix, root, hide, req, sticky)?;
+    let row = page["entries"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|r| r["path"].as_str() == Some(path)))
+        .ok_or("Commit file is not shared.")?;
+    let old = row["oldPath"].as_str().unwrap_or(path);
+    if req
+        .get("oldPath")
+        .is_some_and(|p| !p.is_null() && p.as_str() != Some(old))
+    {
+        return Err("Commit origin does not match.".into());
+    }
+    let hash = page["commit"].as_str().ok_or("Invalid commit ID.")?;
+    let parent = page["parent"].as_str();
+    let project = project_prefix(git, prefix).map_err(|e| bounded_err(root, &e))?;
+    let read = |git: &mut dyn GitRun, revision: &str, name: &str| -> Result<Vec<u8>> {
+        let object = format!("{revision}:{project}{name}");
+        let kind = capture(git, prefix, &["cat-file", "-t", &object])
+            .map_err(|e| bounded_err(root, &e))?;
+        if kind != b"blob\n" {
+            return Err("Commit entry is not a file.".into());
+        }
+        let bytes = capture(git, prefix, &["cat-file", "blob", &object])
+            .map_err(|e| bounded_err(root, &e))?;
+        if bytes.len() > 2 * 1024 * 1024 {
+            return Err("Commit file is too large.".into());
+        }
+        Ok(bytes)
+    };
+    let original = if let Some(parent) = parent.filter(|_| row["status"] != "A") {
+        read(git, parent, old)?
+    } else {
+        Vec::new()
+    };
+    let exists = row["status"] != "D";
+    let modified = if exists {
+        read(git, hash, path)?
+    } else {
+        Vec::new()
+    };
+    // Check privacy again after the object reads (ignore settings and aliases
+    // can change while Git is running). The dispatch rechecks guest authority.
+    let canonical = root
+        .canonicalize()
+        .map_err(|_| "Shared root unavailable.")?;
+    let mut paths = Vec::new();
+    for name in [path, old] {
+        let (relative, real) =
+            visible_path(&canonical, &project, &format!("{project}{name}"), hide)
+                .ok_or("Commit file is not shared.")?;
+        paths.extend([relative, real]);
+    }
+    if check_paths(&paths, sticky)?.iter().any(|hidden| *hidden) {
+        return Err("Commit file is not shared.".into());
+    }
+    if original.contains(&0) || modified.contains(&0) {
+        return Ok(json!({"binary":true,"rel":path,"commit":hash,"exists":exists}));
+    }
+    let original = String::from_utf8(original).map_err(|_| "Unsupported commit text encoding.")?;
+    let modified = String::from_utf8(modified).map_err(|_| "Unsupported commit text encoding.")?;
+    Ok(json!({"original":original,"modified":modified,"rel":path,"commit":hash,"exists":exists}))
+}
+
 fn check_paths(
     paths: &[String],
     sticky: &impl Fn(&[String]) -> Result<Vec<bool>>,

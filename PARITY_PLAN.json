@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "46243af",
+  "last_verified_rust_commit": "56a9c61",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Liste des fichiers des commits invités validée dans les deux interfaces, avec sélection et réponses isolées. Ouverture des différences, graphe et liens invités encore ouverts."
+    "status": "Versions historiques des fichiers invités validées; interface de comparaison, graphe et liens invités encore ouverts."
   },
   "reports": [
     {
@@ -651,6 +651,13 @@
       "completed": "Afficher les fichiers du commit invité sélectionné dans GPUI et Compatibility, avec renommages, statistiques, compte de fichiers masqués et liste partielle. Ignorer les réponses tardives après changement de sélection ou de session.",
       "validation": "Vingt et un tests distincts réussis : quinze tests du contrôleur, deux tests de clic GPUI/Compatibility avec hôte local et quatre tests du contrat historique. Le test Compatibility a révélé une hauteur figée, corrigée puis revérifiée. Clippy strict toutes cibles et fonctionnalités et formatage réussis.",
       "remaining": "Ouverture des différences de fichiers, graphe et références de branches, liens depuis les terminaux invités et comparaison visuelle complète."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b653",
+      "completed": "Ajouter scm.versions pour les fichiers de commit invités : versions originales Git, ajouts/suppressions/renommages, contrôle du chemin original, refus des chemins privés et contrôle de confidentialité après lecture.",
+      "validation": "Douze tests distincts réussis : sept scénarios Git réels (réexécutés dans les deux cibles) et cinq contrôles d’autorité. Les trois nouveaux scénarios ont été rejoués après simplification du choix du parent. Clippy strict toutes cibles et fonctionnalités réussi.",
+      "remaining": "Interface de comparaison invitée, autres zones scm.versions, graphe et références, liens de terminal et comparaison visuelle complète."
     }
   ],
   "domains": [

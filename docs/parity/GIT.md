@@ -94,3 +94,7 @@ Guest file/diff UI and terminal commit links are not enabled by this backend ope
 ### Guest commit file list (b652)
 
 Expanding a commit requests `scm.commitFiles` for that exact selection. Both renderers show paths, rename origins and added/removed counts, distinguishing binary/unknown counts, hidden entries and truncated lists. The controller validates the echoed commit, path shape, statuses, row bounds and duplicate paths. Selection/scope changes drop the pending reply and clear its list; errors expose an explicit retry. Compatibility reserves the available scroll height for asynchronously loaded Git details instead of clipping them to the initial empty view. This list is not yet a file-diff viewer.
+
+### Guest historical versions (b653)
+
+`scm.versions` supports the commit area: original first-parent blob and modified commit blob for a change admitted by the scoped file list. Rename origins come from Git and cannot be substituted by a request. Added/deleted sides alone become empty text. Reads use `cat-file` without filters, external diffs or text conversion, and privacy is checked again afterward. Binary blobs return an explicit flag without text; each side is capped at 2 MiB and invalid UTF-8 is refused. Bare metadata roots remain blocked. Other areas and the guest comparison UI are still pending.

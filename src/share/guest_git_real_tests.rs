@@ -660,9 +660,115 @@ fn real_guest_commit_files_and_history_refuse_bare_repository_roots() {
     ]);
     for folder in [&bare, &bare.join("objects")] {
         repo.git.root = folder.to_path_buf();
-        for op in ["scm.history", "scm.commitFiles"] {
+        for op in ["scm.history", "scm.commitFiles", "scm.versions"] {
             let error = repo.request(op, json!({"commit":hash})).unwrap_err();
             assert_eq!(error, "Git metadata is not shared.");
         }
+    }
+}
+
+#[test]
+fn real_guest_commit_versions_round_trip_add_modify_rename_delete() {
+    let mut repo = Repo::new();
+    repo.write("folder/a.txt", "before\n");
+    repo.baseline();
+    let first = head(&mut repo);
+    let ask = |repo: &mut Repo, hash: &str, path: &str| {
+        repo.request(
+            "scm.versions",
+            json!({"area":"commit","commit":hash,"path":path}),
+        )
+        .unwrap()
+    };
+    let added = ask(&mut repo, &first, "folder/a.txt");
+    assert_eq!(added["original"], "");
+    assert_eq!(added["modified"], "before\n");
+    repo.write("folder/a.txt", "after\n");
+    repo.baseline();
+    let changed = head(&mut repo);
+    let page = ask(&mut repo, &changed, "folder/a.txt");
+    assert_eq!(page["original"], "before\n");
+    assert_eq!(page["modified"], "after\n");
+    repo.command(&["mv", "folder/a.txt", "folder/b.txt"]);
+    repo.baseline();
+    let renamed = head(&mut repo);
+    let page = ask(&mut repo, &renamed, "folder/b.txt");
+    assert_eq!(page["original"], "after\n");
+    assert_eq!(page["modified"], "after\n");
+    repo.command(&["rm", "-r", "folder"]);
+    repo.baseline();
+    let deleted = head(&mut repo);
+    let page = ask(&mut repo, &deleted, "folder/b.txt");
+    assert_eq!(page["original"], "after\n");
+    assert_eq!(page["modified"], "");
+    assert_eq!(page["exists"], false);
+    // Historical text remains the original blob, independent of working tree.
+    repo.write("folder/a.txt", "working tree\n");
+    assert_eq!(
+        ask(&mut repo, &first, "folder/a.txt")["modified"],
+        "before\n"
+    );
+}
+
+#[test]
+fn real_guest_commit_versions_confines_subproject_and_rejects_spoofed_origin() {
+    let mut repo = Repo::new();
+    repo.write("shared/a.txt", "visible\n");
+    repo.write("private.txt", "outside\n");
+    repo.write("shared/.env", "SYNTHETIC=private\n");
+    repo.baseline();
+    let hash = head(&mut repo);
+    let root = repo.git.root.clone();
+    repo.git.root = root.join("shared");
+    let request = json!({"area":"commit","commit":hash,"path":"a.txt"});
+    assert_eq!(
+        repo.request("scm.versions", request.clone()).unwrap()["modified"],
+        "visible\n"
+    );
+    for path in [
+        "../private.txt",
+        "private.txt",
+        ".env",
+        ".git/config",
+        "",
+        "a.txt:other",
+    ] {
+        let mut invalid = request.clone();
+        invalid["path"] = json!(path);
+        assert!(repo.request("scm.versions", invalid).is_err());
+    }
+    let mut invalid = request.clone();
+    invalid["oldPath"] = json!("../private.txt");
+    assert!(repo.request("scm.versions", invalid).is_err());
+    let mut invalid = request;
+    invalid["area"] = json!("unstaged");
+    assert!(repo.request("scm.versions", invalid).is_err());
+}
+
+#[test]
+fn real_guest_commit_versions_distinguishes_binary_oversize_and_invalid_encoding() {
+    let mut repo = Repo::new();
+    repo.write("binary.dat", "a\0b");
+    repo.write("large.txt", &"x".repeat(2 * 1024 * 1024 + 1));
+    std::fs::write(repo.git.root.join("invalid.txt"), [0xff, 0xfe]).unwrap();
+    repo.baseline();
+    let hash = head(&mut repo);
+    let page = repo
+        .request(
+            "scm.versions",
+            json!({"area":"commit","commit":hash,"path":"binary.dat"}),
+        )
+        .unwrap();
+    assert_eq!(page["binary"], true);
+    assert!(page.get("original").is_none());
+    assert!(page.get("modified").is_none());
+    for path in ["large.txt", "invalid.txt"] {
+        assert!(
+            repo.request(
+                "scm.versions",
+                json!({"area":"commit","commit":hash,"path":path})
+            )
+            .is_err()
+        );
     }
 }
