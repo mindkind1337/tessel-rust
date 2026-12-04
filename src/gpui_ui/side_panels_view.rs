@@ -16,16 +16,16 @@ use crate::{
     app::gpui_bridge::{GpuiAction, GpuiSidePanelsSnapshot, GpuiWorkspaceSnapshot},
     scm_changes_panel::{ScmArea, ScmRemoteOp},
     side_panels_model::{
-        ConversationWindow, DashboardGroupBy, DashboardState, SWIMLANE_PALETTE,
-        SessionHistoryGroupBy, SessionHistoryScope, TaskHistoryFilter, TaskHistorySort,
-        format_duration_compact, format_thread_as_text, history_csv,
+        ConversationWindow, DashboardGroupBy, DashboardState, SessionHistoryGroupBy,
+        SessionHistoryScope, TaskHistoryFilter, TaskHistorySort, format_duration_compact,
+        format_thread_as_text, history_csv,
     },
     side_panels_ui::SidePanelsAction,
     workspace::SideTab,
 };
 use gpui::{
     AnyElement, AppContext, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    PathBuilder, Rgba, SharedString, StatefulInteractiveElement, Styled, canvas, div, point,
+    Rgba, SharedString, StatefulInteractiveElement, Styled, canvas, div, point,
     prelude::FluentBuilder as _, px,
 };
 
@@ -1971,43 +1971,24 @@ fn render_scm_commits_dock(
     for (c_idx, row) in sp.commits.visible_rows().enumerate() {
         let hash = row.node.hash.clone();
         let expanded = sp.expanded_commits.contains(&hash);
-        let lane = row.lane.min(5);
-        let active_lanes = row.active_lanes.clamp(1, 6);
-        let color_idx = row.color_index % SWIMLANE_PALETTE.len();
-        let node_color = rgb_tuple(SWIMLANE_PALETTE[color_idx]);
-        let graph_w = (active_lanes as f32 * 10.0 + 8.0).max(22.0);
-
-        let swimlane_canvas = canvas(
-            |_, _, _| (),
-            move |bounds, (), window, _cx| {
-                let ox = bounds.origin.x;
-                let oy = bounds.origin.y;
-                let h = bounds.size.height;
-                for l in 0..active_lanes {
-                    let x = ox + px(6.0 + l as f32 * 10.0);
-                    let col = rgb_tuple(SWIMLANE_PALETTE[l % SWIMLANE_PALETTE.len()]);
-                    let mut pb = PathBuilder::stroke(px(1.5));
-                    pb.move_to(point(x, oy));
-                    pb.line_to(point(x, oy + h));
-                    if let Ok(path) = pb.build() {
-                        window.paint_path(path, col);
-                    }
-                }
-                let nx = ox + px(6.0 + lane as f32 * 10.0);
-                let ny = oy + px(11.0);
-                let mut dot_pb = PathBuilder::fill();
-                dot_pb.move_to(point(nx - px(3.2), ny));
-                dot_pb.line_to(point(nx, ny - px(3.2)));
-                dot_pb.line_to(point(nx + px(3.2), ny));
-                dot_pb.line_to(point(nx, ny + px(3.2)));
-                dot_pb.close();
-                if let Ok(path) = dot_pb.build() {
-                    window.paint_path(path, node_color);
-                }
-            },
-        )
-        .w(px(graph_w))
-        .h(px(22.0));
+        let graph_w = row.graph.geometry.width;
+        let swimlane_canvas = if sp
+            .commits
+            .outside
+            .as_ref()
+            .is_some_and(|outside| outside.node.hash == hash)
+        {
+            div().w(px(graph_w)).h(px(24.0)).into_any_element()
+        } else {
+            super::guest_history_graph::graph(
+                &row.graph,
+                if sp.commits.selected.as_ref() == Some(&hash) {
+                    tokens.accent_soft
+                } else {
+                    tokens.surface
+                },
+            )
+        };
 
         let toggle_hash = hash.clone();
         let tip = format!(

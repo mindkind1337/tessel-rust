@@ -21,6 +21,9 @@ mod dialogs_toolbar_model;
 #[path = "../src/dialogs_toolbar_ui.rs"]
 mod dialogs_toolbar_ui;
 #[allow(dead_code)]
+#[path = "../src/git_history_graph.rs"]
+mod git_history_graph;
+#[allow(dead_code)]
 #[path = "../src/icons.rs"]
 mod icons;
 #[allow(dead_code)]

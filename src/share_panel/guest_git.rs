@@ -503,29 +503,5 @@ impl SharePanel {
 }
 
 fn draw_graph(ui: &mut Ui, row: &crate::guest_git::graph::Row) {
-    let g = &row.geometry;
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(g.width, 24.0), egui::Sense::hover());
-    let point = |xy: [f32; 2]| rect.min + egui::vec2(xy[0], xy[1]);
-    let rgb = |n: u32| egui::Color32::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8);
-    for path in &g.paths {
-        for points in path.polylines() {
-            ui.painter().add(egui::Shape::line(
-                points.into_iter().map(point).collect(),
-                egui::Stroke::new(1.0_f32, rgb(path.color.rgb())),
-            ));
-        }
-    }
-    let center = point([g.cx, g.cy]);
-    let color = rgb(g.color.rgb());
-    let bg = ui.visuals().panel_fill;
-    if row.head {
-        ui.painter().circle_filled(center, 7.25, bg);
-        ui.painter().circle_filled(center, 5.75, color);
-        ui.painter().circle_filled(center, 1.5, bg);
-    } else if g.merge {
-        ui.painter().circle_filled(center, 4.5, color);
-        ui.painter().circle_filled(center, 2.0, bg);
-    } else {
-        ui.painter().circle_filled(center, 3.5, color);
-    }
+    crate::git_history_graph::draw(ui, row);
 }

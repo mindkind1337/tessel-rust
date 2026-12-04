@@ -41,6 +41,9 @@ mod git {
     }
 }
 #[allow(dead_code)]
+#[path = "../src/git_history_graph.rs"]
+mod git_history_graph;
+#[allow(dead_code)]
 #[path = "../src/icons.rs"]
 mod icons;
 #[allow(dead_code)]
@@ -370,7 +373,7 @@ fn git_swimlanes_and_branch_review_merge_guard_work_on_real_repo() {
 
     let commits = load_git_commit_history(&repo, 20).expect("load history");
     assert!(commits.len() >= 3);
-    assert!(commits[0].is_merge);
+    assert!(commits[0].graph.geometry.merge);
 
     let synthetic = vec![
         CommitNode {
@@ -406,7 +409,7 @@ fn git_swimlanes_and_branch_review_merge_guard_work_on_real_repo() {
     ];
     let lanes = build_git_history_lanes(&synthetic);
     assert_eq!(lanes.len(), 3);
-    assert!(lanes[0].active_lanes >= 2);
+    assert!(lanes[0].graph.output.len() >= 2);
 
     let feedback = format_review_request_changes(
         "agent/task-1",
@@ -467,5 +470,67 @@ fn side_panels_and_modals_render_headless_in_en_and_fr() {
             let _ = show_sessions_modal(ctx, &mut ui_state, &[], None, &[], french);
             let _ = show_review_modal(ctx, &mut ui_state, &[], french);
         });
+    }
+}
+
+#[test]
+fn local_and_ssh_history_topology_matches_pinned_vue_geometry() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/guest_graph_vue.json")).unwrap();
+    let mut checked = 0;
+    for case in fixture["cases"].as_array().unwrap() {
+        let page = &case["page"];
+        if !page["currentRef"].is_null()
+            || !page["remoteRef"].is_null()
+            || !page["baseRef"].is_null()
+        {
+            continue;
+        }
+        let nodes: Vec<CommitNode> = page["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| CommitNode {
+                hash: item["id"].as_str().unwrap().into(),
+                short_hash: String::new(),
+                parents: serde_json::from_value(item["parentIds"].clone()).unwrap(),
+                author: String::new(),
+                date_short: String::new(),
+                refs: vec![],
+                subject: String::new(),
+                message: String::new(),
+            })
+            .collect();
+        let actual: Vec<_> = build_git_history_lanes(&nodes)
+            .into_iter()
+            .map(|r| r.graph)
+            .collect();
+        let expected: Vec<git_history_graph::Row> =
+            serde_json::from_value(case["rows"].clone()).unwrap();
+        assert_eq!(actual, expected, "{}", case["name"]);
+        checked += 1;
+    }
+    assert_eq!(checked, 7);
+}
+
+#[test]
+fn local_history_marks_attached_and_detached_head_without_inventing_remote_identity() {
+    for reference in ["HEAD", "HEAD -> main"] {
+        let nodes = side_panels_model::parse_git_log_output(&format!(
+            "a\x1fa\x1fb\x1fAuthor\x1f2026-12-04\x1f{reference}, origin/unrelated\x1fCommit\nb\x1fb\x1f\x1fAuthor\x1f2026-12-04\x1f\x1fRoot"
+        ));
+        let rows = build_git_history_lanes(&nodes);
+        assert!(rows[0].graph.head);
+        assert!(!rows[1].graph.head);
+        assert_eq!(
+            rows[0].graph.geometry.color,
+            if reference == "HEAD" {
+                git_history_graph::Color::Lane1
+            } else {
+                git_history_graph::Color::Current
+            }
+        );
+        assert_eq!(rows[0].graph.output, rows[1].graph.input);
+        assert!(rows[1].graph.output.is_empty());
     }
 }

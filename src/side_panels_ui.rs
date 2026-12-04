@@ -16,7 +16,7 @@ use crate::icons::{self, Icon};
 use crate::side_panels_model::{
     ActivityMessage, CommitChangedFile, CommitHistoryPage, ConversationMediaKind,
     ConversationWindow, DashboardGroupBy, DashboardItem, DashboardState, InlineReviewComment,
-    NoteBlock, NotesModel, ReviewSnapshot, SESSION_LIMITS, SWIMLANE_PALETTE, SessionHistoryEntry,
+    NoteBlock, NotesModel, ReviewSnapshot, SESSION_LIMITS, SessionHistoryEntry,
     SessionHistoryGroupBy, SessionHistoryScope, TaskHistoryFilter, TaskHistoryRecord,
     TaskHistorySort, build_conversation_threads, build_dashboard, filter_and_sort_task_history,
     filter_sessions, format_duration_compact, format_notes_for_agent,
@@ -1042,35 +1042,17 @@ pub fn show_scm_history_section(
             for row in commits.visible_rows() {
                 let expanded = state.expanded_commits.contains(&row.node.hash);
                 ui.horizontal(|ui| {
-                    // 5-color swimlane graph gutter
-                    let lanes_w =
-                        (row.active_lanes.max(1) as f32 * 10.0_f32).clamp(14.0_f32, 64.0_f32);
-                    let (graph_rect, _) =
-                        ui.allocate_exact_size(Vec2::new(lanes_w, 22.0_f32), Sense::hover());
-                    for l in 0..row.active_lanes {
-                        let (cr, cg, cb) = SWIMLANE_PALETTE[l % SWIMLANE_PALETTE.len()];
-                        let col = Color32::from_rgb(cr, cg, cb);
-                        let x = graph_rect.min.x + 6.0_f32 + l as f32 * 10.0_f32;
-                        ui.painter().line_segment(
-                            [
-                                Pos2::new(x, graph_rect.min.y),
-                                Pos2::new(x, graph_rect.max.y),
-                            ],
-                            Stroke::new(1.5_f32, col.gamma_multiply(0.65_f32)),
+                    if commits
+                        .outside
+                        .as_ref()
+                        .is_some_and(|outside| outside.node.hash == row.node.hash)
+                    {
+                        ui.allocate_exact_size(
+                            egui::vec2(row.graph.geometry.width, 24.0),
+                            Sense::hover(),
                         );
-                        if l == row.lane {
-                            let center = Pos2::new(x, graph_rect.center().y);
-                            if row.is_merge {
-                                ui.painter().circle_filled(center, 4.0_f32, pal.surface);
-                                ui.painter().circle_stroke(
-                                    center,
-                                    3.8_f32,
-                                    Stroke::new(1.6_f32, col),
-                                );
-                            } else {
-                                ui.painter().circle_filled(center, 3.5_f32, col);
-                            }
-                        }
+                    } else {
+                        crate::git_history_graph::draw(ui, &row.graph);
                     }
 
                     for r in row.node.refs.iter().take(2) {

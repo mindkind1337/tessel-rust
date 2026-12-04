@@ -17,6 +17,9 @@ mod git {
     pub use crate::git_process::*;
 }
 #[allow(dead_code)]
+#[path = "../src/git_history_graph.rs"]
+mod git_history_graph;
+#[allow(dead_code)]
 #[path = "../src/gpui_pixels.rs"]
 mod gpui_pixels;
 #[allow(dead_code)]

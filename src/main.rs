@@ -77,6 +77,7 @@ mod finder_panel;
 pub mod floating_terminal_panel;
 pub mod floating_terminal_runtime;
 mod git;
+mod git_history_graph;
 mod git_result;
 mod gpui_pixels;
 pub mod gpui_ui;

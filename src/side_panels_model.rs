@@ -1597,14 +1597,6 @@ pub fn format_notes_for_agent(notes: &str) -> String {
 // 6. SCM Commit History & 5-Color Swimlane Graph (`gitHistoryGraph.js` parity)
 // ============================================================================
 
-pub const SWIMLANE_PALETTE: [(u8, u8, u8); 5] = [
-    (0x6c, 0x9c, 0xff), // accent blue
-    (0x3d, 0xdc, 0x84), // green
-    (0xf5, 0xa5, 0x24), // amber
-    (0xc0, 0x84, 0xfc), // purple
-    (0x38, 0xbd, 0xf8), // sky
-];
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommitNode {
     pub message: String,
@@ -1617,13 +1609,10 @@ pub struct CommitNode {
     pub subject: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CommitHistoryRow {
     pub node: CommitNode,
-    pub lane: usize,
-    pub active_lanes: usize,
-    pub color_index: usize,
-    pub is_merge: bool,
+    pub graph: crate::git_history_graph::Row,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1708,61 +1697,31 @@ pub fn parse_git_log_output(raw: &str) -> Vec<CommitNode> {
 
 #[must_use]
 pub fn build_git_history_lanes(nodes: &[CommitNode]) -> Vec<CommitHistoryRow> {
-    let mut lanes: Vec<Option<String>> = Vec::new();
-    let mut rows = Vec::with_capacity(nodes.len());
-
-    for node in nodes {
-        let lane = if let Some(idx) = lanes
-            .iter()
-            .position(|slot| slot.as_deref() == Some(node.hash.as_str()))
-        {
-            idx
-        } else if let Some(empty_idx) = lanes.iter().position(Option::is_none) {
-            lanes[empty_idx] = Some(node.hash.clone());
-            empty_idx
-        } else {
-            lanes.push(Some(node.hash.clone()));
-            lanes.len() - 1
-        };
-
-        // Clear duplicate slots pointing to the same commit
-        for (idx, slot) in lanes.iter_mut().enumerate() {
-            if idx != lane && slot.as_deref() == Some(node.hash.as_str()) {
-                *slot = None;
-            }
-        }
-
-        if let Some(first_parent) = node.parents.first() {
-            lanes[lane] = Some(first_parent.clone());
-            for extra_parent in node.parents.iter().skip(1) {
-                if !lanes
+    let items: Vec<_> = nodes
+        .iter()
+        .map(|node| {
+            let head = node
+                .refs
+                .iter()
+                .any(|r| r == "HEAD" || r.starts_with("HEAD -> "));
+            crate::git_history_graph::Commit {
+                id: node.hash.clone(),
+                parent_ids: node.parents.clone(),
+                color: node
+                    .refs
                     .iter()
-                    .any(|s| s.as_deref() == Some(extra_parent.as_str()))
-                {
-                    if let Some(free) = lanes.iter().position(Option::is_none) {
-                        lanes[free] = Some(extra_parent.clone());
-                    } else if lanes.len() < 8 {
-                        lanes.push(Some(extra_parent.clone()));
-                    }
-                }
+                    .any(|r| r.starts_with("HEAD -> "))
+                    .then_some(crate::git_history_graph::Color::Current),
+                head,
             }
-        } else {
-            lanes[lane] = None;
-        }
-
-        while lanes.last().is_some_and(Option::is_none) {
-            lanes.pop();
-        }
-        let active_lanes = lanes.len().max(lane + 1).clamp(1, 8);
-        rows.push(CommitHistoryRow {
-            is_merge: node.parents.len() > 1,
-            lane,
-            active_lanes,
-            color_index: lane % SWIMLANE_PALETTE.len(),
-            node: node.clone(),
-        });
-    }
-    rows
+        })
+        .collect();
+    nodes
+        .iter()
+        .cloned()
+        .zip(crate::git_history_graph::build(&items))
+        .map(|(node, graph)| CommitHistoryRow { node, graph })
+        .collect()
 }
 
 pub fn load_git_commit_history(cwd: &Path, limit: usize) -> Result<Vec<CommitHistoryRow>, String> {

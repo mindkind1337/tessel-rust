@@ -385,7 +385,7 @@ git merge -q --no-ff feature -m merge
         let rows = log();
         assert_eq!(rows.len(), 4);
         let head = &rows[0];
-        assert!(head.is_merge);
+        assert!(head.graph.geometry.merge);
         assert!(head.node.refs.iter().any(|r| r.contains("main")));
         let first = rows.iter().find(|r| r.node.subject == "first").unwrap();
         assert!(first.node.refs.contains(&"origin/main".into()));

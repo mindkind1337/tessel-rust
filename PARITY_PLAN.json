@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "64761ee",
+  "last_verified_rust_commit": "dae64b5",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-273-443515",
-    "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Survol et Ctrl-clic invités validés dans GPUI et Compatibility. Cache borné, copie différée et invalidation au changement de projet testés. Les autres surfaces de liens et la comparaison visuelle complète restent à porter."
+    "card": "task-95-963466",
+    "area": "Topologie du graphe Git local et SSH",
+    "status": "Topologie locale/SSH et dessin communs validés dans les deux interfaces. Références de suivi/base, disposition des lignes et captures comparables restent à terminer."
   },
   "reports": [
     {
@@ -728,6 +728,13 @@
       "completed": "Vérification paresseuse des commits invités au survol, cache borné et copie Ctrl-clic du hash complet. Les copies et navigations en attente revalident le volet, sa sortie et sa portée.",
       "validation": "54 tests distincts réussis : 38 du contrôleur Git invité et du cache, 13 du protocole hôte, 1 GPUI et 2 Compatibility. Survol sans navigation, Ctrl-clic différé, annulation après changement de projet, réponses absentes distinctes des pannes. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.",
       "remaining": "Terminal VT invité complet, autres surfaces de liens, graphe local/SSH et comparaison visuelle appariée. P11-14 reste partiel ; audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b664 (this publication)",
+      "completed": "Remplacement des lignes parallèles locales/SSH par la topologie Vue partagée : fusions, convergence et marqueur HEAD dans GPUI et Compatibility. Aucun lien de graphe inventé pour les commits hors page.",
+      "validation": "58 tests distincts réussis : 18 panneaux/modèles, 38 contrôleur Git invité et 2 parcours natifs GPUI. Oracle local/SSH de 7 topologies et oracle invité de 10 cas Vue. Clippy strict toutes cibles/fonctionnalités et formatage vérifiés.",
+      "remaining": "Couleurs des références de suivi/base locales/SSH, disposition et captures comparables, autres surfaces des liens et terminal invité complet. P11-12/P11-14 restent partiels ; audit inchangé à 25/204."
     }
   ],
   "domains": [

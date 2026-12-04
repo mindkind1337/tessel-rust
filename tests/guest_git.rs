@@ -7,6 +7,9 @@ mod share {
     pub(crate) use crate::guest_rpc::{GuestRpcError, TASK_RESULT_NOT_AVAILABLE};
     pub(crate) use crate::guest_text;
 }
+#[path = "../src/git_history_graph.rs"]
+mod git_history_graph;
+
 #[path = "../src/guest_git.rs"]
 mod guest_git;
 #[path = "../src/guest_task_board.rs"]
@@ -302,7 +305,7 @@ fn guest_history_graph_rejects_invalid_or_excessive_parent_ids() {
 }
 #[test]
 fn guest_graph_arcs_preserve_endpoints_direction_and_disjoint_subpaths() {
-    use graph::{Color, Op, Path};
+    use git_history_graph::{Color, Op, Path};
     for clockwise in [true, false] {
         let p = Path {
             color: Color::Current,

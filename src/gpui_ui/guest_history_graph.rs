@@ -10,7 +10,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, canvas, div, point, px,
 };
 
-fn graph(row: &Row, background: gpui::Rgba) -> AnyElement {
+pub(super) fn graph(row: &Row, background: gpui::Rgba) -> AnyElement {
     let row = row.clone();
     let width = row.geometry.width;
     canvas(

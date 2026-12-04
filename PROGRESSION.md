@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 275/324 (84.9 %) |
+| Cartes clôturées dans le tableau de Hopper | 276/325 (84.9 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Vérification paresseuse des commits invités au survol, cache borné et copie Ctrl-clic du hash complet. Les copies et navigations en attente revalident le volet, sa sortie et sa portée.
+Remplacement des lignes parallèles locales/SSH par la topologie Vue partagée : fusions, convergence et marqueur HEAD dans GPUI et Compatibility. Aucun lien de graphe inventé pour les commits hors page.
 
-54 tests distincts réussis : 38 du contrôleur Git invité et du cache, 13 du protocole hôte, 1 GPUI et 2 Compatibility. Survol sans navigation, Ctrl-clic différé, annulation après changement de projet, réponses absentes distinctes des pannes. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.
+58 tests distincts réussis : 18 panneaux/modèles, 38 contrôleur Git invité et 2 parcours natifs GPUI. Oracle local/SSH de 7 topologies et oracle invité de 10 cas Vue. Clippy strict toutes cibles/fonctionnalités et formatage vérifiés.
 
 ## Travail ouvert
 
