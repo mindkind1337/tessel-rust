@@ -228,3 +228,11 @@ Native file-discard actions now carry the SCM selection generation, synchronize 
 This closes the UI request/confirmation scope gap; it does not claim to solve independent filesystem time-of-check races. Folder action UI and keyboard navigation remain open.
 
 Validation: six distinct tests passed. A real two-repository scenario with identical filenames verifies stale request/confirmation rejection, A→B→A isolation, unknown selections, incomplete status, hidden/modal-blocked requests and a valid restore that leaves the other repository untouched. All five SCM selection/state tests also passed. Strict all-target/all-feature Clippy, formatting and diff checks passed.
+
+### Native directory actions (b675)
+
+Working-tree directory rows now provide stage, unstage and local discard controls from the shared row model. The folder label remains the fold target; action buttons are siblings, so activating a mutation does not toggle the folder. Filtering, incomplete status and active work suppress directory controls; incomplete status also suppresses section bulk controls.
+
+Actions carry a project generation, directory key and operation rather than a renderer-provided file list. The handler synchronizes the project, rejects hidden/modal/filtered/busy/stale/incomplete requests, resolves the directory in the current unfiltered tree, and uses only that directory's eligible paths. Index changes use the existing local/SSH validators; local discard uses the generation-bound confirmation flow. Empty or forged directory selections cannot start work. Native keyboard navigation and matched visual acceptance remain open; this does not add SSH branch comparison or certify external SSH mutation behavior.
+
+Validation: eight distinct tests passed. The native GPUI flow clicks directory Stage and Unstage, verifies actual index contents include only the directory's two files, then opens and cancels Discard while preserving the files. A handler test covers filtered/incomplete/forged/stale requests and exact folder confirmation paths. The five comparison-worker tests and two-repository discard-scope test remain green. Strict all-target/all-feature Clippy, formatting and diff checks passed.

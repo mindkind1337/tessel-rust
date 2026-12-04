@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "1f0bf5b",
+  "last_verified_rust_commit": "dbd8dcf",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Demandes d’abandon GPUI liées à la génération du projet ; confirmation commune aux deux interfaces avec resynchronisation et revalidation. Restent les actions de dossiers, le clavier, le transport SSH, les totaux, les liens de revue et les captures comparables."
+    "status": "Actions de dossier GPUI raccordées à la sélection Git courante, avec garde de filtre/statut complet et mutations locales testées. Restent le clavier, le transport SSH, les totaux, les liens de revue et les captures comparables."
   },
   "reports": [
     {
@@ -805,6 +805,13 @@
       "completed": "Demandes d’abandon GPUI liées au projet par génération et validées avant la confirmation. La confirmation commune à GPUI et Compatibility resynchronise le projet et revalide la sélection avant de lancer le travail Git. Task-106-966813 terminée.",
       "validation": "6 tests distincts réussis : scénario avec deux dépôts réels et fichier homonyme (confirmation périmée, demande périmée, sélection inconnue, statut incomplet, modal/panneau masqué, restauration valide et A-B-A), plus les 5 tests de sélection et d’isolation SCM. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.",
       "remaining": "Raccorder les actions de dossier et la navigation clavier ; fermer les écarts visuels et de filtre. SSH, totaux et liens de revue restent ouverts sous task-98-298064. Audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b675 (this publication)",
+      "completed": "Actions de dossier Git GPUI : indexer, désindexer et demander l’abandon local. Les fichiers sont recalculés depuis le dossier du statut courant ; filtre, statut incomplet, activité, modal et génération périmée bloquent l’action. Task-107-693673 terminée.",
+      "validation": "8 tests distincts réussis : refus des demandes de dossier invalides, 6 tests de comparaison avec parcours GPUI d’indexation/désindexation réelle et annulation de l’abandon, plus le test de portée des confirmations sur deux dépôts. Le dossier seul est indexé ; les fichiers voisins restent exclus. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.",
+      "remaining": "Navigation clavier et captures Vue comparables ; écarts de filtre. Transport SSH de comparaison, totaux et liens de revue restent ouverts. Les mutations SSH externes ne sont pas certifiées par ces tests locaux. Audit 25/204 inchangé."
     }
   ],
   "domains": [

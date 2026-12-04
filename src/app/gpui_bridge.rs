@@ -611,6 +611,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_behind: usize,
     pub scm_remote: bool,
     pub scm_generation: u64,
+    pub scm_status_complete: bool,
     pub scm_busy: bool,
     pub scm_commit_busy: bool,
     pub scm_commit_msg: String,
@@ -923,9 +924,21 @@ pub(crate) enum DividerMovement {
     Key { forward: bool },
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ScmDirectoryAction {
+    Stage,
+    Unstage,
+    Discard,
+}
+
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub(crate) enum GpuiAction {
+    ScmDirectory {
+        generation: u64,
+        key: String,
+        action: ScmDirectoryAction,
+    },
     Remote(crate::remote_panel::control::Command),
     ToggleLeftSidebar,
     ToggleRightSidebar,
@@ -5701,6 +5714,11 @@ impl Tessel {
             scm_behind: scm_behind as usize,
             scm_remote,
             scm_generation: self.scm_state.selection_generation(),
+            scm_status_complete: self
+                .scm_state
+                .result
+                .as_ref()
+                .is_some_and(|r| r.as_ref().is_ok_and(|s| !s.blocks_bulk_actions())),
             scm_busy: self.commit_in_flight || self.git_result.busy() || self.scm_state.busy(),
             scm_commit_busy: self.gpui_scm_busy(),
             scm_commit_msg: self
@@ -8391,6 +8409,73 @@ impl Tessel {
                     self.pending_scm_discard = Some((generation, area, paths, copy));
                 }
             }
+            GpuiAction::ScmDirectory {
+                generation,
+                key,
+                action,
+            } => {
+                self.sync_git_project();
+                if self.gpui_has_open_modal()
+                    || !self.right_tool_visible(SideTab::Changes)
+                    || self.git_result.busy()
+                    || self.scm_state.busy()
+                    || generation != self.scm_state.selection_generation()
+                    || !self.scm_panel.filter_query().trim().is_empty()
+                {
+                    return;
+                }
+                let Some(Ok(status)) = &self.scm_state.result else {
+                    return;
+                };
+                if status.blocks_bulk_actions() {
+                    return;
+                }
+                use crate::scm_changes_panel::{
+                    FlatRow, ScmViewMode, build_display_sections, build_section_rows,
+                };
+                let selection =
+                    build_display_sections(&status.entries, self.scm_panel.group_order(), "")
+                        .iter()
+                        .find_map(|section| {
+                            build_section_rows(section, ScmViewMode::Tree, &Default::default())
+                                .into_iter()
+                                .find_map(|row| {
+                                    if let FlatRow::Directory {
+                                        key: current,
+                                        area,
+                                        stage_paths,
+                                        unstage_paths,
+                                        discard_paths,
+                                        ..
+                                    } = row
+                                        && current == key
+                                    {
+                                        let paths = match action {
+                                            ScmDirectoryAction::Stage => stage_paths,
+                                            ScmDirectoryAction::Unstage => unstage_paths,
+                                            ScmDirectoryAction::Discard => discard_paths,
+                                        };
+                                        Some((area, paths))
+                                    } else {
+                                        None
+                                    }
+                                })
+                        });
+                let Some((area, paths)) = selection.filter(|(_, paths)| !paths.is_empty()) else {
+                    return;
+                };
+                match action {
+                    ScmDirectoryAction::Stage => self.change_scm_index(&paths, false),
+                    ScmDirectoryAction::Unstage => self.change_scm_index(&paths, true),
+                    ScmDirectoryAction::Discard => {
+                        self.apply_gpui_action_inner(GpuiAction::ScmRequestDiscard {
+                            generation,
+                            area,
+                            paths,
+                        })
+                    }
+                }
+            }
             GpuiAction::ScmToggleSection { generation, kind } => {
                 self.sync_git_project();
                 if !self.gpui_has_open_modal()
@@ -9676,6 +9761,69 @@ impl Tessel {
 
 #[cfg(test)]
 mod panel_snapshot_tests {
+    #[test]
+    fn scm_directory_actions_reject_partial_filtered_forged_and_stale_requests() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("project");
+        std::fs::create_dir_all(root.join("dir")).unwrap();
+        std::fs::write(root.join("dir/one.txt"), "keep").unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        app.apply_gpui_action(GpuiAction::AddProjectPath(root.clone()));
+        app.state.panels.right_open = true;
+        app.state.panels.right_tab = SideTab::Changes;
+        app.sync_git_project();
+        let status = crate::scm_changes_panel::parse_porcelain_v2_status(
+            b"? dir/one.txt\0? outside.txt\0",
+            5000,
+        );
+        app.scm_state.result = Some(Ok(status.clone()));
+        let generation = app.scm_state.selection_generation();
+        let action = |key: &str, action| GpuiAction::ScmDirectory {
+            generation,
+            key: key.into(),
+            action,
+        };
+        let key = "dir::untracked::dir";
+        app.scm_panel.set_filter_query("one");
+        app.apply_gpui_action(action(key, ScmDirectoryAction::Stage));
+        assert!(!app.git_result.busy());
+        app.scm_panel.set_filter_query("");
+        app.scm_state
+            .result
+            .as_mut()
+            .unwrap()
+            .as_mut()
+            .unwrap()
+            .mark_input_truncated();
+        app.apply_gpui_action(action(key, ScmDirectoryAction::Stage));
+        assert!(!app.git_result.busy());
+        app.scm_state.result = Some(Ok(status));
+        app.apply_gpui_action(action(
+            "dir::untracked::../outside",
+            ScmDirectoryAction::Stage,
+        ));
+        assert!(!app.git_result.busy());
+        app.apply_gpui_action(action(key, ScmDirectoryAction::Discard));
+        let (_, area, paths, _) = app
+            .pending_scm_discard
+            .as_ref()
+            .expect("folder confirmation");
+        assert_eq!(*area, crate::scm_changes_panel::ScmArea::Untracked);
+        assert_eq!(paths, &["dir/one.txt"]);
+        app.apply_gpui_action(GpuiAction::CancelConfirmModal);
+        assert_eq!(
+            std::fs::read_to_string(root.join("dir/one.txt")).unwrap(),
+            "keep"
+        );
+        let other = temp.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        app.apply_gpui_action(GpuiAction::AddProjectPath(other));
+        app.apply_gpui_action(action(key, ScmDirectoryAction::Stage));
+        app.apply_gpui_action(action(key, ScmDirectoryAction::Discard));
+        assert!(!app.git_result.busy());
+        assert!(app.pending_scm_discard.is_none());
+    }
+
     #[test]
     fn scm_discard_requests_and_confirmations_are_bound_to_the_project_generation() {
         use crate::scm_changes_panel::{STATUS_ENTRIES_MAX, ScmArea, parse_porcelain_v2_status};

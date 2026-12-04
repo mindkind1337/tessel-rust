@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 286/338 (84.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 287/339 (84.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Demandes d’abandon GPUI liées au projet par génération et validées avant la confirmation. La confirmation commune à GPUI et Compatibility resynchronise le projet et revalide la sélection avant de lancer le travail Git. Task-106-966813 terminée.
+Actions de dossier Git GPUI : indexer, désindexer et demander l’abandon local. Les fichiers sont recalculés depuis le dossier du statut courant ; filtre, statut incomplet, activité, modal et génération périmée bloquent l’action. Task-107-693673 terminée.
 
-6 tests distincts réussis : scénario avec deux dépôts réels et fichier homonyme (confirmation périmée, demande périmée, sélection inconnue, statut incomplet, modal/panneau masqué, restauration valide et A-B-A), plus les 5 tests de sélection et d’isolation SCM. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.
+8 tests distincts réussis : refus des demandes de dossier invalides, 6 tests de comparaison avec parcours GPUI d’indexation/désindexation réelle et annulation de l’abandon, plus le test de portée des confirmations sur deux dépôts. Le dossier seul est indexé ; les fichiers voisins restent exclus. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.
 
 ## Travail ouvert
 

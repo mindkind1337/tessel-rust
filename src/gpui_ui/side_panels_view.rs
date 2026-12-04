@@ -1655,7 +1655,8 @@ fn render_scm_changes_tab(
             .filter(|e| can_toggle(e))
             .map(|e| e.path.clone())
             .collect();
-        let show_bulk = !sp.scm_busy && query.is_empty() && !all_paths.is_empty();
+        let show_bulk =
+            !sp.scm_busy && sp.scm_status_complete && query.is_empty() && !all_paths.is_empty();
         let bulk_action = GpuiAction::ScmChangeIndex {
             generation,
             paths: all_paths,
@@ -1739,31 +1740,77 @@ fn render_scm_changes_tab(
                     depth,
                     file_count,
                     expanded,
+                    stage_paths,
+                    unstage_paths,
+                    discard_paths,
                     ..
                 } => {
+                    use crate::app::gpui_bridge::ScmDirectoryAction;
                     let selector = format!("scm-worktree-dir-{key}");
+                    let fold_key = key.clone();
+                    let enabled = !sp.scm_busy && sp.scm_status_complete && query.is_empty();
+                    let mut controls = div().flex().items_center().gap(px(3.));
+                    for (action, available, label) in [
+                        (
+                            ScmDirectoryAction::Stage,
+                            !stage_paths.is_empty(),
+                            if french { "Indexer" } else { "Stage" },
+                        ),
+                        (
+                            ScmDirectoryAction::Unstage,
+                            !unstage_paths.is_empty(),
+                            if french { "Désindexer" } else { "Unstage" },
+                        ),
+                        (
+                            ScmDirectoryAction::Discard,
+                            !sp.scm_remote && !discard_paths.is_empty(),
+                            if french { "Abandonner" } else { "Discard" },
+                        ),
+                    ] {
+                        if enabled && available {
+                            controls = controls.child(render_chip(
+                                format!("scm-dir-{action:?}-{key}"),
+                                label.into(),
+                                false,
+                                tokens,
+                                GpuiAction::ScmDirectory {
+                                    generation,
+                                    key: key.clone(),
+                                    action,
+                                },
+                                cx,
+                            ));
+                        }
+                    }
                     sec = sec.child(
                         div()
-                            .id(SharedString::from(selector.clone()))
-                            .debug_selector(move || selector.clone())
-                            .cursor_pointer()
-                            .pl(px(8. + depth as f32 * 12.))
-                            .py(px(4.))
-                            .text_size(px(11.))
-                            .text_color(tokens.text)
-                            .on_click(cx.listener(move |root, _, _, cx| {
-                                root.dispatch_action(
-                                    GpuiAction::ScmToggleDirectory {
-                                        generation,
-                                        key: key.clone(),
-                                    },
-                                    cx,
-                                )
-                            }))
-                            .child(SharedString::from(format!(
-                                "{} {name} ({file_count})",
-                                if expanded { "▾" } else { "▸" }
-                            ))),
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .id(SharedString::from(selector.clone()))
+                                    .debug_selector(move || selector.clone())
+                                    .cursor_pointer()
+                                    .pl(px(8. + depth as f32 * 12.))
+                                    .py(px(4.))
+                                    .text_size(px(11.))
+                                    .text_color(tokens.text)
+                                    .on_click(cx.listener(move |root, _, _, cx| {
+                                        root.dispatch_action(
+                                            GpuiAction::ScmToggleDirectory {
+                                                generation,
+                                                key: fold_key.clone(),
+                                            },
+                                            cx,
+                                        )
+                                    }))
+                                    .child(SharedString::from(format!(
+                                        "{} {name} ({file_count})",
+                                        if expanded { "▾" } else { "▸" }
+                                    ))),
+                            )
+                            .child(controls),
                     );
                     continue;
                 }

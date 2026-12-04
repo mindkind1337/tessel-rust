@@ -4560,6 +4560,7 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
     std::fs::create_dir_all(project.join("work/a")).unwrap();
     std::fs::write(project.join("work/a/file2.txt"), "two").unwrap();
     std::fs::write(project.join("work/a/file10.txt"), "ten").unwrap();
+    std::fs::write(project.join("outside.txt"), "outside").unwrap();
     view.update(cx, |root, _, _| {
         root.app.apply_gpui_action(GpuiAction::ScmRefresh)
     })
@@ -4571,7 +4572,7 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
                 root.poll_backend(cx);
                 let snapshot = root.app.gpui_snapshot(960., 640., 4.);
                 cx.notify();
-                !snapshot.side_panels.scm_busy && snapshot.side_panels.scm_entries.len() == 3
+                !snapshot.side_panels.scm_busy && snapshot.side_panels.scm_entries.len() == 4
             })
             .unwrap();
         if ready {
@@ -4631,6 +4632,78 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
         );
         assert!(visual.debug_bounds("scm-section-Untracked").is_some());
     }
+    for (selector, staged) in [
+        ("scm-dir-Stage-dir::untracked::work/a", true),
+        ("scm-dir-Unstage-dir::staged::work/a", false),
+    ] {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual.debug_bounds(selector).unwrap().center();
+        visual.simulate_click(point, Default::default());
+        cx.run_until_parked();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        loop {
+            let ready = view
+                .update(cx, |root, _, cx| {
+                    root.poll_backend(cx);
+                    let snapshot = root.app.gpui_snapshot(960., 640., 4.);
+                    cx.notify();
+                    let count = snapshot
+                        .side_panels
+                        .scm_entries
+                        .iter()
+                        .filter(|e| e.area == crate::scm_changes_panel::ScmArea::Staged)
+                        .count();
+                    !snapshot.side_panels.scm_busy && count == if staged { 2 } else { 0 }
+                })
+                .unwrap();
+            if ready {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "folder index mutation did not settle"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        let names = git(&["diff", "--cached", "--name-only"]);
+        if staged {
+            assert!(names.contains("work/a/file2.txt") && names.contains("work/a/file10.txt"));
+            assert!(!names.contains("outside.txt") && !names.contains("src/a/b/one.txt"));
+        } else {
+            assert!(names.trim().is_empty());
+        }
+        cx.refresh().unwrap();
+    }
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual
+            .debug_bounds("scm-dir-Discard-dir::untracked::work/a")
+            .unwrap()
+            .center();
+        visual.simulate_click(point, Default::default());
+    }
+    cx.run_until_parked();
+    view.update(cx, |root, _, cx| {
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .modals
+                .confirm_modal
+                .is_some()
+        );
+        // Cancelling the folder confirmation must leave every working file intact.
+        root.dispatch_action(GpuiAction::CancelConfirmModal, cx);
+    })
+    .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(project.join("work/a/file2.txt")).unwrap(),
+        "two"
+    );
+    assert_eq!(
+        std::fs::read_to_string(project.join("outside.txt")).unwrap(),
+        "outside"
+    );
+    cx.refresh().unwrap();
     let directory_generation = view
         .update(cx, |root, _, _| {
             let generation = root
