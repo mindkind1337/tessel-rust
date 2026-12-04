@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 25,
     "Review": 17,
-    "Done": 277
+    "Done": 278
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-97-314811",
-      "title": "Porter le choix de base de comparaison du panneau Changements Vue et le transmettre aux historiques local/SSH"
+      "id": "task-98-298064",
+      "title": "Porter le résumé de comparaison Vue et la section des fichiers déjà commités sur la branche, avec ouverture des différences"
     },
     {
       "state": "Doing",

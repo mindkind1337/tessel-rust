@@ -90,3 +90,79 @@ pub fn build(nodes: &[CommitNode], context: &Context) -> Vec<CommitHistoryRow> {
         })
         .collect()
 }
+
+/// Vue resolveCompareBase order: remote HEAD, main, master, then upstream.
+/// Reads local refs only; never fetches or changes repository configuration.
+pub fn resolve_base(
+    current: &str,
+    upstream: &str,
+    mut run: impl FnMut(&[&str]) -> Result<String, String>,
+) -> Option<String> {
+    let configured = current
+        .strip_prefix("refs/heads/")
+        .and_then(|branch| run(&["config", "--get", &format!("branch.{branch}.remote")]).ok())
+        .unwrap_or_default();
+    let configured = configured.trim();
+    let remote = if configured != "." && valid_name(configured) {
+        configured
+    } else {
+        "origin"
+    };
+    let symbolic = run(&[
+        "symbolic-ref",
+        "--quiet",
+        &format!("refs/remotes/{remote}/HEAD"),
+    ])
+    .unwrap_or_default();
+    let mut candidates = Vec::new();
+    if let Some(name) = symbolic.trim().strip_prefix("refs/remotes/")
+        && valid_name(name)
+    {
+        candidates.push(format!("refs/remotes/{name}"));
+    }
+    candidates.push(format!("refs/remotes/{remote}/main"));
+    candidates.push(format!("refs/remotes/{remote}/master"));
+    if valid_ref(upstream) {
+        candidates.push(upstream.to_owned());
+    }
+    candidates.into_iter().find(|candidate| {
+        run(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{candidate}^{{commit}}"),
+        ])
+        .is_ok_and(|s| {
+            let id = s.trim();
+            matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+    })
+}
+fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 200
+        && !name.starts_with('-')
+        && !name.contains(['\0', '~', '^', ':', '?', '*', '[', '\\'])
+        && !name.chars().any(char::is_whitespace)
+}
+
+/// The same resolution for a POSIX SSH session (variables are always quoted).
+pub const RESOLVE_BASE_SH: &str = r#"
+valid_name() {
+    [ -n "$1" ] && [ "${#1}" -le 200 ] || return 1
+    case "$1" in -*|*[[:space:]]*|*'~'*|*'^'*|*':'*|*'?'*|*'*'*|*'['*|*'\'*) return 1;; esac
+    return 0
+}
+remote=
+case "$current" in refs/heads/*) remote=$(git config --get "branch.${current#refs/heads/}.remote") || remote=;; esac
+if [ "$remote" = . ] || ! valid_name "$remote"; then remote=origin; fi
+symbolic=$(git symbolic-ref --quiet "refs/remotes/$remote/HEAD") || symbolic=
+base=
+set --
+case "$symbolic" in refs/remotes/*) if valid_name "${symbolic#refs/remotes/}"; then set -- "$symbolic"; fi;; esac
+set -- "$@" "refs/remotes/$remote/main" "refs/remotes/$remote/master"
+if [ -n "$upstream" ]; then set -- "$@" "$upstream"; fi
+for candidate do
+    if git rev-parse --verify --quiet "$candidate^{commit}" >/dev/null; then base=$candidate; break; fi
+done
+"#;

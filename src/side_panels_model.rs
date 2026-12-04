@@ -1750,6 +1750,9 @@ pub fn load_git_commit_history_with_base(
     } else {
         String::new()
     };
+    let base = base.or_else(|| {
+        history_refs::resolve_base(&current, &upstream, |args| run_git_safe(cwd, args))
+    });
     let cap = limit.clamp(1, 300).to_string();
     let raw = run_git_safe(
         cwd,

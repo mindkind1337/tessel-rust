@@ -651,6 +651,13 @@ fn local_history_uses_configured_upstream_and_explicit_base_on_real_git_refs() {
     ] {
         assert!(load_git_commit_history_with_base(repo.path(), 50, Some(base)).is_err());
     }
+    run(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/base",
+    ]);
+    let automatic = load_git_commit_history(repo.path(), 50).unwrap();
+    assert_eq!(automatic[2].graph.geometry.color, Color::Base);
     run(&["checkout", "--detach", "HEAD"]);
     let detached = load_git_commit_history(repo.path(), 50).unwrap();
     assert!(detached[0].graph.head);
@@ -658,5 +665,71 @@ fn local_history_uses_configured_upstream_and_explicit_base_on_real_git_refs() {
         detached
             .iter()
             .all(|r| r.graph.geometry.color != Color::Remote)
+    );
+}
+
+#[test]
+fn compare_base_resolution_follows_vue_priority_without_fetching() {
+    use side_panels_model::history_refs::resolve_base;
+    let repo = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| git::run(repo.path(), args, None);
+    run(&["init", "-b", "work"]).unwrap();
+    run(&[
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/nonexistent",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "root",
+    ])
+    .unwrap();
+    let resolve = || resolve_base("refs/heads/work", "refs/remotes/origin/work", run);
+    assert_eq!(resolve(), None);
+    for (name, expected) in [
+        ("origin/work", "origin/work"),
+        ("origin/master", "origin/master"),
+        ("origin/main", "origin/main"),
+    ] {
+        run(&["update-ref", &format!("refs/remotes/{name}"), "HEAD"]).unwrap();
+        assert_eq!(
+            resolve().as_deref(),
+            Some(format!("refs/remotes/{expected}").as_str())
+        );
+    }
+    run(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/release",
+    ])
+    .unwrap();
+    assert_eq!(resolve().as_deref(), Some("refs/remotes/origin/main"));
+    run(&["update-ref", "refs/remotes/origin/release", "HEAD"]).unwrap();
+    assert_eq!(resolve().as_deref(), Some("refs/remotes/origin/release"));
+    for remote in ["partner", "semi;colon"] {
+        run(&["config", "branch.work.remote", remote]).unwrap();
+        run(&[
+            "update-ref",
+            &format!("refs/remotes/{remote}/master"),
+            "HEAD",
+        ])
+        .unwrap();
+        assert_eq!(
+            resolve().as_deref(),
+            Some(format!("refs/remotes/{remote}/master").as_str())
+        );
+    }
+    for invalid in [".", "bad remote", "-option"] {
+        run(&["config", "branch.work.remote", invalid]).unwrap();
+        assert_eq!(resolve().as_deref(), Some("refs/remotes/origin/release"));
+    }
+    assert_eq!(
+        resolve_base("", "", run).as_deref(),
+        Some("refs/remotes/origin/release")
     );
 }

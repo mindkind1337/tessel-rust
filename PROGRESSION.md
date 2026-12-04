@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 277/327 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 278/328 (84.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Les couleurs du graphe local/SSH utilisent les références Git complètes et le suivi configuré. Les lecteurs acceptent une base explicite et distinguent les noms ambigus ; le contexte SSH est encadré avec les données de la même requête.
+Base automatique du graphe local/SSH selon Vue : HEAD distant, main/master existants, puis suivi. Pas de fetch ni modification du dépôt. Le suivi corrige la mention erronée d’un sélecteur.
 
-25 tests distincts réussis : 20 panneaux/modèles, 3 protocole/worker SSH, 1 historique sur serveur OpenSSH/WSL jetable et 1 parcours natif GPUI. Oracle couleurs Vue, noms ambigus, base explicite, HEAD détaché et pagination. Clippy strict toutes cibles/fonctionnalités et formatage validés.
+26 tests distincts réussis : 21 panneaux/modèles, 3 protocole/worker SSH, 1 serveur OpenSSH/WSL jetable et 1 parcours natif GPUI. Priorités, cible symbolique absente, remote configuré ou invalide, HEAD détaché et noms littéraux. Clippy strict toutes cibles/fonctionnalités et formatage validés.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Les couleurs du graphe local/SSH utilisent les références Git complètes et le
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-97-314811 | Porter le choix de base de comparaison du panneau Changements Vue et le transmettre aux historiques local/SSH | À faire |
+| task-98-298064 | Porter le résumé de comparaison Vue et la section des fichiers déjà commités sur la branche, avec ouverture des différences | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
 | task-14-420629 | Livrer réellement la consigne initiale des workers aux agents natifs et CLI avant finalisation NewTask | En cours |

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "e26081f",
+  "last_verified_rust_commit": "cc37ec6",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-97-314811",
-    "area": "Base de comparaison du panneau Changements",
-    "status": "Métadonnées et couleurs local/SSH validées. Le choix de base dans le panneau reste à porter et à transmettre aux lecteurs ; aucune base automatique inventée."
+    "card": "task-98-298064",
+    "area": "Résumé et fichiers de comparaison de branche",
+    "status": "Base automatique du graphe local/SSH validée. Restent le résumé de comparaison Vue, les totaux et les fichiers déjà commités sur la branche avec ouverture de leur différence."
   },
   "reports": [
     {
@@ -742,6 +742,13 @@
       "completed": "Les couleurs du graphe local/SSH utilisent les références Git complètes et le suivi configuré. Les lecteurs acceptent une base explicite et distinguent les noms ambigus ; le contexte SSH est encadré avec les données de la même requête.",
       "validation": "25 tests distincts réussis : 20 panneaux/modèles, 3 protocole/worker SSH, 1 historique sur serveur OpenSSH/WSL jetable et 1 parcours natif GPUI. Oracle couleurs Vue, noms ambigus, base explicite, HEAD détaché et pagination. Clippy strict toutes cibles/fonctionnalités et formatage validés.",
       "remaining": "Sélecteur de base de comparaison du panneau Changements, badges/disposition et captures comparables, autres liens et terminal invité complet. P11-12/P11-14 restent partiels ; audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b666 (this publication)",
+      "completed": "Base automatique du graphe local/SSH selon Vue : HEAD distant, main/master existants, puis suivi. Pas de fetch ni modification du dépôt. Le suivi corrige la mention erronée d’un sélecteur.",
+      "validation": "26 tests distincts réussis : 21 panneaux/modèles, 3 protocole/worker SSH, 1 serveur OpenSSH/WSL jetable et 1 parcours natif GPUI. Priorités, cible symbolique absente, remote configuré ou invalide, HEAD détaché et noms littéraux. Clippy strict toutes cibles/fonctionnalités et formatage validés.",
+      "remaining": "Résumé de comparaison (compteurs, totaux, lien de revue), fichiers déjà commités sur la branche, présentation et autres surfaces des liens. P11-12/P11-14 restent partiels ; audit 25/204 inchangé."
     }
   ],
   "domains": [

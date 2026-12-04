@@ -15,18 +15,26 @@ fn repo(root: &str) -> Result<String, String> {
     Ok(setup(root)? + "top=$(git rev-parse --show-toplevel) && cd -P \"$top\" || exit 2\n")
 }
 fn log_script(root: &str, base: Option<&str>) -> Result<String, String> {
-    history_refs::base_ref(base)?;
-    Ok(repo(root)?
+    let base = history_refs::base_ref(base)?;
+    let mut script = repo(root)?
         + r#"head=$(git rev-parse --verify --quiet HEAD) || exit 0
 current=$(git symbolic-ref --quiet HEAD) || current=
 upstream=
 if [ -n "$current" ]; then
     upstream=$(git for-each-ref --format='%(upstream)' "$current") || exit 2
 fi
-printf 'tessel-history-v1\0%s\0%s\0%s\0' "$head" "$current" "$upstream"
-"# + &format!(
-        "exec git --no-pager log --no-show-signature --no-color --decorate=full --topo-order -n{COMMIT_PROBE_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' \"$head\" --\n"
-    ))
+"#;
+    if let Some(base) = base {
+        script.push_str(&format!("base={}\n", crate::launch::posix_quote(&base)));
+    } else {
+        script.push_str(history_refs::RESOLVE_BASE_SH);
+    }
+    script.push_str(
+        r#"printf 'tessel-history-v2\0%s\0%s\0%s\0%s\0' "$head" "$current" "$upstream" "$base"
+"#,
+    );
+    script.push_str(&format!("exec git --no-pager log --no-show-signature --no-color --decorate=full --topo-order -n{COMMIT_PROBE_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' \"$head\" --\n"));
+    Ok(script)
 }
 
 fn resolve_script(root: &str, hash: &str) -> Result<String, String> {
@@ -54,20 +62,22 @@ pub(crate) fn resolve_commit(
     Ok(crate::commit_links::parse_commit(&raw, hash))
 }
 
-fn rows(raw: &str, base: Option<&str>) -> Result<Vec<CommitHistoryRow>, String> {
+fn rows(raw: &str) -> Result<Vec<CommitHistoryRow>, String> {
     if raw.is_empty() {
         return Ok(Vec::new());
     }
-    let mut header = raw.splitn(5, '\0');
-    if header.next() != Some("tessel-history-v1") {
+    let mut header = raw.splitn(6, '\0');
+    if header.next() != Some("tessel-history-v2") {
         return Err("Invalid remote history framing.".into());
     }
     let head = header.next().ok_or("Missing history HEAD.")?.to_owned();
     let current = header.next().ok_or("Missing history branch.")?.to_owned();
     let upstream = header.next().ok_or("Missing history upstream.")?.to_owned();
+    let base = header.next().ok_or("Missing history base.")?.to_owned();
     if !valid_hash(&head)
         || (!current.is_empty() && !history_refs::valid_ref(&current))
         || (!upstream.is_empty() && !history_refs::valid_ref(&upstream))
+        || (!base.is_empty() && !history_refs::valid_ref(&base))
     {
         return Err("Invalid remote history context.".into());
     }
@@ -109,7 +119,7 @@ fn rows(raw: &str, base: Option<&str>) -> Result<Vec<CommitHistoryRow>, String> 
             head,
             current,
             upstream,
-            base: history_refs::base_ref(base)?,
+            base: (!base.is_empty()).then_some(base),
         },
     ))
 }
@@ -198,7 +208,7 @@ impl Request {
         match self {
             Self::Log { base } => {
                 let out = capture(ssh, host, &log_script(root, base.as_deref())?)?;
-                Ok(Reply::Log(rows(&out, base.as_deref())?))
+                Ok(Reply::Log(rows(&out)?))
             }
             Self::Files(hash) => Ok(Reply::Files(
                 hash.clone(),
@@ -293,10 +303,10 @@ mod tests {
         let head = "a".repeat(40);
         let parent = "b".repeat(40);
         let raw = format!(
-            "tessel-history-v1\0{head}\0refs/heads/main\0refs/remotes/origin/main\0{head}\0aaaaaaa\0{parent}\0Author\x002026-12-04\0HEAD -> refs/heads/main, refs/heads/origin/main, tag: refs/tags/main\0Head\0Body\0{parent}\0bbbbbbb\0{}\0Author\x002026-12-03\0refs/remotes/origin/main\0Parent\0Body\0",
+            "tessel-history-v2\0{head}\0refs/heads/main\0refs/remotes/origin/main\0\0{head}\0aaaaaaa\0{parent}\0Author\x002026-12-04\0HEAD -> refs/heads/main, refs/heads/origin/main, tag: refs/tags/main\0Head\0Body\0{parent}\0bbbbbbb\0{}\0Author\x002026-12-03\0refs/remotes/origin/main\0Parent\0Body\0",
             "c".repeat(40)
         );
-        let rows = rows(&raw, None).unwrap();
+        let rows = rows(&raw).unwrap();
         assert_eq!(
             rows[0].graph.geometry.color,
             crate::git_history_graph::Color::Current
@@ -313,8 +323,8 @@ mod tests {
                 .unwrap()
                 .contains("--decorate=full")
         );
-        assert!(super::rows(&raw.replace("refs/heads/main\0", "HEAD^\0"), None).is_err());
-        assert!(super::rows(raw.trim_end_matches('\0'), None).is_err());
+        assert!(super::rows(&raw.replace("refs/heads/main\0", "HEAD^\0")).is_err());
+        assert!(super::rows(raw.trim_end_matches('\0')).is_err());
     }
 
     #[test]
@@ -393,7 +403,7 @@ mod tests {
         assert!(worker.loading());
         assert!(tree_script("/tmp", "HEAD", None).is_err());
         assert!(files("R100\0old\0\0").is_err());
-        assert!(rows("truncated", None).is_err());
+        assert!(rows("truncated").is_err());
     }
 
     #[cfg(windows)]
@@ -501,6 +511,22 @@ git branch origin/main
         );
         assert!(
             colored
+                .iter()
+                .flat_map(|r| &r.graph.output)
+                .any(|l| l.color == crate::git_history_graph::Color::Base)
+        );
+        run(&(repo(&root).unwrap()
+            + "git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/base\n"));
+        let automatic = log();
+        assert_eq!(
+            automatic.iter().map(|r| &r.graph).collect::<Vec<_>>(),
+            colored.iter().map(|r| &r.graph).collect::<Vec<_>>()
+        );
+        run(&(repo(&root).unwrap()
+            + "git config branch.main.remote 'semi;colon'\ngit update-ref 'refs/remotes/semi;colon/master' HEAD^2\n"));
+        let quoted_remote = log();
+        assert!(
+            quoted_remote
                 .iter()
                 .flat_map(|r| &r.graph.output)
                 .any(|l| l.color == crate::git_history_graph::Color::Base)
