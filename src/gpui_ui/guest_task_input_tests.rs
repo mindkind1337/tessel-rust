@@ -6,6 +6,95 @@ use crate::share::{
 use crate::share_panel::{DialogTab, ShareGpuiAction};
 use gpui::TestAppContext;
 use std::time::{Duration, Instant};
+mod linked_commit_fixture {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/support/guest_git_repo.rs"
+    ));
+}
+
+#[gpui::test]
+fn native_guest_linked_commit_outside_page_opens_files_and_clears_on_project_switch(
+    cx: &mut TestAppContext,
+) {
+    let (dir, _host, _cards, view, scope) = joined_guest(cx);
+    let hash = linked_commit_fixture::outside_commit(&dir.path().join("project-1"), dir.path());
+    view.update(cx, |root, _, cx| {
+        root.dispatch(
+            GpuiAction::Share(ShareGpuiAction::GuestGitNavigate(scope, hash[..7].into())),
+            cx,
+        )
+    })
+    .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let ready = view
+            .update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+                let git = root
+                    .app
+                    .gpui_snapshot(1100., 850., 4.)
+                    .modals
+                    .share
+                    .guest_git;
+                git.history.is_some()
+                    && git.outside.as_ref().is_some_and(|c| c.id == hash)
+                    && git.files.is_some()
+            })
+            .unwrap();
+        cx.refresh().unwrap();
+        if ready {
+            break;
+        }
+        assert!(Instant::now() < deadline, "outside commit did not load");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(visual.debug_bounds("guest-history-commit-0").is_some());
+    assert!(visual.debug_bounds("guest-history-graph-0").is_none());
+    assert!(visual.debug_bounds("guest-history-graph-1").is_some());
+    let button = visual.debug_bounds("guest-commit-file-0").unwrap();
+    visual.simulate_click(button.center(), Default::default());
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        view.update(cx, |root, _, cx| {
+            if root.poll_backend(cx) {
+                cx.notify();
+            }
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        if gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("guest-comparison-workspace")
+            .is_some()
+        {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    view.update(cx, |root, _, cx| {
+        root.dispatch(
+            GpuiAction::Share(ShareGpuiAction::GuestProject {
+                session: scope.session,
+                project: 2,
+            }),
+            cx,
+        );
+        let git = root
+            .app
+            .gpui_snapshot(1100., 850., 4.)
+            .modals
+            .share
+            .guest_git;
+        assert!(git.outside.is_none());
+        assert!(git.selected_commit.is_none());
+        assert!(git.tabs.is_empty());
+    })
+    .unwrap();
+}
 
 fn joined_guest(
     cx: &mut TestAppContext,

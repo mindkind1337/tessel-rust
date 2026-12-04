@@ -102,7 +102,9 @@ pub(super) fn render(
                 cx,
             )
         }));
-    if let Some(g) = history.graph.get(index) {
+    if !commit.outside
+        && let Some(g) = history.graph.get(index)
+    {
         row = row.child(
             div()
                 .debug_selector(move || format!("guest-history-graph-{index}"))

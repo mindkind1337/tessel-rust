@@ -1352,7 +1352,7 @@ fn render_share_modal(
                 if sh.guest_git_open {
                     content = content.child(projects);
                     let git = &sh.guest_git;
-                    if !git.pending {
+                    if !git.pending && !git.link_pending {
                         content = content.child(modal_btn(
                             "guest-history-refresh",
                             if french { "Actualiser" } else { "Refresh" }.into(),
@@ -1375,7 +1375,9 @@ fn render_share_modal(
                         content =
                             content.child(div().text_color(tokens.warn).child(notice.text(french)));
                     }
-                    if let Some(history) = &git.history {
+                    if let Some(notice)=&git.link_notice { content=content.child(div().text_color(tokens.warn).child(notice.text(french))); }
+                    let display_history=git.history_for_display();
+                    if let Some(history) = &display_history {
                         if let Some(current) = &history.current_ref {
                             content = content.child(div().text_color(tokens.text_dim)
                                 .child(format!("HEAD · {}", current.label(french))));
@@ -1394,12 +1396,12 @@ fn render_share_modal(
                             history_rows = history_rows.child(super::guest_history_graph::render(history,index,scope,selected,french,tokens,cx));
                             if selected {
                                 history_rows = history_rows
-                                    .child(div().text_color(tokens.text_dim).child(format!(
+                                    .when(!commit.outside, |el| el.child(div().text_color(tokens.text_dim).child(format!(
                                         "{} · {}",
                                         commit.author,
                                         commit.date()
                                     )))
-                                    .child(div().child(commit.message.clone()))
+                                    .child(div().child(commit.message.clone())))
                                     .child(modal_btn(
                                         format!("guest-history-copy-{index}"),
                                         if french {
@@ -1511,7 +1513,7 @@ fn render_share_modal(
                             }
                         }
                         content=content.child(history_rows);
-                        if history.has_more && history.limit < 200 && !git.pending {
+                        if history.has_more && history.limit < 200 && !git.pending && !git.link_pending {
                             content = content.child(modal_btn(
                                 "guest-history-more",
                                 if french {

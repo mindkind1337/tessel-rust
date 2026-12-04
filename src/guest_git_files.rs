@@ -46,7 +46,7 @@ fn relative(path: &str) -> bool {
         && path.split('/').all(|p| !matches!(p, "" | "." | ".."))
 }
 impl CommitFiles {
-    fn parse(value: Value, hash: &str) -> Option<Self> {
+    pub(super) fn parse(value: Value, hash: &str) -> Option<Self> {
         let page: Self = serde_json::from_value(value).ok()?;
         if page.commit != hash || page.entries.len() > 5000 || page.hidden > 1_000_000 {
             return None;

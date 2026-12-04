@@ -466,6 +466,124 @@ fn selected_history() -> (Controller, Scope, String, String) {
 fn files_reply(hash: &str) -> Value {
     json!({"commit":hash,"entries":[{"status":"R","path":"new.txt","oldPath":"old.txt","added":2,"removed":1}],"hidden":1,"truncated":true})
 }
+fn navigate(c: &mut Controller, scope: Scope, hash: &str) -> mpsc::Sender<Reply> {
+    let (tx, rx) = mpsc::channel();
+    assert!(c.navigate_commit(scope, hash, Instant::now(), |req| {
+        assert_eq!(req["op"], "scm.commitFiles");
+        assert_eq!(req["commit"], hash);
+        assert_eq!(req["projectId"], scope.project);
+        Ok(rx)
+    }));
+    tx
+}
+#[test]
+fn guest_commit_navigation_outside_page_survives_refresh_and_reconciles_metadata() {
+    let (mut c, scope, first, _) = selected_history();
+    let old = "ef".repeat(20);
+    navigate(&mut c, scope, &old[..7])
+        .send(Ok(files_reply(&old)))
+        .unwrap();
+    c.poll(Instant::now());
+    let v = c.snapshot();
+    assert_eq!(v.selected_commit.as_deref(), Some(old.as_str()));
+    assert_eq!(v.files.as_ref().unwrap().commit, old);
+    let displayed = v.history_for_display().unwrap();
+    assert_eq!(displayed.items[0].id, old);
+    assert!(displayed.items[0].outside);
+    assert!(displayed.items[0].author.is_empty());
+    assert!(std::sync::Arc::ptr_eq(
+        &displayed,
+        &v.history_for_display().unwrap()
+    ));
+    start(&mut c, scope, Action::History(50))
+        .send(Ok(history_reply(&first, 50)))
+        .unwrap();
+    c.poll(Instant::now());
+    assert_eq!(c.snapshot().selected_commit.as_deref(), Some(old.as_str()));
+    assert!(c.snapshot().files.is_some());
+    start(&mut c, scope, Action::History(50))
+        .send(Ok(history_reply(&old, 50)))
+        .unwrap();
+    c.poll(Instant::now());
+    let v = c.snapshot();
+    assert!(v.outside.is_none());
+    assert_eq!(v.history_for_display().unwrap().items.len(), 1);
+    assert_eq!(v.history.unwrap().items[0].author, "Author");
+}
+#[test]
+fn guest_commit_navigation_cancels_previous_scope_and_manual_selection() {
+    let (mut c, scope, first, second) = selected_history();
+    let old = navigate(&mut c, scope, &first[..7]);
+    let new = navigate(&mut c, scope, &second[..7]);
+    assert!(old.send(Ok(files_reply(&first))).is_err());
+    assert!(
+        c.navigate_commit(scope, &second[..7], Instant::now(), |_| panic!(
+            "duplicate request"
+        ))
+    );
+    assert!(c.select_commit(scope, &first));
+    assert!(new.send(Ok(files_reply(&second))).is_err());
+    let old = navigate(&mut c, scope, &second[..7]);
+    c.bind(
+        Some(Scope {
+            session: scope.session + 1,
+            project: scope.project,
+        }),
+        false,
+    );
+    assert!(old.send(Ok(files_reply(&second))).is_err());
+    assert!(c.snapshot().outside.is_none());
+    assert!(c.snapshot().history_for_display().is_none());
+}
+#[test]
+fn guest_commit_navigation_rejects_spoofing_unsafe_files_and_expressions() {
+    let (mut c, scope, first, second) = selected_history();
+    for hash in ["HEAD", "abc123", "../../file", "abc1234^", "--all"] {
+        assert!(!c.navigate_commit(scope, hash, Instant::now(), |_| panic!("invalid request")));
+    }
+    assert!(!c.navigate_commit(
+        Scope {
+            project: 99,
+            ..scope
+        },
+        &first[..7],
+        Instant::now(),
+        |_| panic!("wrong scope")
+    ));
+    let mut unsafe_page = files_reply(&first);
+    unsafe_page["entries"][0]["path"] = json!("../private");
+    for page in [
+        files_reply(&second),
+        unsafe_page,
+        json!({"commit":&first[..7],"entries":[],"hidden":0,"truncated":false}),
+    ] {
+        navigate(&mut c, scope, &first[..7]).send(Ok(page)).unwrap();
+        c.poll(Instant::now());
+        assert_eq!(c.snapshot().link_notice, Some(Notice::Invalid));
+        assert!(c.snapshot().outside.is_none());
+    }
+}
+#[test]
+fn guest_commit_navigation_timeout_queue_failure_and_concurrent_history_keep_state_consistent() {
+    let (mut c, scope, first, second) = selected_history();
+    let old = navigate(&mut c, scope, &first[..7]);
+    assert!(!c.navigate_commit(scope, &second[..7], Instant::now(), |_| Err("full".into())));
+    assert!(old.send(Ok(files_reply(&first))).is_err());
+    assert_eq!(c.snapshot().link_notice, Some(Notice::Busy));
+    assert!(!c.snapshot().link_pending);
+    let _tx = navigate(&mut c, scope, &first[..7]);
+    c.poll(Instant::now() + Duration::from_secs(30));
+    assert_eq!(c.snapshot().link_notice, Some(Notice::Unavailable));
+    let history = start(&mut c, scope, Action::History(50));
+    let old = "ef".repeat(20);
+    navigate(&mut c, scope, &old[..7])
+        .send(Ok(files_reply(&old)))
+        .unwrap();
+    history.send(Ok(history_reply(&first, 50))).unwrap();
+    c.poll(Instant::now());
+    assert_eq!(c.snapshot().selected_commit.as_deref(), Some(old.as_str()));
+    assert!(c.snapshot().outside.is_some());
+}
 fn start_files(c: &mut Controller, scope: Scope, hash: &str) -> mpsc::Sender<Reply> {
     let (tx, rx) = mpsc::channel();
     assert!(c.start_files(scope, Instant::now(), |req| {

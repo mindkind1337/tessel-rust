@@ -1526,3 +1526,47 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
     assert!(has_text_containing(&out.shapes, "Before"));
     assert!(has_text_containing(&out.shapes, "After"));
 }
+
+mod linked_commit_fixture {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/support/guest_git_repo.rs"
+    ));
+}
+#[test]
+fn compatibility_guest_linked_commit_outside_page_is_visible_and_project_bound() {
+    let (dir, _host, mut panel) = guest_file_fixture();
+    let hash = linked_commit_fixture::outside_commit(&dir.path().join("p1"), dir.path());
+    let scope = panel.guest_git_snapshot().scope.unwrap();
+    assert!(panel.navigate_guest_commit(scope, &hash[..7]));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        panel.poll_guest_requests();
+        let git = panel.guest_git_snapshot();
+        if git.history.is_some() && git.files.is_some() && git.outside.is_some() {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let ctx = egui::Context::default();
+    ctx.style_mut(|s| s.animation_time = 0.0);
+    let mut out = draw_guest_files(&ctx, &mut panel, vec![]);
+    for _ in 0..3 {
+        out = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    assert!(has_text_containing(&out.shapes, &hash[..7]));
+    assert!(has_text_containing(&out.shapes, "linked.txt"));
+    assert_eq!(
+        panel.guest_git_snapshot().selected_commit.as_deref(),
+        Some(hash.as_str())
+    );
+    panel.apply_gpui_share_action(
+        share_panel::ShareGpuiAction::GuestProject {
+            session: scope.session,
+            project: 2,
+        },
+        &[],
+    );
+    assert!(panel.guest_git_snapshot().outside.is_none());
+}

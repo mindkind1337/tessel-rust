@@ -22,6 +22,8 @@ mod refs;
 pub use refs::HistoryRef;
 #[path = "guest_git_graph.rs"]
 pub mod graph;
+#[path = "guest_git_navigation.rs"]
+mod navigation;
 
 pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
@@ -74,6 +76,10 @@ pub struct Snapshot {
     pub status: Option<String>,
     pub history: Option<std::sync::Arc<History>>,
     pub selected_commit: Option<String>,
+    pub outside: Option<HistoryCommit>,
+    pub link_pending: bool,
+    pub link_notice: Option<Notice>,
+    display_history: Option<std::sync::Arc<History>>,
     pub files: Option<std::sync::Arc<CommitFiles>>,
     pub files_pending: bool,
     pub files_notice: Option<Notice>,
@@ -109,6 +115,7 @@ pub struct Controller {
     comparison_navigation: Option<bool>,
     navigation_ready: bool,
     layout_request: Option<bool>,
+    link_pending: Option<navigation::Pending>,
     revision: u64,
     oversized: bool,
 }
@@ -117,7 +124,7 @@ impl Controller {
         self.view.clone()
     }
     pub fn busy(&self) -> bool {
-        self.pending.is_some() || self.file_pending.is_some()
+        self.pending.is_some() || self.file_pending.is_some() || self.link_pending.is_some()
     }
     pub fn bind(&mut self, scope: Option<Scope>, writable: bool) -> bool {
         let changed = self.view.scope != scope || self.view.writable != writable;
@@ -136,6 +143,11 @@ impl Controller {
             self.view.status = None;
             self.view.history = None;
             self.view.selected_commit = None;
+            self.view.outside = None;
+            self.link_pending = None;
+            self.view.link_pending = false;
+            self.view.link_notice = None;
+            self.view.display_history = None;
             self.clear_files();
             self.view.hidden = 0;
             self.view.limited = false;
@@ -153,16 +165,20 @@ impl Controller {
     }
     pub fn select_commit(&mut self, scope: Scope, hash: &str) -> bool {
         if self.view.scope != Some(scope)
-            || !self
-                .view
-                .history
-                .as_ref()
-                .is_some_and(|h| h.items.iter().any(|c| c.id == hash))
+            || !(self.view.outside.as_ref().is_some_and(|c| c.id == hash)
+                || self
+                    .view
+                    .history
+                    .as_ref()
+                    .is_some_and(|h| h.items.iter().any(|c| c.id == hash)))
         {
             return false;
         }
         self.view.selected_commit =
             (self.view.selected_commit.as_deref() != Some(hash)).then(|| hash.to_string());
+        self.link_pending = None;
+        self.view.link_pending = false;
+        self.view.link_notice = None;
         self.clear_files();
         true
     }
@@ -261,7 +277,8 @@ impl Controller {
         true
     }
     pub fn poll(&mut self, now: Instant) -> bool {
-        let files_changed = self.poll_files(now) | self.poll_comparison(now);
+        let files_changed =
+            self.poll_files(now) | self.poll_comparison(now) | self.poll_navigation(now);
         let Some(pending) = &self.pending else {
             return files_changed;
         };
@@ -275,16 +292,23 @@ impl Controller {
         self.view.notice = match (pending.action, result) {
             (Action::History(limit), Some(Ok(value))) => match History::parse(value, limit) {
                 Some(history) => {
-                    if self
-                        .view
-                        .selected_commit
-                        .as_ref()
-                        .is_some_and(|id| !history.items.iter().any(|c| &c.id == id))
-                    {
+                    if self.view.selected_commit.as_ref().is_some_and(|id| {
+                        !history.items.iter().any(|c| &c.id == id)
+                            && !self.view.outside.as_ref().is_some_and(|c| &c.id == id)
+                    }) {
                         self.view.selected_commit = None;
                         self.clear_files();
                     }
+                    if self
+                        .view
+                        .outside
+                        .as_ref()
+                        .is_some_and(|c| history.items.iter().any(|item| item.id == c.id))
+                    {
+                        self.view.outside = None;
+                    }
                     self.view.history = Some(std::sync::Arc::new(history));
+                    self.view.rebuild_history_display();
                     None
                 }
                 None => Some(Notice::Invalid),
@@ -373,6 +397,8 @@ pub struct HistoryCommit {
     pub references: Vec<HistoryRef>,
     #[serde(default)]
     pub parent_ids: Vec<String>,
+    #[serde(skip)]
+    pub outside: bool,
 }
 impl History {
     fn parse(value: Value, limit: u16) -> Option<Self> {

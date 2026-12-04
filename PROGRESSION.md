@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 270/319 (84.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 271/320 (84.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Accepter les hashes abrégés dans scm.commitFiles et résoudre uniquement un objet commit unique, sans confusion avec une branche nommée comme un hash. Conserver le filtrage des chemins, les contrôles d’autorité et les erreurs sans diagnostics privés.
+Ajouter la navigation invitée vers un commit hors page, sa sélection et ses fichiers dans les deux interfaces. Préserver la sélection à l’actualisation, compléter les métadonnées si le commit entre dans la page et invalider les réponses remplacées ou d’une autre session/projet.
 
-13 tests ciblés réussis : neuf tests de résolution/fichiers, trois de versions et un de révocation après lecture. Cas réel de branche hexadécimale, objets non commit, chemins privés et sous-projet; simulation des réponses ambiguës/tronquées et erreurs privées. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.
+40 tests distincts réussis : 32 contrôleur/graphes/références/alignement, deux nouveaux parcours hors page GPUI/Compatibility, deux régressions interfaces et quatre contrats hôte. Le parcours natif ouvre aussi la comparaison et vérifie son effacement au changement de projet. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés. Les tests invoquent directement l’action de navigation; aucun clic de terminal n’est encore certifié.
 
 ## Travail ouvert
 

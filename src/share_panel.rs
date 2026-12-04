@@ -210,6 +210,7 @@ pub struct SharePanel {
     save_then_close: Option<(crate::guest_file_editor::Key, u8)>,
     pub guest_new_file_name: String,
     guest_git: crate::guest_git::Controller,
+    guest_git_reveal: bool,
     pub(crate) workspace_comparison_request: bool,
     confirm_guest_git_discard: bool,
     guest_task_board: crate::guest_task_board::Controller,
@@ -269,6 +270,7 @@ impl Default for SharePanel {
             save_then_close: None,
             guest_new_file_name: String::new(),
             guest_git: Default::default(),
+            guest_git_reveal: false,
             workspace_comparison_request: false,
             confirm_guest_git_discard: false,
             guest_task_board: Default::default(),
@@ -531,6 +533,7 @@ impl SharePanel {
             && git.files.is_none()
             && !git.files_pending
             && !git.pending
+            && !git.link_pending
             && git.files_notice.is_none()
             && let Some(scope) = git.scope
         {
@@ -540,6 +543,7 @@ impl SharePanel {
         if self.guest_sub_view == GuestSubView::Git
             && git.history.is_none()
             && !git.pending
+            && !git.link_pending
             && git.notice.is_none()
             && let Some(scope) = git.scope
         {
@@ -3487,6 +3491,7 @@ pub(crate) enum ShareGpuiAction {
     GuestGitToggleComparisonLayout,
     GuestGitOpenComparison(crate::guest_task_board::Scope),
     GuestGitSelectComparison(crate::guest_git::TabKey),
+    GuestGitNavigate(crate::guest_task_board::Scope, String),
     GuestGitCloseComparison(crate::guest_git::TabKey),
     GuestFilesTab(crate::guest_task_board::Scope, bool),
     GuestDirectory(crate::guest_task_board::Scope, String),
@@ -3755,6 +3760,9 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestGitHistory(scope, limit) => {
                 self.request_guest_git(scope, crate::guest_git::Action::History(limit));
+            }
+            ShareGpuiAction::GuestGitNavigate(scope, hash) => {
+                self.navigate_guest_commit(scope, &hash);
             }
             ShareGpuiAction::GuestGitFiles(scope) => {
                 self.request_guest_commit_files(scope);
