@@ -1130,8 +1130,10 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
     let project = dir.path().join("project-1");
     let config = dir.path().join("empty-git-config");
     std::fs::write(&config, "").unwrap();
+    std::fs::write(project.join("tracked.txt"), "fixture\n").unwrap();
     for args in [
         vec!["init", "-q"],
+        vec!["add", "tracked.txt"],
         vec![
             "-c",
             "user.name=Fixture",
@@ -1186,6 +1188,25 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
             std::thread::sleep(Duration::from_millis(10));
         }
     }
+
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        view.update(cx, |root, _, cx| {
+            if root.poll_backend(cx) {
+                cx.notify();
+            }
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        if gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("guest-commit-file-0")
+            .is_some()
+        {
+            break;
+        }
+        assert!(Instant::now() < deadline, "commit files did not render");
+        std::thread::sleep(Duration::from_millis(10));
+    }
     cx.refresh().unwrap();
     view.update(cx, |root, _, cx| {
         let git = root
@@ -1215,6 +1236,7 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
             .modals
             .share
             .guest_git;
+        assert!(git.files.is_none());
         assert!(git.history.is_none());
         assert!(git.selected_commit.is_none());
     })

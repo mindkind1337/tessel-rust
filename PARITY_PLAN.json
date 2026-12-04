@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "c6d409b",
+  "last_verified_rust_commit": "46243af",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Contrat hôte scm.commitFiles validé : premier parent, renommages, statistiques, chemins réels et contrôles par lots. Racines Git privées refusées avant exécution. Navigation invitée, graphe et liens encore ouverts."
+    "status": "Liste des fichiers des commits invités validée dans les deux interfaces, avec sélection et réponses isolées. Ouverture des différences, graphe et liens invités encore ouverts."
   },
   "reports": [
     {
@@ -644,6 +644,13 @@
       "completed": "Porter scm.commitFiles : liste des fichiers du commit, renommages et statistiques, avec confinement, vérification des chemins réels et contrôles par lots. Refuser les racines de métadonnées Git pour les deux lectures partagées.",
       "validation": "Seize tests distincts réussis : cinq tests commitFiles (réexécutés dans les cibles application et Compatibility), cinq régressions historique/GPUI, cinq contrôles d’autorité et un test statistiques/diff Git. Refus des dépôts nus et de leur dossier objects confirmé. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.",
       "remaining": "Navigation des fichiers et différences de commit côté invité, graphe et références de branches, liens depuis les terminaux invités et comparaison complète."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b652",
+      "completed": "Afficher les fichiers du commit invité sélectionné dans GPUI et Compatibility, avec renommages, statistiques, compte de fichiers masqués et liste partielle. Ignorer les réponses tardives après changement de sélection ou de session.",
+      "validation": "Vingt et un tests distincts réussis : quinze tests du contrôleur, deux tests de clic GPUI/Compatibility avec hôte local et quatre tests du contrat historique. Le test Compatibility a révélé une hauteur figée, corrigée puis revérifiée. Clippy strict toutes cibles et fonctionnalités et formatage réussis.",
+      "remaining": "Ouverture des différences de fichiers, graphe et références de branches, liens depuis les terminaux invités et comparaison visuelle complète."
     }
   ],
   "domains": [

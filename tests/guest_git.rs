@@ -306,3 +306,89 @@ fn guest_history_drops_results_on_project_session_change_and_timeout() {
     assert_eq!(c.snapshot().notice, Some(Notice::Unavailable));
     assert!(!c.snapshot().pending);
 }
+
+fn selected_history() -> (Controller, Scope, String, String) {
+    let mut c = Controller::default();
+    let scope = scope(1);
+    let first = "ab".repeat(20);
+    let second = "cd".repeat(20);
+    c.bind(Some(scope), false);
+    let mut page = history_reply(&first, 50);
+    let other = history_reply(&second, 50)["items"][0].clone();
+    page["items"].as_array_mut().unwrap().push(other);
+    start(&mut c, scope, Action::History(50))
+        .send(Ok(page))
+        .unwrap();
+    c.poll(Instant::now());
+    assert!(c.select_commit(scope, &first));
+    (c, scope, first, second)
+}
+fn files_reply(hash: &str) -> Value {
+    json!({"commit":hash,"entries":[{"status":"R","path":"new.txt","oldPath":"old.txt","added":2,"removed":1}],"hidden":1,"truncated":true})
+}
+fn start_files(c: &mut Controller, scope: Scope, hash: &str) -> mpsc::Sender<Reply> {
+    let (tx, rx) = mpsc::channel();
+    assert!(c.start_files(scope, Instant::now(), |req| {
+        assert_eq!(req["commit"], hash);
+        assert_eq!(req["projectId"], scope.project);
+        Ok(rx)
+    }));
+    tx
+}
+#[test]
+fn guest_commit_files_cancel_old_selection_and_scope_replies() {
+    let (mut c, scope, first, second) = selected_history();
+    let tx = start_files(&mut c, scope, &first);
+    assert!(c.select_commit(scope, &second));
+    assert!(tx.send(Ok(files_reply(&first))).is_err());
+    let tx = start_files(&mut c, scope, &second);
+    tx.send(Ok(files_reply(&second))).unwrap();
+    assert!(c.poll(Instant::now()));
+    let page = c.snapshot().files.unwrap();
+    assert_eq!(page.commit, second);
+    assert_eq!(page.entries[0].label(), "R  old.txt → new.txt  +2 −1");
+    assert_eq!(page.hidden, 1);
+    assert!(page.truncated);
+    let tx = start_files(&mut c, scope, &second);
+    c.bind(
+        Some(Scope {
+            session: 2,
+            project: scope.project,
+        }),
+        false,
+    );
+    assert!(tx.send(Ok(files_reply(&second))).is_err());
+    assert!(c.snapshot().files.is_none());
+    assert!(!c.snapshot().files_pending);
+}
+#[test]
+fn guest_commit_files_reject_wrong_commit_and_unsafe_path_and_allow_retry() {
+    let (mut c, scope, first, second) = selected_history();
+    let mut unsafe_path = files_reply(&first);
+    unsafe_path["entries"][0]["path"] = json!("../private.txt");
+    let mut missing_origin = files_reply(&first);
+    missing_origin["entries"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("oldPath");
+    for value in [files_reply(&second), unsafe_path, missing_origin] {
+        start_files(&mut c, scope, &first).send(Ok(value)).unwrap();
+        c.poll(Instant::now());
+        assert!(c.snapshot().files.is_none());
+        assert_eq!(c.snapshot().files_notice, Some(Notice::Invalid));
+    }
+    let _tx = start_files(&mut c, scope, &first);
+    c.poll(Instant::now() + Duration::from_secs(30));
+    assert_eq!(c.snapshot().files_notice, Some(Notice::Unavailable));
+    start_files(&mut c, scope, &first)
+        .send(Ok(files_reply(&first)))
+        .unwrap();
+    c.poll(Instant::now());
+    assert!(c.snapshot().files.is_some());
+    assert!(c.snapshot().files_notice.is_none());
+    c.select_commit(scope, &first);
+    assert!(c.snapshot().files.is_none());
+    assert!(!c.start_files(scope, Instant::now(), |_| panic!(
+        "collapsed commit must not request files"
+    )));
+}

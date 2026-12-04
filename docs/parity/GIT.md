@@ -90,3 +90,7 @@ This is not the full reference Changes graph: branch-reference display, commit f
 The host implements `scm.commitFiles` through the existing hardened Git runner and authorization adapter. It accepts a full commit ID, compares against the first parent (or empty tree for a root commit), and returns status, path, rename origin and line counts. Both rename sides must belong to the shared project and pass private/secret, resolved-path and sticky-privacy checks. Deleted historical directories resolve through their surviving ancestor. Hidden entries contribute only a count. Privacy checks run in bounded batches, preserving checks for large rename lists. Both history and commit-file requests reject bare repositories and Git metadata roots before invoking Git. Truncated Git captures are refused; a 5,000-record cap is explicit in the response.
 
 Guest file/diff UI and terminal commit links are not enabled by this backend operation alone.
+
+### Guest commit file list (b652)
+
+Expanding a commit requests `scm.commitFiles` for that exact selection. Both renderers show paths, rename origins and added/removed counts, distinguishing binary/unknown counts, hidden entries and truncated lists. The controller validates the echoed commit, path shape, statuses, row bounds and duplicate paths. Selection/scope changes drop the pending reply and clear its list; errors expose an explicit retry. Compatibility reserves the available scroll height for asynchronously loaded Git details instead of clipping them to the initial empty view. This list is not yet a file-diff viewer.

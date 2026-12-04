@@ -1392,6 +1392,7 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
     std::fs::write(&config, "").unwrap();
     for args in [
         vec!["init", "-q"],
+        vec!["add", "a.txt"],
         vec![
             "-c",
             "user.name=Fixture",
@@ -1453,4 +1454,24 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
     let row = find_text_center(&out.shapes, &label).unwrap();
     draw_guest_files(&ctx, &mut panel, click_events(row));
     assert_eq!(panel.guest_git_snapshot().selected_commit, Some(id));
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while panel.guest_git_snapshot().files.is_none() {
+        panel.poll_guest_requests();
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // The collapsing section clips to its previous frame's height on first layout.
+    let mut out = draw_guest_files(&ctx, &mut panel, vec![]);
+    for _ in 0..3 {
+        out = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    assert!(
+        has_text_containing(&out.shapes, "a.txt"),
+        "{:?}",
+        painted_texts(&out.shapes)
+    );
+    assert_eq!(
+        panel.guest_git_snapshot().files.unwrap().entries[0].path,
+        "a.txt"
+    );
 }

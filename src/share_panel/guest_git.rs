@@ -26,6 +26,14 @@ impl SharePanel {
                 session.request(payload)
             })
     }
+    pub fn request_guest_commit_files(&mut self, scope: crate::guest_task_board::Scope) -> bool {
+        self.poll_guest_scope();
+        let Some(session) = &self.guest_session else {
+            return false;
+        };
+        self.guest_git
+            .start_files(scope, Instant::now(), |payload| session.request(payload))
+    }
     pub(super) fn render_guest_git(&mut self, ui: &mut Ui, french: bool) {
         let view = self.guest_git_snapshot();
         if let Some(scope) = view.scope {
@@ -85,6 +93,51 @@ impl SharePanel {
                                     .clicked()
                                 {
                                     ui.ctx().copy_text(commit.id.clone());
+                                }
+                                if view.files_pending {
+                                    ui.spinner();
+                                }
+                                if let Some(notice) = &view.files_notice {
+                                    ui.label(notice.text(french));
+                                    if ui
+                                        .button(if french {
+                                            "Réessayer les fichiers"
+                                        } else {
+                                            "Retry files"
+                                        })
+                                        .clicked()
+                                    {
+                                        self.request_guest_commit_files(scope);
+                                    }
+                                }
+                                if let Some(files) = &view.files {
+                                    if files.hidden > 0 {
+                                        ui.label(if french {
+                                            format!("Fichiers masqués : {}", files.hidden)
+                                        } else {
+                                            format!("Hidden files: {}", files.hidden)
+                                        });
+                                    }
+                                    if files.truncated {
+                                        ui.label(if french {
+                                            "Liste de fichiers partielle."
+                                        } else {
+                                            "Partial file list."
+                                        });
+                                    }
+                                    if files.entries.is_empty()
+                                        && files.hidden == 0
+                                        && !files.truncated
+                                    {
+                                        ui.label(if french {
+                                            "Aucun fichier modifié."
+                                        } else {
+                                            "No changed files."
+                                        });
+                                    }
+                                    for file in &files.entries {
+                                        ui.add(egui::Label::new(file.label()).selectable(true));
+                                    }
                                 }
                             }
                         }

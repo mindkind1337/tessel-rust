@@ -9,6 +9,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "guest_git_files.rs"]
+mod files;
+pub use files::CommitFiles;
+
 pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
@@ -57,6 +61,9 @@ pub struct Snapshot {
     pub status: Option<String>,
     pub history: Option<std::sync::Arc<History>>,
     pub selected_commit: Option<String>,
+    pub files: Option<std::sync::Arc<CommitFiles>>,
+    pub files_pending: bool,
+    pub files_notice: Option<Notice>,
     pub hidden: u64,
     pub limited: bool,
     pub pending: bool,
@@ -80,6 +87,7 @@ struct Pending {
 pub struct Controller {
     view: Snapshot,
     pending: Option<Pending>,
+    file_pending: Option<files::Pending>,
     revision: u64,
     oversized: bool,
 }
@@ -88,7 +96,7 @@ impl Controller {
         self.view.clone()
     }
     pub fn busy(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.file_pending.is_some()
     }
     pub fn bind(&mut self, scope: Option<Scope>, writable: bool) -> bool {
         let changed = self.view.scope != scope || self.view.writable != writable;
@@ -105,6 +113,7 @@ impl Controller {
             self.view.status = None;
             self.view.history = None;
             self.view.selected_commit = None;
+            self.clear_files();
             self.view.hidden = 0;
             self.view.limited = false;
             self.view.notice = if uncertain {
@@ -131,6 +140,7 @@ impl Controller {
         }
         self.view.selected_commit =
             (self.view.selected_commit.as_deref() != Some(hash)).then(|| hash.to_string());
+        self.clear_files();
         true
     }
     pub fn edit(&mut self, scope: Scope, text: String) -> bool {
@@ -228,12 +238,13 @@ impl Controller {
         true
     }
     pub fn poll(&mut self, now: Instant) -> bool {
+        let files_changed = self.poll_files(now);
         let Some(pending) = &self.pending else {
-            return false;
+            return files_changed;
         };
         let result = match pending.receiver.try_recv() {
             Ok(result) => Some(result),
-            Err(TryRecvError::Empty) if now < pending.deadline => return false,
+            Err(TryRecvError::Empty) if now < pending.deadline => return files_changed,
             Err(_) => None,
         };
         let pending = self.pending.take().unwrap();
@@ -248,6 +259,7 @@ impl Controller {
                         .is_some_and(|id| !history.items.iter().any(|c| &c.id == id))
                     {
                         self.view.selected_commit = None;
+                        self.clear_files();
                     }
                     self.view.history = Some(std::sync::Arc::new(history));
                     None
@@ -295,6 +307,7 @@ impl Controller {
                 self.view.status = None;
                 self.view.history = None;
                 self.view.selected_commit = None;
+                self.clear_files();
                 self.view.uncertain = false;
                 Some(Notice::Saved)
             }

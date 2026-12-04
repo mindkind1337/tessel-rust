@@ -525,6 +525,17 @@ impl SharePanel {
         changed |= self.guest_git.poll(Instant::now());
         let git = self.guest_git_snapshot();
         if self.guest_sub_view == GuestSubView::Git
+            && git.selected_commit.is_some()
+            && git.files.is_none()
+            && !git.files_pending
+            && !git.pending
+            && git.files_notice.is_none()
+            && let Some(scope) = git.scope
+        {
+            changed |= self.request_guest_commit_files(scope);
+        }
+
+        if self.guest_sub_view == GuestSubView::Git
             && git.history.is_none()
             && !git.pending
             && git.notice.is_none()
@@ -1698,9 +1709,11 @@ impl SharePanel {
         ui.separator();
 
         // The centered modal measures its scroll area before remote rows arrive.
-        // Let the Files view grow to the available height after that first frame.
+        // Let remote Files and Git details grow after that first frame.
         let scroll = ScrollArea::vertical();
-        let scroll = if self.tab == DialogTab::Join && self.guest_sub_view == GuestSubView::Files {
+        let scroll = if self.tab == DialogTab::Join
+            && matches!(self.guest_sub_view, GuestSubView::Files | GuestSubView::Git)
+        {
             scroll.min_scrolled_height(max_scroll_h)
         } else {
             scroll
@@ -3466,6 +3479,7 @@ pub(crate) enum ShareGpuiAction {
     GuestGitTab(crate::guest_task_board::Scope),
     GuestGitHistory(crate::guest_task_board::Scope, u16),
     GuestGitSelect(crate::guest_task_board::Scope, String),
+    GuestGitFiles(crate::guest_task_board::Scope),
     GuestFilesTab(crate::guest_task_board::Scope, bool),
     GuestDirectory(crate::guest_task_board::Scope, String),
     GuestPdfZoom(u64, f32),
@@ -3733,6 +3747,9 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestGitHistory(scope, limit) => {
                 self.request_guest_git(scope, crate::guest_git::Action::History(limit));
+            }
+            ShareGpuiAction::GuestGitFiles(scope) => {
+                self.request_guest_commit_files(scope);
             }
             ShareGpuiAction::GuestGitSelect(scope, hash) => {
                 self.poll_guest_scope();

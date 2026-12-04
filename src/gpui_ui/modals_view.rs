@@ -1420,6 +1420,75 @@ fn render_share_modal(
                                         )),
                                         cx,
                                     ));
+                                if git.files_pending {
+                                    content = content.child(if french {
+                                        "Chargement des fichiers…"
+                                    } else {
+                                        "Loading files…"
+                                    });
+                                }
+                                if let Some(notice) = &git.files_notice {
+                                    content = content
+                                        .child(
+                                            div()
+                                                .text_color(tokens.warn)
+                                                .child(notice.text(french)),
+                                        )
+                                        .child(modal_btn(
+                                            "guest-commit-files-retry",
+                                            if french {
+                                                "Réessayer les fichiers"
+                                            } else {
+                                                "Retry files"
+                                            }
+                                            .into(),
+                                            false,
+                                            tokens,
+                                            GpuiAction::Share(ShareGpuiAction::GuestGitFiles(
+                                                scope,
+                                            )),
+                                            cx,
+                                        ));
+                                }
+                                if let Some(files) = &git.files {
+                                    if files.hidden > 0 {
+                                        content = content.child(
+                                            div().text_color(tokens.warn).child(if french {
+                                                format!("Fichiers masqués : {}", files.hidden)
+                                            } else {
+                                                format!("Hidden files: {}", files.hidden)
+                                            }),
+                                        );
+                                    }
+                                    if files.truncated {
+                                        content = content.child(
+                                            div().text_color(tokens.warn).child(if french {
+                                                "Liste de fichiers partielle."
+                                            } else {
+                                                "Partial file list."
+                                            }),
+                                        );
+                                    }
+                                    if files.entries.is_empty()
+                                        && files.hidden == 0
+                                        && !files.truncated
+                                    {
+                                        content = content.child(if french {
+                                            "Aucun fichier modifié."
+                                        } else {
+                                            "No changed files."
+                                        });
+                                    }
+                                    for (index, file) in files.entries.iter().enumerate() {
+                                        content = content.child(
+                                            div()
+                                                .debug_selector(move || {
+                                                    format!("guest-commit-file-{index}")
+                                                })
+                                                .child(file.label()),
+                                        );
+                                    }
+                                }
                             }
                         }
                         if history.has_more && history.limit < 200 && !git.pending {
