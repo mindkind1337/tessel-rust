@@ -2,10 +2,10 @@
   "date": "2026-12-04",
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
-    "To do": 7,
-    "Doing": 26,
+    "To do": 8,
+    "Doing": 27,
     "Review": 17,
-    "Done": 279
+    "Done": 281
   },
   "open": [
     {
@@ -44,9 +44,19 @@
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
     },
     {
+      "state": "To do",
+      "id": "task-101-501290",
+      "title": "Afficher les fichiers commités sur la branche dans GPUI et Compatibility et ouvrir leur différence base–HEAD avec protection contre les clics périmés"
+    },
+    {
       "state": "Doing",
       "id": "task-2-534720",
       "title": "Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests"
+    },
+    {
+      "state": "Doing",
+      "id": "task-3-586889",
+      "title": "Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests"
     },
     {
       "state": "Doing",

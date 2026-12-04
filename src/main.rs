@@ -37,6 +37,7 @@ mod app;
 pub mod appearance_panel;
 pub mod automations;
 mod backup;
+mod branch_comparison_state;
 #[cfg(windows)]
 mod browser;
 pub mod browser_clip;

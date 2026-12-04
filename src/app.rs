@@ -3011,6 +3011,7 @@ impl Tessel {
         self.side_panels_ui.history_loading = self.remote_history.loading();
         let status_pending = self.scm_state.busy();
         self.scm_state.poll();
+        native_changed |= self.scm_state.comparison.poll();
         native_changed |= status_pending && !self.scm_state.busy();
         self.poll_worktrees();
         native_changed |= self.poll_owner_task_launches();
@@ -14189,6 +14190,11 @@ impl Tessel {
     }
     fn git_view(&mut self, ui: &mut egui::Ui) {
         self.sync_git_project();
+        self.scm_state.refresh_comparison();
+        let french_summary = self.state.language == crate::i18n::Language::French;
+        if let Some(summary) = self.scm_state.comparison.summary(french_summary) {
+            ui.label(egui::RichText::new(summary).small());
+        }
         use crate::scm_changes_panel::{
             ScmArea, ScmCapabilities, ScmChangesAction, ScmChangesInput, ScmStatusSnapshot,
             discard_area_copy,

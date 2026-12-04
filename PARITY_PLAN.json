@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "636996d",
+  "last_verified_rust_commit": "2688834",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Moteur local de comparaison validé : base commune, avance/retard, fichiers commités et différences attachées aux révisions. Restent le worker lié au projet, le transport SSH, les deux interfaces, les totaux et les liens de revue."
+    "status": "Résumé local raccordé à GPUI et Compatibility avec worker unique, annulation entre commandes et rejet des réponses périmées. Restent la section des fichiers commités et leur ouverture, SSH, les totaux et les liens de revue."
   },
   "reports": [
     {
@@ -756,6 +756,13 @@
       "completed": "Moteur local des fichiers commités sur la branche : révisions immuables, base commune, avance/retard, renommages, fichiers binaires et chemins littéraux. Limite explicite de 5 000 fichiers ; statistiques absentes conservées comme inconnues.",
       "validation": "24 tests panneaux/modèles réussis, dont trois nouveaux cas sur dépôts Git jetables et analyse des enregistrements. Clippy strict toutes cibles/fonctionnalités et formatage validés.",
       "remaining": "Moteur non raccordé aux panneaux : worker lié au projet, transport SSH, interfaces GPUI/Compatibility, totaux et liens de revue. P11-12/P11-14 restent partiels ; audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b668 (this publication)",
+      "completed": "Résumé de comparaison locale raccordé à GPUI et Compatibility : chargement, base, avance/retard et nombre de fichiers commités. Un worker unique rejette les réponses périmées et regroupe les demandes vers le dernier projet choisi.",
+      "validation": "8 tests réussis : 2 tests de concurrence/sélection, 1 parcours natif GPUI avec rendu, clic Actualiser après nouveau commit et changement de projet, 5 tests existants de l’état Git. Clippy strict toutes cibles/fonctionnalités et formatage validés.",
+      "remaining": "Section des fichiers commités et ouverture des différences, transport SSH, totaux de lignes, liens de revue et présentation Vue exacte. P11-12/P11-14 restent partiels ; audit 25/204 inchangé."
     }
   ],
   "domains": [

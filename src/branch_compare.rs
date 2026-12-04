@@ -142,12 +142,24 @@ pub fn parse_files(names: &str, stats: &str) -> Result<(Vec<File>, bool), String
     Ok((files, total > FILE_LIMIT))
 }
 pub fn load(cwd: &Path) -> Result<Option<Snapshot>, String> {
-    let top = run_git_safe(cwd, &["rev-parse", "--show-toplevel"])?;
+    load_while(cwd, || true)
+}
+pub(crate) fn load_while(
+    cwd: &Path,
+    active: impl Fn() -> bool,
+) -> Result<Option<Snapshot>, String> {
+    let checked_run = |root: &Path, args: &[&str]| {
+        if !active() {
+            return Err("Branch comparison cancelled.".into());
+        }
+        run_git_safe(root, args)
+    };
+    let top = checked_run(cwd, &["rev-parse", "--show-toplevel"])?;
     let root = PathBuf::from(top.trim_end_matches(['\r', '\n']));
     if !root.is_absolute() {
         return Err("Invalid comparison repository root.".into());
     }
-    let run = |args: &[&str]| run_git_safe(&root, args);
+    let run = |args: &[&str]| checked_run(&root, args);
     let current = run(&["symbolic-ref", "--quiet", "HEAD"])
         .unwrap_or_default()
         .trim()

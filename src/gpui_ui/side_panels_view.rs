@@ -1568,6 +1568,7 @@ fn render_scm_changes_tab(
                 .child(
                     div()
                         .id("gpui-scm-refresh")
+                        .debug_selector(|| "gpui-scm-refresh".into())
                         .w(px(22.0))
                         .h(px(22.0))
                         .rounded(px(tokens.radius_px - 1.0))
@@ -1839,6 +1840,16 @@ fn render_scm_changes_tab(
         .flex_col()
         .gap(px(6.0))
         .child(top_bar)
+        .when_some(sp.scm_comparison_summary.clone(), |el, summary| {
+            el.child(
+                div()
+                    .id("gpui-scm-comparison-summary")
+                    .debug_selector(|| "gpui-scm-comparison-summary".into())
+                    .text_size(px(11.0))
+                    .text_color(tokens.text_dim)
+                    .child(SharedString::from(summary)),
+            )
+        })
         .child(commit_row)
         .child(changes_scroll)
         .child(commits_dock)

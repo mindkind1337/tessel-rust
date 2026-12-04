@@ -596,6 +596,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub outline_folds: std::collections::HashSet<String>,
     pub outline_placeholder: &'static str,
     pub outline: Option<(u64, std::sync::Arc<Vec<crate::outline_tree::Symbol>>)>,
+    pub scm_comparison_summary: Option<String>,
     pub scm_branch: Option<String>,
     pub scm_ahead: usize,
     pub scm_behind: usize,
@@ -5361,6 +5362,7 @@ impl Tessel {
             .is_some();
         if visible == Some(SideTab::Changes) {
             self.sync_git_project();
+            self.scm_state.refresh_comparison();
             if scm_remote && self.scm_state.result.is_none() {
                 self.scm_state.refresh();
             }
@@ -5643,6 +5645,7 @@ impl Tessel {
             dashboard_filter: self.side_panels_ui.dashboard_filter,
             dashboard_query: self.side_panels_ui.dashboard_query.clone(),
             explorer,
+            scm_comparison_summary: self.scm_state.comparison.summary(french),
             scm_branch,
             scm_ahead: scm_ahead as usize,
             scm_behind: scm_behind as usize,

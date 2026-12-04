@@ -16,6 +16,8 @@ type StatusResult = Result<ParsedGitStatus, String>;
 
 #[derive(Default)]
 pub struct ScmState {
+    pub comparison: crate::branch_comparison_state::State,
+    comparison_revision: u64,
     owner: Option<Owner>,
     remote: Option<(
         crate::workspace::RemoteProject,
@@ -97,6 +99,7 @@ impl ScmState {
         self.generation = self.generation.wrapping_add(1);
         self.owner = owner;
         self.result = None;
+        self.comparison.select(None, self.comparison_revision);
         true
     }
 
@@ -128,6 +131,7 @@ impl ScmState {
         self.remote = project;
         self.generation = self.generation.wrapping_add(1);
         self.result = None;
+        self.comparison.select(None, self.comparison_revision);
         true
     }
 
@@ -135,10 +139,19 @@ impl ScmState {
         self.pending.is_some() || self.remote_pending.is_some() || self.commit.is_some()
     }
 
+    pub fn refresh_comparison(&mut self) {
+        let owner = (!self.busy() && self.remote.is_none() && matches!(self.result, Some(Ok(_))))
+            .then(|| self.owner.clone())
+            .flatten();
+        self.comparison.select(owner, self.comparison_revision);
+    }
+
     pub fn refresh(&mut self) {
         if self.busy() {
             return;
         }
+        self.comparison_revision = self.comparison_revision.wrapping_add(1);
+        self.comparison.select(None, self.comparison_revision);
         if let Some((project, host)) = &self.remote {
             let Some(host) = host.clone() else {
                 self.result = Some(Err(

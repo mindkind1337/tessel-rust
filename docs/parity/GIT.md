@@ -170,3 +170,11 @@ The local comparison engine resolves the repository root and automatic base, pin
 This is backend groundwork, not a completed Changes feature: async project ownership, SSH comparison transport, both panel renderers, worktree/untracked line totals and review links remain to connect under task-98-298064. Missing comparison base and unrelated histories remain distinct outcomes.
 
 Validation: all 24 panel/model tests passed, including real repositories with diverged branches, rename and binary changes, literal pathspecs, dirty/untracked exclusions, snapshot stability after a later commit, missing base and unrelated histories. Parser tests cover incomplete records, missing statistics and the 5,000-file limit. Strict all-target/all-feature Clippy and formatting passed. No native panel acceptance is claimed for this unconnected core.
+
+### Asynchronous local comparison summary (b668)
+
+The local Changes summary is now connected in GPUI and Compatibility. It shows loading, unavailable comparison, or base/ahead/behind/committed-file count. No base produces no summary. Refresh invalidates the old result and schedules the new comparison after Git status settles. The same shared state supplies both renderers.
+
+Only one comparison worker is active. Selection and refresh generations clear displayed data, discard late replies (including A→B→A), and coalesce queued requests to the latest project/path. Cancellation is cooperative between Git commands; an already-running command retains the existing subprocess deadline. No periodic fetch/status loop is added. Closing the app cancels further commands. The committed-file section and diff opening, SSH transport, worktree/untracked totals, review links and matched Vue presentation remain unfinished.
+
+Validation: two deterministic worker tests, the native GPUI comparison-render/Refresh-click/project-switch test and five existing SCM state tests passed (eight total). Strict all-target/all-feature Clippy and formatting passed. Compatibility consumes the same summary and compiles; matched visual acceptance remains open.

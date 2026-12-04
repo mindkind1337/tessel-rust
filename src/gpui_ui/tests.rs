@@ -4344,3 +4344,98 @@ fn check_image_gallery(cx: &mut gpui::TestAppContext, claude: bool) {
         })
         .unwrap();
 }
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
+    test: &mut gpui::TestAppContext,
+) {
+    let cx = &mut gpui::TestAppContext::build_with_text_system(
+        test.dispatcher.clone(),
+        None,
+        gpui_platform::current_platform(true).text_system(),
+    );
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("repo");
+    std::fs::create_dir(&project).unwrap();
+    let git = |args: &[&str]| crate::git::run(&project, args, None).unwrap();
+    git(&["init", "-b", "main"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@example.invalid"]);
+    git(&["config", "core.hooksPath", "/nonexistent"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    git(&["commit", "--allow-empty", "-m", "base"]);
+    git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(&["checkout", "-b", "feature"]);
+    std::fs::write(project.join("one.txt"), "one").unwrap();
+    git(&["add", "--all"]);
+    git(&["commit", "-m", "one"]);
+    let view = cx.add_window(|_, cx| {
+        let mut root =
+            super::TesselGpuiRoot::new_in_dir(Some(temp.path().join("state")), false, cx);
+        root.app.synthetic_native_profiles(temp.path());
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(project.clone()));
+        root.app
+            .apply_gpui_action(GpuiAction::SelectSideTab(SideTab::Changes));
+        root.app.apply_gpui_action(GpuiAction::ScmRefresh);
+        root
+    });
+    for expected in [1, 2] {
+        if expected == 2 {
+            std::fs::write(project.join("two.txt"), "two").unwrap();
+            git(&["add", "--all"]);
+            git(&["commit", "-m", "two"]);
+            cx.refresh().unwrap();
+            let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+            let point = visual.debug_bounds("gpui-scm-refresh").unwrap().center();
+            visual.simulate_click(point, Default::default());
+            cx.run_until_parked();
+        }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        loop {
+            let summary = view
+                .update(cx, |root, _, cx| {
+                    root.poll_backend(cx);
+                    cx.notify();
+                    root.app
+                        .gpui_snapshot(960., 640., 4.)
+                        .side_panels
+                        .scm_comparison_summary
+                })
+                .unwrap();
+            if summary.as_ref().is_some_and(|text| {
+                text.contains(&format!("Base origin/main · ↑{expected} ↓0 · {expected}"))
+            }) {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "comparison did not settle: {summary:?}"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        cx.refresh().unwrap();
+        assert!(
+            gpui::VisualTestContext::from_window(view.into(), cx)
+                .debug_bounds("gpui-scm-comparison-summary")
+                .is_some()
+        );
+    }
+    let other = temp.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    view.update(cx, |root, _, _| {
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(other));
+        let summary = root
+            .app
+            .gpui_snapshot(960., 640., 4.)
+            .side_panels
+            .scm_comparison_summary;
+        assert!(
+            summary.is_none(),
+            "previous project comparison leaked: {summary:?}"
+        );
+    })
+    .unwrap();
+}
