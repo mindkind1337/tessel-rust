@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 257/306 (84.0 %) |
+| Cartes clôturées dans le tableau de Hopper | 258/307 (84.0 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Résoudre les liens de commit au survol ou au clic dans les deux interfaces, sans requête Git au simple affichage. Regrouper les demandes et conserver les clics différés avec contrôle du volet et de sa connexion.
+Distinguer les échecs de résolution des réponses vides, avec délais de reprise de 10 et 60 secondes et cache de 2 000 résultats. Identifier le prérequis scm.history manquant pour les liens invités.
 
-Seize tests ciblés réussis : treize tests des liens et trois tests de citations de fichiers. Rendu sans requête, file bornée et dédupliquée, survol natif, clic et copie différés, refus après changement de connexion. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.
+Quinze tests ciblés réussis, dont les deux fenêtres de reprise et la déconnexion du worker; un test OpenSSH optionnel non rejoué. Clippy strict toutes cibles et fonctionnalités réussi, formatage et rapports vérifiés.
 
 ## Travail ouvert
 

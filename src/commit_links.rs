@@ -106,12 +106,12 @@ pub fn local_root(path: &Path) -> bool {
     path.is_absolute() && !name.starts_with("//") && !name.starts_with(r"\\")
 }
 
-fn resolve(root: &Path, hash: &str) -> Option<CommitNode> {
+fn resolve(root: &Path, hash: &str) -> Result<Option<CommitNode>, ()> {
     if !local_root(root)
         || !(7..=40).contains(&hash.len())
         || !hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     {
-        return None;
+        return Err(());
     }
     let result = crate::git::run_bytes_with_timeout(
         root,
@@ -129,11 +129,11 @@ fn resolve(root: &Path, hash: &str) -> Option<CommitNode> {
         None,
         Duration::from_secs(15),
     )
-    .ok()?;
+    .map_err(|_| ())?;
     if result.truncated {
-        return None;
+        return Err(());
     }
-    parse_commit(&String::from_utf8_lossy(&result.bytes), hash)
+    Ok(parse_commit(&String::from_utf8_lossy(&result.bytes), hash))
 }
 
 pub(crate) fn parse_commit(text: &str, hash: &str) -> Option<CommitNode> {
@@ -169,18 +169,21 @@ pub struct Activation {
 }
 
 type Key = (Root, String);
+// Keep only outcome categories: transport errors can contain private connection details.
+type Resolution = Result<Option<CommitNode>, ()>;
+const CACHE_LIMIT: usize = 2000;
 #[derive(Default)]
 pub struct Cache {
     queue: VecDeque<Key>,
-    pending: HashMap<Key, mpsc::Receiver<Option<CommitNode>>>,
-    entries: HashMap<Key, (Instant, Option<CommitNode>)>,
+    pending: HashMap<Key, mpsc::Receiver<Resolution>>,
+    entries: HashMap<Key, (Instant, Resolution)>,
 }
 
 impl Cache {
     #[cfg(test)]
     pub(crate) fn insert_for_test(&mut self, root: Root, hash: String, node: CommitNode) {
         self.entries
-            .insert((root, hash), (Instant::now(), Some(node)));
+            .insert((root, hash), (Instant::now(), Ok(Some(node))));
     }
 
     pub fn poll(&mut self) -> bool {
@@ -189,9 +192,9 @@ impl Cache {
             let node = match rx.try_recv() {
                 Ok(node) => node,
                 Err(mpsc::TryRecvError::Empty) => return true,
-                Err(mpsc::TryRecvError::Disconnected) => None,
+                Err(mpsc::TryRecvError::Disconnected) => Err(()),
             };
-            if self.entries.len() >= 1024
+            if self.entries.len() >= CACHE_LIMIT
                 && let Some(oldest) = self
                     .entries
                     .iter()
@@ -219,13 +222,22 @@ impl Cache {
     }
 
     pub fn resolved(&self, root: &Root, hash: &str) -> Option<&CommitNode> {
-        self.entries.get(&(root.clone(), hash.into()))?.1.as_ref()
+        self.entries
+            .get(&(root.clone(), hash.into()))?
+            .1
+            .as_ref()
+            .ok()?
+            .as_ref()
     }
 
     pub fn settled(&self, root: &Root, hash: &str) -> bool {
         self.entries
             .get(&(root.clone(), hash.into()))
-            .is_some_and(|(at, node)| node.is_some() || at.elapsed() < Duration::from_secs(60))
+            .is_some_and(|(at, result)| match result {
+                Ok(Some(_)) => true,
+                Ok(None) => at.elapsed() < Duration::from_secs(60),
+                Err(()) => at.elapsed() < Duration::from_secs(10),
+            })
     }
 
     pub fn request(&mut self, root: &Root, hash: &str) -> bool {
@@ -258,8 +270,7 @@ impl Cache {
                     Root::Local(path) => resolve(&path, &key.1),
                     Root::Ssh { host, path } => {
                         crate::remote::project_history::resolve_commit(*host, &path, &key.1)
-                            .ok()
-                            .flatten()
+                            .map_err(|_| ())
                     }
                 };
                 let _ = tx.send(node);
@@ -272,6 +283,8 @@ impl Cache {
             .get(&(root.to_owned(), hash.into()))?
             .1
             .as_ref()
+            .ok()?
+            .as_ref()
             .filter(|node| node.hash == full)
     }
 }
@@ -279,6 +292,40 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn commit_links_failed_and_missing_lookups_have_distinct_retry_windows() {
+        let root = Root::Local(std::env::temp_dir());
+        let mut cache = Cache::default();
+        for (hash, outcome, age, settled) in [
+            ("abc1234", Err(()), 9, true),
+            ("abc1235", Err(()), 11, false),
+            ("abc1236", Ok(None), 59, true),
+            ("abc1237", Ok(None), 61, false),
+        ] {
+            cache.entries.insert(
+                (root.clone(), hash.into()),
+                (Instant::now() - Duration::from_secs(age), outcome),
+            );
+            assert_eq!(cache.settled(&root, hash), settled, "{hash}");
+            assert!(cache.resolved(&root, hash).is_none());
+        }
+    }
+
+    #[test]
+    fn commit_links_disconnected_worker_is_retryable_without_cached_error_details() {
+        let root = Root::Local(std::env::temp_dir());
+        let mut cache = Cache::default();
+        let key = (root.clone(), "abc1234".into());
+        let (tx, rx) = mpsc::channel();
+        cache.pending.insert(key.clone(), rx);
+        drop(tx);
+        assert!(cache.poll());
+        assert!(matches!(cache.entries[&key].1, Err(())));
+        assert!(cache.settled(&root, "abc1234"));
+        cache.entries.get_mut(&key).unwrap().0 -= Duration::from_secs(11);
+        assert!(!cache.settled(&root, "abc1234"));
+    }
+
     #[test]
     fn commit_links_hover_queue_coalesces_and_stays_bounded() {
         let root = Root::Local(std::env::temp_dir());

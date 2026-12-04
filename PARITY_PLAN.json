@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "fad08e9",
+  "last_verified_rust_commit": "66faab7",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Les liens locaux et SSH se résolvent au survol ou au clic. Live Share, terminal flottant, infobulles et comparaison visuelle restent ouverts."
+    "status": "Reprise après erreur des liens de commit validée. Live Share nécessite encore scm.history filtré, la navigation invitée et leur raccordement; terminal flottant, infobulles et comparaison visuelle ouverts."
   },
   "reports": [
     {
@@ -616,6 +616,13 @@
       "completed": "Résoudre les liens de commit au survol ou au clic dans les deux interfaces, sans requête Git au simple affichage. Regrouper les demandes et conserver les clics différés avec contrôle du volet et de sa connexion.",
       "validation": "Seize tests ciblés réussis : treize tests des liens et trois tests de citations de fichiers. Rendu sans requête, file bornée et dédupliquée, survol natif, clic et copie différés, refus après changement de connexion. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.",
       "remaining": "Liens Live Share, terminal flottant et autres surfaces, infobulles, délai distinct après une erreur de transport, références partiellement visibles et comparaison visuelle complète. P11-14 reste en cours."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b648",
+      "completed": "Distinguer les échecs de résolution des réponses vides, avec délais de reprise de 10 et 60 secondes et cache de 2 000 résultats. Identifier le prérequis scm.history manquant pour les liens invités.",
+      "validation": "Quinze tests ciblés réussis, dont les deux fenêtres de reprise et la déconnexion du worker; un test OpenSSH optionnel non rejoué. Clippy strict toutes cibles et fonctionnalités réussi, formatage et rapports vérifiés.",
+      "remaining": "Historique global Live Share filtré et liens invités, terminal flottant, autres surfaces, infobulles, classification des refus Git, références partiellement visibles et comparaison visuelle. P11-14 reste ouvert."
     }
   ],
   "domains": [

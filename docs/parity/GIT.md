@@ -66,3 +66,9 @@ Comme dans Vue, les interfaces Rust déclenchent maintenant la résolution au su
 Validation du lot SSH : onze tests de liens, cinq régressions de l’historique et un test OpenSSH réel passent. Ce dernier utilise une clé d’hôte vérifiée et deux dépôts temporaires, résout un commit hors HEAD, puis relit ses fichiers et son patch. Le clic GPUI et la conservation de la sélection après arrivée du journal sont également testés.
 
 Validation de la résolution au survol : treize tests de liens et trois tests de citations de fichiers passent. Les contrôles couvrent le rendu sans requête, la file bornée et dédupliquée, le survol du terminal, le clic différé du chat, la copie différée et le refus après changement de connexion.
+
+### Retry policy and Live Share prerequisite (b648)
+
+Commit-link lookup failures now expire after 10 seconds, while successful empty replies expire after 60 seconds. The cache retains at most 2,000 outcomes and never retains transport error strings. Focused tests cover both retry windows and a disconnected worker. Nonzero Git exits currently use the failure window; classifying a definite missing commit separately remains open.
+
+Live Share inspection: Rust exposes `scm.fileHistory` with path visibility and sticky-ignore checks in `share/guest_git_host.rs`, but not the reference `scm.history` operation needed by global commit links. Port that filtered shared-history contract, session/project invalidation and guest history navigation before enabling guest commit links. No arbitrary host Git lookup has been added.
