@@ -1891,6 +1891,7 @@ fn render_scm_changes_tab(
                                                 cx.stop_propagation();
                                                 this.dispatch_action(
                                                     GpuiAction::ScmRequestDiscard {
+                                                        generation,
                                                         area: entry_area,
                                                         paths: vec![discard_path.clone()],
                                                     },

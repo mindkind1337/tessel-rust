@@ -894,6 +894,7 @@ pub struct Tessel {
     scm_panel: crate::scm_changes_panel::ScmChangesPanel,
     commit_in_flight: bool,
     pending_scm_discard: Option<(
+        u64,
         crate::scm_changes_panel::ScmArea,
         Vec<String>,
         crate::explorer_scm_model::DiscardConfirmationCopy,
@@ -13737,7 +13738,7 @@ impl Tessel {
             });
         }
         self.file_action_dialog(ctx);
-        if let Some((area, paths, copy)) = self.pending_scm_discard.clone() {
+        if let Some((_, _, _, copy)) = self.pending_scm_discard.clone() {
             let mut confirm = false;
             let mut cancel = false;
             let resp = egui::Modal::new(egui::Id::new("scm-discard-confirm")).show(ctx, |ui| {
@@ -13769,15 +13770,7 @@ impl Tessel {
             if cancel || resp.should_close() {
                 self.pending_scm_discard = None;
             } else if confirm {
-                self.pending_scm_discard = None;
-                match self.scm_state.discard_selection(area, &paths) {
-                    Ok((tracked, untracked)) => {
-                        self.git_start_work(move |root| {
-                            crate::git::discard_worktree(&root, &tracked, &untracked)
-                        });
-                    }
-                    Err(error) => self.error = error,
-                }
+                self.confirm_scm_discard();
             }
         }
         if let Some(spec) = self.pending_agent_install.clone() {
@@ -14104,6 +14097,23 @@ impl Tessel {
             true
         }
     }
+    fn confirm_scm_discard(&mut self) {
+        // Project switches can precede the next rendered status frame.
+        self.sync_git_project();
+        let Some((generation, area, paths, _)) = self.pending_scm_discard.take() else {
+            return;
+        };
+        if self.git_result.busy() || generation != self.scm_state.selection_generation() {
+            return;
+        }
+        match self.scm_state.discard_selection(area, &paths) {
+            Ok((tracked, untracked)) => self.git_start_work(move |root| {
+                crate::git::discard_worktree(&root, &tracked, &untracked)
+            }),
+            Err(error) => self.error = error,
+        }
+    }
+
     fn sync_git_project(&mut self) {
         self.gpui_extra
             .scm_drafts
@@ -14369,7 +14379,8 @@ impl Tessel {
                     } else {
                         discard_area_copy(area, paths.len(), false, french)
                     };
-                    self.pending_scm_discard = Some((area, paths, copy));
+                    self.pending_scm_discard =
+                        Some((self.scm_state.selection_generation(), area, paths, copy));
                 }
             }
             Some(ScmChangesAction::Commit { message }) => self.submit_scm_commit(message),

@@ -220,3 +220,11 @@ Validation: 14 distinct tests passed: six branch-comparison tests including the 
 The native working-file section headings now toggle their contents using the existing SCM fold state. Counts and section actions remain available while folded. The conflict, staged, unstaged and untracked sections have distinct identities. A toggle re-synchronizes the project and requires both the current selection generation and a section present in the current status. Owner changes clear the shared fold state; hidden panels and open modals reject the action. Directory actions, keyboard navigation and matched visual acceptance remain open.
 
 Validation: six focused comparison tests passed, including the native GPUI flow with real section-heading clicks, hidden/restored contents and rejection of a previous project's section toggle. Strict all-target/all-feature Clippy, formatting and diff checks passed. This does not certify keyboard or visual parity.
+
+### Discard request and confirmation scope (b674)
+
+Native file-discard actions now carry the SCM selection generation, synchronize the active project before evaluation, and reject stale, hidden-panel, modal-blocked, unknown-path and incomplete-status requests before opening confirmation. The pending confirmation stores that generation. Compatibility and GPUI use the same confirmation helper, which synchronizes the project again, rejects a changed generation or active Git mutation, revalidates the selected paths against the current complete status snapshot, and only then starts the existing project-scoped discard worker. Switching projects before the next rendered status frame cannot redirect the old confirmation to a same-named file in another project.
+
+This closes the UI request/confirmation scope gap; it does not claim to solve independent filesystem time-of-check races. Folder action UI and keyboard navigation remain open.
+
+Validation: six distinct tests passed. A real two-repository scenario with identical filenames verifies stale request/confirmation rejection, A→B→A isolation, unknown selections, incomplete status, hidden/modal-blocked requests and a valid restore that leaves the other repository untouched. All five SCM selection/state tests also passed. Strict all-target/all-feature Clippy, formatting and diff checks passed.

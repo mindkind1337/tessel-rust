@@ -1290,6 +1290,7 @@ pub(crate) enum GpuiAction {
         unstage: bool,
     },
     ScmRequestDiscard {
+        generation: u64,
         area: crate::scm_changes_panel::ScmArea,
         paths: Vec<String>,
     },
@@ -6206,7 +6207,7 @@ impl Tessel {
                 secondary_label: None,
                 danger: true,
             })
-        } else if let Some((_, _, copy)) = &self.pending_scm_discard {
+        } else if let Some((_, _, _, copy)) = &self.pending_scm_discard {
             Some(GpuiConfirmModalSnapshot {
                 title: copy.title.clone(),
                 body: copy.description.clone(),
@@ -8368,8 +8369,18 @@ impl Tessel {
                     self.change_scm_index(&paths, unstage);
                 }
             }
-            GpuiAction::ScmRequestDiscard { area, paths } => {
-                if !self.git_result.busy() && !paths.is_empty() {
+            GpuiAction::ScmRequestDiscard {
+                generation,
+                area,
+                paths,
+            } => {
+                self.sync_git_project();
+                if !self.git_result.busy()
+                    && !self.gpui_has_open_modal()
+                    && self.right_tool_visible(SideTab::Changes)
+                    && generation == self.scm_state.selection_generation()
+                    && self.scm_state.discard_selection(area, &paths).is_ok()
+                {
                     let french = self.state.language == crate::i18n::Language::French;
                     let copy = crate::scm_changes_panel::discard_area_copy(
                         area,
@@ -8377,7 +8388,7 @@ impl Tessel {
                         false,
                         french,
                     );
-                    self.pending_scm_discard = Some((area, paths, copy));
+                    self.pending_scm_discard = Some((generation, area, paths, copy));
                 }
             }
             GpuiAction::ScmToggleSection { generation, kind } => {
@@ -9552,15 +9563,8 @@ impl Tessel {
                     self.close_session_immediate(sid);
                 } else if let Some(pid) = self.pending_remove_project.take() {
                     self.remove_project_immediate(pid);
-                } else if let Some((area, paths, _)) = self.pending_scm_discard.take() {
-                    match self.scm_state.discard_selection(area, &paths) {
-                        Ok((tracked, untracked)) => {
-                            self.git_start_work(move |root| {
-                                crate::git::discard_worktree(&root, &tracked, &untracked)
-                            });
-                        }
-                        Err(e) => self.error = e,
-                    }
+                } else if self.pending_scm_discard.is_some() {
+                    self.confirm_scm_discard();
                 } else if let Some((pid, wt_path, branch)) = self.pending_delete_worktree.take() {
                     if let Some(proj) = self.state.projects.iter().find(|p| p.id == pid).cloned() {
                         self.close_sessions_for_worktree_paths(pid, std::slice::from_ref(&wt_path));
@@ -9672,6 +9676,118 @@ impl Tessel {
 
 #[cfg(test)]
 mod panel_snapshot_tests {
+    #[test]
+    fn scm_discard_requests_and_confirmations_are_bound_to_the_project_generation() {
+        use crate::scm_changes_panel::{STATUS_ENTRIES_MAX, ScmArea, parse_porcelain_v2_status};
+        let temp = tempfile::tempdir().unwrap();
+        let mut roots = Vec::new();
+        for name in ["first", "second"] {
+            let root = temp.path().join(name);
+            std::fs::create_dir(&root).unwrap();
+            let git = |args: &[&str]| crate::git::run(&root, args, None).unwrap();
+            git(&["init", "-b", "main"]);
+            git(&["config", "user.name", "Test"]);
+            git(&["config", "user.email", "test@example.invalid"]);
+            git(&["config", "core.hooksPath", "/nonexistent"]);
+            git(&["config", "commit.gpgsign", "false"]);
+            std::fs::write(root.join("same.txt"), "base").unwrap();
+            git(&["add", "same.txt"]);
+            git(&["commit", "-m", "base"]);
+            std::fs::write(root.join("same.txt"), name).unwrap();
+            roots.push(root);
+        }
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        app.synthetic_native_profiles(temp.path());
+        app.apply_gpui_action(GpuiAction::AddProjectPath(roots[0].clone()));
+        let first = app.state.active_project.unwrap();
+        app.apply_gpui_action(GpuiAction::AddProjectPath(roots[1].clone()));
+        let second = app.state.active_project.unwrap();
+        app.state.panels.right_open = true;
+        app.state.panels.right_tab = SideTab::Changes;
+        let load = |app: &mut Tessel| {
+            app.sync_git_project();
+            let capture = crate::git::scoped_status(&app.state.active().unwrap().path).unwrap();
+            app.scm_state.result = Some(Ok(parse_porcelain_v2_status(
+                &capture.output.bytes,
+                STATUS_ENTRIES_MAX,
+            )));
+            app.scm_state.selection_generation()
+        };
+        let request = |generation, path: &str| GpuiAction::ScmRequestDiscard {
+            generation,
+            area: ScmArea::Unstaged,
+            paths: vec![path.into()],
+        };
+        app.state.active_project = Some(first);
+        let old = load(&mut app);
+        app.apply_gpui_action(request(old, "same.txt"));
+        assert!(app.pending_scm_discard.is_some());
+        assert!(!app.git_result.busy());
+        // Switch before any status/render synchronization: confirmation must sync first.
+        app.state.active_project = Some(second);
+        app.apply_gpui_action(GpuiAction::ConfirmModalPrimary);
+        assert!(app.pending_scm_discard.is_none());
+        assert!(!app.git_result.busy());
+        assert_eq!(
+            std::fs::read_to_string(roots[0].join("same.txt")).unwrap(),
+            "first"
+        );
+        assert_eq!(
+            std::fs::read_to_string(roots[1].join("same.txt")).unwrap(),
+            "second"
+        );
+        let current = load(&mut app);
+        app.apply_gpui_action(request(old, "same.txt"));
+        assert!(app.pending_scm_discard.is_none());
+        app.apply_gpui_action(request(current, "../same.txt"));
+        assert!(app.pending_scm_discard.is_none());
+        app.scm_state
+            .result
+            .as_mut()
+            .unwrap()
+            .as_mut()
+            .unwrap()
+            .mark_input_truncated();
+        app.apply_gpui_action(request(current, "same.txt"));
+        assert!(app.pending_scm_discard.is_none());
+        load(&mut app);
+        app.state.panels.right_tab = SideTab::Files;
+        app.apply_gpui_action(request(current, "same.txt"));
+        assert!(app.pending_scm_discard.is_none());
+        app.state.panels.right_tab = SideTab::Changes;
+        app.side_panels_ui.notes_modal_open = true;
+        app.apply_gpui_action(request(current, "same.txt"));
+        assert!(app.pending_scm_discard.is_none());
+        app.side_panels_ui.notes_modal_open = false;
+        app.apply_gpui_action(request(current, "same.txt"));
+        assert!(app.pending_scm_discard.is_some());
+        app.apply_gpui_action(GpuiAction::ConfirmModalPrimary);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        loop {
+            if let Some(result) = app.git_result.poll() {
+                assert!(result.success, "{}", app.git_result.output);
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "discard did not finish"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(
+            std::fs::read_to_string(roots[1].join("same.txt")).unwrap(),
+            "base"
+        );
+        assert_eq!(
+            std::fs::read_to_string(roots[0].join("same.txt")).unwrap(),
+            "first"
+        );
+        app.state.active_project = Some(first);
+        load(&mut app);
+        app.apply_gpui_action(request(old, "same.txt"));
+        assert!(app.pending_scm_discard.is_none(), "A-B-A reused a request");
+    }
+
     #[cfg(all(windows, feature = "visual-test"))]
     #[test]
     fn explorer_insert_path_pastes_relative_text_without_submitting_in_the_active_terminal() {
