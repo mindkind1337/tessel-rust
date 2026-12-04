@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "4e8f0ae",
+  "last_verified_rust_commit": "4c58b45",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Graphe invité porté depuis Vue et raccordé aux deux interfaces : oracle et tests techniques verts. Graphe local, liens invités et comparaison visuelle restent ouverts."
+    "status": "Résolution hôte des hashes abrégés invitée validée via le contrat existant. Prochaine étape : raccorder les liens aux clients avec identité volet/projet/session."
   },
   "reports": [
     {
@@ -700,6 +700,13 @@
       "completed": "Porter la topologie et la géométrie du graphe Vue pour l’historique invité, avec marqueurs HEAD/fusion et couleurs de référence. Raccorder GPUI et Compatibility. Générer dix cas oracle depuis le module Vue épinglé.",
       "validation": "34 tests distincts réussis : 28 contrôleur/graphes/références/alignement, deux tests interfaces vérifiant le graphe ou marqueur dessiné et quatre contrats hôte. Dix cas oracle Vue identiques pour la topologie et les commandes SVG. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés. Comparaison par captures non certifiée.",
       "remaining": "Graphe local encore simplifié; liens de terminaux invités, badges et infobulles exacts, comparaison visuelle complète."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b660",
+      "completed": "Accepter les hashes abrégés dans scm.commitFiles et résoudre uniquement un objet commit unique, sans confusion avec une branche nommée comme un hash. Conserver le filtrage des chemins, les contrôles d’autorité et les erreurs sans diagnostics privés.",
+      "validation": "13 tests ciblés réussis : neuf tests de résolution/fichiers, trois de versions et un de révocation après lecture. Cas réel de branche hexadécimale, objets non commit, chemins privés et sous-projet; simulation des réponses ambiguës/tronquées et erreurs privées. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.",
+      "remaining": "Liens invités : détection, cache, clic et ouverture hors page, liaison exacte volet/projet/session; graphe local et comparaison visuelle complète."
     }
   ],
   "domains": [

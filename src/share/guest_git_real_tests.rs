@@ -574,6 +574,107 @@ fn real_guest_commit_files_handles_root_commit_counts_and_private_paths() {
     }
 }
 #[test]
+fn real_guest_commit_files_resolves_abbreviations_without_disclosing_unshared_paths() {
+    let mut repo = Repo::new();
+    repo.write("shared/visible.txt", "visible\n");
+    repo.write("shared/.env", "SYNTHETIC=private\n");
+    repo.write("outside.txt", "outside\n");
+    repo.baseline();
+    let id = head(&mut repo);
+    repo.git.root = repo.git.root.join("shared");
+    let full = repo
+        .request("scm.commitFiles", json!({"commit":id}))
+        .unwrap();
+    for length in [7, 12, 39] {
+        let short = repo
+            .request("scm.commitFiles", json!({"commit":&id[..length]}))
+            .unwrap();
+        assert_eq!(short, full);
+        assert_eq!(short["commit"], id);
+        assert_eq!(short["entries"][0]["path"], "visible.txt");
+        assert!(!short.to_string().contains("outside.txt"));
+        assert!(!short.to_string().contains(".env"));
+        assert!(short.get("author").is_none() && short.get("message").is_none());
+    }
+    let versions = repo
+        .request(
+            "scm.versions",
+            json!({"commit":&id[..7],"area":"commit","path":"visible.txt"}),
+        )
+        .unwrap();
+    assert_eq!(versions["commit"], id);
+    assert_eq!(versions["modified"], "visible\n");
+    assert!(
+        repo.request(
+            "scm.versions",
+            json!({"commit":&id[..7],"area":"commit","path":".env"})
+        )
+        .is_err()
+    );
+}
+#[test]
+fn real_guest_commit_files_rejects_tag_blob_tree_and_revision_expressions() {
+    let mut repo = Repo::new();
+    repo.write("visible.txt", "text\n");
+    repo.baseline();
+    repo.command(&[
+        "-c",
+        "tag.gpgsign=false",
+        "tag",
+        "-a",
+        "annotated",
+        "-m",
+        "tag fixture",
+    ]);
+    for object in ["HEAD:visible.txt", "HEAD^{tree}", "refs/tags/annotated"] {
+        let id = String::from_utf8(repo.command(&["rev-parse", object])).unwrap();
+        assert!(
+            repo.request("scm.commitFiles", json!({"commit":&id[..7]}))
+                .is_err(),
+            "{object}"
+        );
+    }
+    let id = head(&mut repo);
+    for value in [
+        format!("{}^", &id[..7]),
+        format!("{}:visible.txt", &id[..7]),
+        id[..6].to_string(),
+        "--all".into(),
+        "HEAD".into(),
+        "x".repeat(40),
+        "a".repeat(41),
+    ] {
+        assert!(
+            repo.request("scm.commitFiles", json!({"commit":value}))
+                .is_err()
+        );
+    }
+}
+#[test]
+fn real_guest_commit_files_hexadecimal_branch_cannot_shadow_an_object_prefix() {
+    let mut repo = Repo::new();
+    repo.write("visible.txt", "first\n");
+    repo.baseline();
+    let first = head(&mut repo);
+    repo.write("visible.txt", "second\n");
+    repo.baseline();
+    let second = head(&mut repo);
+    assert_ne!(first, second);
+    repo.command(&["branch", &first[..7], &second]);
+    let page = repo
+        .request("scm.commitFiles", json!({"commit":&first[..7]}))
+        .unwrap();
+    assert_eq!(page["commit"], first);
+    assert!(page["parent"].is_null());
+    let content = repo
+        .request(
+            "scm.versions",
+            json!({"area":"commit","path":"visible.txt","commit":&first[..7]}),
+        )
+        .unwrap();
+    assert_eq!(content["modified"], "first\n");
+}
+#[test]
 fn real_guest_commit_files_checks_both_rename_paths_and_deleted_directories() {
     let mut repo = Repo::new();
     repo.write("shared/old.txt", "same content\n");

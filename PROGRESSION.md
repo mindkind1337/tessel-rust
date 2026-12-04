@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 269/318 (84.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 270/319 (84.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Porter la topologie et la géométrie du graphe Vue pour l’historique invité, avec marqueurs HEAD/fusion et couleurs de référence. Raccorder GPUI et Compatibility. Générer dix cas oracle depuis le module Vue épinglé.
+Accepter les hashes abrégés dans scm.commitFiles et résoudre uniquement un objet commit unique, sans confusion avec une branche nommée comme un hash. Conserver le filtrage des chemins, les contrôles d’autorité et les erreurs sans diagnostics privés.
 
-34 tests distincts réussis : 28 contrôleur/graphes/références/alignement, deux tests interfaces vérifiant le graphe ou marqueur dessiné et quatre contrats hôte. Dix cas oracle Vue identiques pour la topologie et les commandes SVG. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés. Comparaison par captures non certifiée.
+13 tests ciblés réussis : neuf tests de résolution/fichiers, trois de versions et un de révocation après lecture. Cas réel de branche hexadécimale, objets non commit, chemins privés et sous-projet; simulation des réponses ambiguës/tronquées et erreurs privées. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.
 
 ## Travail ouvert
 

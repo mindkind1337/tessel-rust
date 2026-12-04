@@ -5,6 +5,28 @@ fn oid(value: &str) -> bool {
     matches!(value.len(), 40 | 64) && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+// Only literal hexadecimal IDs may become revision arguments. The caller has
+// already validated the shared root; use its hardened runner and never return
+// Git's ambiguity diagnostics (they can enumerate unrelated object IDs).
+fn resolve_short(git: &mut dyn GitRun, prefix: &[String], hash: &str) -> Result<String> {
+    // Resolve objects, not refs: a branch named like a hash must not shadow it.
+    let revision = format!("--disambiguate={hash}");
+    let bytes =
+        capture(git, prefix, &["rev-parse", &revision]).map_err(|_| "Commit not available.")?;
+    let id = std::str::from_utf8(&bytes)
+        .map_err(|_| "Commit not available.")?
+        .trim();
+    if !oid(id) || !id.starts_with(hash) {
+        return Err("Commit not available.".into());
+    }
+    let kind =
+        capture(git, prefix, &["cat-file", "-t", id]).map_err(|_| "Commit not available.")?;
+    if kind != b"commit\n" {
+        return Err("Commit not available.".into());
+    }
+    Ok(id.to_owned())
+}
+
 fn capture(git: &mut dyn GitRun, prefix: &[String], tail: &[&str]) -> Result<Vec<u8>> {
     let mut args = prefix.to_vec();
     args.extend(tail.iter().map(|s| s.to_string()));
@@ -53,9 +75,15 @@ pub(super) fn load(
     let hash = req
         .get("commit")
         .and_then(Value::as_str)
-        .filter(|s| oid(s))
+        .filter(|s| {
+            oid(s) || (7..40).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit())
+        })
         .ok_or("Invalid commit ID.")?;
     let project = project_prefix(git, prefix).map_err(|e| bounded_err(root, &e))?;
+    let resolved = (hash.len() < 40)
+        .then(|| resolve_short(git, prefix, hash))
+        .transpose()?;
+    let hash = resolved.as_deref().unwrap_or(hash);
     let parents = capture(
         git,
         prefix,
@@ -273,6 +301,74 @@ fn check_paths(
 #[cfg(test)]
 mod tests {
     use super::*;
+    struct Resolution {
+        bytes: Vec<u8>,
+        truncated: bool,
+        fail: bool,
+    }
+    impl GitRun for Resolution {
+        fn run(&mut self, args: &[&str], _input: Option<&[u8]>) -> Result<Capture> {
+            if args.get(1) == Some(&"cat-file") {
+                assert_eq!(
+                    args,
+                    [
+                        "safe-prefix",
+                        "cat-file",
+                        "-t",
+                        format!("abc1234{}", "0".repeat(33)).as_str()
+                    ]
+                );
+                return Ok(Capture {
+                    bytes: b"commit\n".to_vec(),
+                    truncated: false,
+                });
+            }
+            assert_eq!(args, ["safe-prefix", "rev-parse", "--disambiguate=abc1234"]);
+            if self.fail {
+                return Err("private host path and ambiguous objects".into());
+            }
+            Ok(Capture {
+                bytes: self.bytes.clone(),
+                truncated: self.truncated,
+            })
+        }
+    }
+    #[test]
+    fn guest_commit_files_short_resolution_requires_one_matching_full_id() {
+        let id = format!("abc1234{}", "0".repeat(33));
+        let prefix = vec!["safe-prefix".into()];
+        let mut git = Resolution {
+            bytes: format!("{id}\n").into_bytes(),
+            truncated: false,
+            fail: false,
+        };
+        assert_eq!(resolve_short(&mut git, &prefix, "abc1234").unwrap(), id);
+        for bytes in [
+            Vec::new(),
+            b"HEAD\n".to_vec(),
+            format!("{id}\n{id}\n").into_bytes(),
+            format!("{}\n", "b".repeat(40)).into_bytes(),
+            vec![0xff],
+        ] {
+            git.bytes = bytes;
+            assert_eq!(
+                resolve_short(&mut git, &prefix, "abc1234").unwrap_err(),
+                "Commit not available."
+            );
+        }
+        git.bytes = id.into_bytes();
+        git.truncated = true;
+        assert_eq!(
+            resolve_short(&mut git, &prefix, "abc1234").unwrap_err(),
+            "Commit not available."
+        );
+        git.truncated = false;
+        git.fail = true;
+        assert_eq!(
+            resolve_short(&mut git, &prefix, "abc1234").unwrap_err(),
+            "Commit not available."
+        );
+    }
     #[test]
     fn guest_commit_files_privacy_batches_preserve_every_path_and_flag() {
         let paths: Vec<_> = (0..20001).map(|i| format!("file-{i}")).collect();
