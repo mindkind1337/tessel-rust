@@ -1,6 +1,8 @@
 #[allow(dead_code)]
 #[path = "../src/agent_env.rs"]
 mod agent_env;
+#[path = "../src/commit_candidates.rs"]
+mod commit_candidates;
 #[allow(dead_code)]
 #[path = "../src/download_name.rs"]
 mod download_name;
@@ -653,7 +655,8 @@ fn await_guest_document(
     panel: &mut SharePanel,
     key: &guest_file_editor::Key,
 ) -> guest_file_editor::Document {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    // Match the editor request budget; Save and close may chain a newer revision.
+    let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         panel.poll_guest_requests();
         if let Some(doc) = panel.guest_file_document().filter(|d| &d.key == key) {
@@ -1569,4 +1572,115 @@ fn compatibility_guest_linked_commit_outside_page_is_visible_and_project_bound()
         &[],
     );
     assert!(panel.guest_git_snapshot().outside.is_none());
+}
+
+#[test]
+fn compatibility_guest_pane_commit_click_and_stale_output_guards() {
+    let (dir, host, mut panel) = guest_file_fixture();
+    let hash = linked_commit_fixture::outside_commit(&dir.path().join("p1"), dir.path());
+    let scope = panel.guest_git_snapshot().scope.unwrap();
+    host.sync_workspace_state(
+        host.snapshot().shared_projects,
+        vec![
+            share::SharedPaneSnapshot {
+                id: 41,
+                project_id: 1,
+                title: "Build output".into(),
+                is_agent: false,
+                output: format!("built {}\n", hash.as_str()),
+            },
+            share::SharedPaneSnapshot {
+                id: 42,
+                project_id: 2,
+                title: "Other project pane".into(),
+                is_agent: false,
+                output: "other output".into(),
+            },
+        ],
+        vec![],
+        Some(1),
+        None,
+    );
+    panel.follow_host = false;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        panel.poll_guest_requests();
+        if panel.guest_panes_view().is_some_and(|v| v.panes.len() == 1) {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panel.select_guest_pane(scope, Some(42));
+    assert_ne!(panel.guest_selected_pane, Some(42));
+    panel.select_guest_pane(scope, Some(41));
+    let output = loop {
+        panel.poll_guest_requests();
+        if let Some(output) = panel.guest_panes_view().and_then(|v| v.output) {
+            break output;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let mut forged = output.clone();
+    forged.text = "built dead123".into();
+    assert!(!panel.navigate_guest_pane_commit(&forged, "dead123"));
+    assert!(!panel.navigate_guest_pane_commit(&output, "dead123"));
+    forged = output.clone();
+    forged.scope.session += 1;
+    assert!(!panel.navigate_guest_pane_commit(&forged, hash.as_str()));
+    let ctx = egui::Context::default();
+    ctx.style_mut(|s| s.animation_time = 0.0);
+    let mut drawn = draw_guest_files(&ctx, &mut panel, vec![]);
+    for _ in 0..3 {
+        drawn = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    assert!(!has_text_containing(&drawn.shapes, "Other project pane"));
+    let link = find_text_center(&drawn.shapes, hash.as_str()).unwrap();
+    draw_guest_files(&ctx, &mut panel, click_events(link));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        panel.poll_guest_requests();
+        if panel.guest_git_snapshot().selected_commit.as_deref() == Some(hash.as_str()) {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(panel.guest_sub_view, share_panel::GuestSubView::Git);
+    panel.apply_gpui_share_action(
+        share_panel::ShareGpuiAction::GuestProject {
+            session: scope.session,
+            project: 2,
+        },
+        &[],
+    );
+    assert!(panel.guest_panes_view().unwrap().output.is_none());
+    assert!(!panel.navigate_guest_pane_commit(&output, hash.as_str()));
+    // A pane ID reassigned to another project must not relabel its old output.
+    host.sync_workspace_state(
+        host.snapshot().shared_projects,
+        vec![share::SharedPaneSnapshot {
+            id: 41,
+            project_id: 2,
+            title: "Moved pane".into(),
+            is_agent: false,
+            output: "new project output".into(),
+        }],
+        vec![],
+        Some(2),
+        None,
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        panel.poll_guest_requests();
+        let view = panel.guest_panes_view().unwrap();
+        if view.panes.iter().any(|p| p.0 == 41) {
+            assert_eq!(view.selected, Some(41));
+            assert!(view.output.is_none());
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }

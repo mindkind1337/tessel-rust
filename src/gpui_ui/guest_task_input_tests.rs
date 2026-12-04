@@ -17,15 +17,74 @@ mod linked_commit_fixture {
 fn native_guest_linked_commit_outside_page_opens_files_and_clears_on_project_switch(
     cx: &mut TestAppContext,
 ) {
-    let (dir, _host, _cards, view, scope) = joined_guest(cx);
+    let (dir, host, _cards, view, scope) = joined_guest(cx);
     let hash = linked_commit_fixture::outside_commit(&dir.path().join("project-1"), dir.path());
-    view.update(cx, |root, _, cx| {
-        root.dispatch(
-            GpuiAction::Share(ShareGpuiAction::GuestGitNavigate(scope, hash[..7].into())),
-            cx,
-        )
-    })
-    .unwrap();
+    host.sync_workspace_state(
+        host.snapshot().shared_projects,
+        vec![
+            crate::share::SharedPaneSnapshot {
+                id: 41,
+                project_id: 1,
+                title: "Build output".into(),
+                is_agent: false,
+                output: format!("built {hash}\n"),
+            },
+            crate::share::SharedPaneSnapshot {
+                id: 42,
+                project_id: 2,
+                title: "Other project".into(),
+                is_agent: false,
+                output: "hidden".into(),
+            },
+        ],
+        vec![],
+        Some(1),
+        None,
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let ready = view
+            .update(cx, |root, _, cx| {
+                root.poll_backend(cx);
+                root.dispatch(
+                    GpuiAction::Share(ShareGpuiAction::GuestPane(scope, None)),
+                    cx,
+                );
+                root.app
+                    .gpui_snapshot(1100., 850., 4.)
+                    .modals
+                    .share
+                    .guest_panes
+                    .is_some_and(|v| v.panes.len() == 1)
+            })
+            .unwrap();
+        cx.refresh().unwrap();
+        if ready {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(visual.debug_bounds("guest-pane-42").is_none());
+    let pane = visual.debug_bounds("guest-pane-41").unwrap();
+    visual.simulate_click(pane.center(), Default::default());
+    loop {
+        view.update(cx, |root, _, cx| {
+            if root.poll_backend(cx) {
+                cx.notify();
+            }
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        if let Some(link) = visual.debug_bounds("guest-pane-commit-6") {
+            visual.simulate_click(link.center(), Default::default());
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let ready = view

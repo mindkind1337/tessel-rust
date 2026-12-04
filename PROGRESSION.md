@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 271/320 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 273/323 (84.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Ajouter la navigation invitée vers un commit hors page, sa sélection et ses fichiers dans les deux interfaces. Préserver la sélection à l’actualisation, compléter les métadonnées si le commit entre dans la page et invalider les réponses remplacées ou d’une autre session/projet.
+Vue GPUI des sorties texte de volets invités et liens de commits dans les deux interfaces. Les réponses identifient le projet du volet ; un clic périmé est refusé.
 
-40 tests distincts réussis : 32 contrôleur/graphes/références/alignement, deux nouveaux parcours hors page GPUI/Compatibility, deux régressions interfaces et quatre contrats hôte. Le parcours natif ouvre aussi la comparaison et vérifie son effacement au changement de projet. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés. Les tests invoquent directement l’action de navigation; aucun clic de terminal n’est encore certifié.
+23 tests ciblés réussis : 16 parcours Compatibility (15 au premier passage, sauvegarde/fermeture repassée après correction du délai), 1 parcours GPUI, 5 tests de détection/cache et 1 protocole Live Share. Deux délais de test trop courts ont été alignés sur le budget de requête de 20 secondes, sans modifier les contrôles de sauvegarde. Clippy strict toutes cibles et fonctionnalités réussi ; formatage vérifié.
 
 ## Travail ouvert
 
-49 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+50 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,6 +42,7 @@ Ajouter la navigation invitée vers un commit hors page, sa sélection et ses fi
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
+| task-92-612664 | P11-14 : survol des liens de commits invités, cache borné par session/projet et copie Ctrl-clic | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
 | task-14-420629 | Livrer réellement la consigne initiale des workers aux agents natifs et CLI avant finalisation NewTask | En cours |

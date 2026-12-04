@@ -3061,6 +3061,8 @@ impl SharePanel {
             self.render_guest_git(ui, french);
             return;
         }
+        let pane_view = self.guest_panes_view();
+        let mut commit_click = None;
         let Some(sess) = &self.guest_session else {
             return;
         };
@@ -3068,7 +3070,10 @@ impl SharePanel {
         match self.guest_sub_view {
             GuestSubView::Panes => {
                 ui.horizontal_wrapped(|ui| {
-                    for (pane_id, _proj_id, title, _is_agent) in &gs.panes {
+                    for (pane_id, proj_id, title, _is_agent) in &gs.panes {
+                        if Some(*proj_id) != self.guest_selected_project {
+                            continue;
+                        }
                         if ui
                             .selectable_label(self.guest_selected_pane == Some(*pane_id), title)
                             .clicked()
@@ -3097,15 +3102,58 @@ impl SharePanel {
                     }
                 });
 
-                if let Some((pid, _title, output)) = &gs.last_pane_output {
+                if pane_view
+                    .as_ref()
+                    .is_some_and(|v| v.missing_project_identity)
+                {
+                    ui.weak(if french {
+                        "Actualisez Tessel sur l’hôte : la sortie ne précise pas son projet."
+                    } else {
+                        "Update Tessel on the host: this output does not identify its project."
+                    });
+                }
+                if let Some(output) = pane_view
+                    .as_ref()
+                    .and_then(|v| v.output.as_ref())
+                    .filter(|o| Some(o.pane) == self.guest_selected_pane)
+                {
+                    let pid = output.pane;
                     ScrollArea::vertical()
                         .id_salt("guest-pane-output")
                         .max_height(180.0_f32)
                         .show(ui, |ui| {
-                            ui.add(
-                                egui::Label::new(RichText::new(output).monospace())
-                                    .selectable(true),
-                            );
+                            let ranges = output.candidates();
+                            let mut offset = 0;
+                            for line in output.text.split_inclusive('\n') {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 0.;
+                                    let end = offset + line.len();
+                                    let mut cursor = offset;
+                                    for range in
+                                        ranges.iter().filter(|r| r.start >= offset && r.end <= end)
+                                    {
+                                        ui.label(
+                                            RichText::new(&output.text[cursor..range.start])
+                                                .monospace(),
+                                        );
+                                        let hash = &output.text[range.clone()];
+                                        if ui.link(RichText::new(hash).monospace()).clicked() {
+                                            commit_click = Some((output.clone(), hash.to_owned()));
+                                        }
+                                        cursor = range.end;
+                                    }
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(
+                                                output.text[cursor..end].trim_end_matches('\n'),
+                                            )
+                                            .monospace(),
+                                        )
+                                        .selectable(true),
+                                    );
+                                    offset = end;
+                                });
+                            }
                         });
                     if gs.rights.r#type {
                         ui.horizontal(|ui| {
@@ -3150,6 +3198,9 @@ impl SharePanel {
                     });
                 }
             }
+        }
+        if let Some((output, hash)) = commit_click {
+            self.navigate_guest_pane_commit(&output, &hash);
         }
     }
 
@@ -3451,6 +3502,7 @@ pub(crate) struct ShareGpuiSnapshot {
     pub guest_board: crate::guest_task_board::Snapshot,
     pub guest_git: crate::guest_git::Snapshot,
     pub guest_git_open: bool,
+    pub guest_panes: Option<guest_panes::View>,
     pub guest_projects: Vec<(u64, String)>,
     pub guest_files: Option<guest_files::GuestFilesView>,
     pub retained_files: Option<guest_files::RetainedFiles>,
@@ -3483,6 +3535,8 @@ pub(crate) enum ShareGpuiAction {
     ToggleFollowHost,
     GuestDraftTouch(crate::guest_task_board::Scope),
     GuestGitTab(crate::guest_task_board::Scope),
+    GuestPane(crate::guest_task_board::Scope, Option<u64>),
+    GuestPaneCommit(guest_panes::Output, String),
     GuestGitHistory(crate::guest_task_board::Scope, u16),
     GuestGitSelect(crate::guest_task_board::Scope, String),
     GuestGitFiles(crate::guest_task_board::Scope),
@@ -3659,6 +3713,9 @@ impl SharePanel {
             guest_board: self.guest_task_snapshot(),
             guest_git: self.guest_git_snapshot(),
             guest_git_open: self.guest_sub_view == GuestSubView::Git,
+            guest_panes: (self.guest_sub_view == GuestSubView::Panes)
+                .then(|| self.guest_panes_view())
+                .flatten(),
             guest_files: self.guest_files_view(french),
             retained_files: if !dialog_open || guest_active {
                 None
@@ -3748,6 +3805,10 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestProject { session, project } => {
                 self.select_guest_project(session, project)
+            }
+            ShareGpuiAction::GuestPane(scope, pane) => self.select_guest_pane(scope, pane),
+            ShareGpuiAction::GuestPaneCommit(output, hash) => {
+                self.navigate_guest_pane_commit(&output, &hash);
             }
             ShareGpuiAction::GuestGitTab(scope) => {
                 self.poll_guest_scope();
@@ -3981,6 +4042,8 @@ mod guest_download;
 pub(crate) mod guest_files;
 #[path = "share_panel/guest_history.rs"]
 mod guest_history;
+#[path = "share_panel/guest_panes.rs"]
+pub(crate) mod guest_panes;
 #[path = "share_panel/guest_preview.rs"]
 mod guest_preview;
 #[path = "share_panel/guest_versions.rs"]

@@ -2392,6 +2392,7 @@ fn dispatch_session_rpc(inner: &Arc<Mutex<HostInner>>, guest_id: &str, req: &Val
                         .ok_or("Pane is not shared with you.")?;
                     json!({
                         "paneId": pane.id,
+                        "projectId": pane.project_id,
                         "title": pane.title,
                         "output": pane.output,
                     })
@@ -2644,7 +2645,7 @@ pub struct GuestSnapshot {
     pub pages: Vec<SharedBrowserPage>,
     pub host_active_project: Option<u64>,
     pub host_active_pane: Option<u64>,
-    pub last_pane_output: Option<(u64, String, String)>,
+    pub last_pane_output: Option<(u64, String, String, Option<u64>)>,
     pub last_error: String,
 }
 
@@ -3154,7 +3155,12 @@ fn perform_guest_rpc(
                     result.get("title").and_then(Value::as_str),
                     result.get("output").and_then(Value::as_str),
                 ) {
-                    g.last_pane_output = Some((pid, title.to_owned(), output.to_owned()));
+                    g.last_pane_output = Some((
+                        pid,
+                        title.to_owned(),
+                        output.to_owned(),
+                        result.get("projectId").and_then(Value::as_u64),
+                    ));
                 }
             }
             _ => {}
@@ -3339,6 +3345,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(out["output"].as_str(), Some("prompt$ hello"));
+        assert_eq!(out["projectId"].as_u64(), Some(1));
         assert!(
             guest
                 .call_sync(
@@ -3352,7 +3359,8 @@ mod tests {
         guest
             .call_sync(
                 json!({"op": "files.write", "path": "hello.txt", "expectHash": file_version::hash(b"shared"), "data": B64.encode(b"updated")}),
-                Duration::from_secs(3),
+                // Use the editor's write budget: privacy and hooks checks invoke Git.
+                Duration::from_secs(20),
             )
             .unwrap();
         assert_eq!(

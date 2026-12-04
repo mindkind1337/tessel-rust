@@ -1334,7 +1334,7 @@ fn render_share_modal(
                     projects = projects.child(modal_btn(
                         format!("guest-tab-{id}"),
                         label.into(),
-                        !sh.guest_git_open && files == sh.guest_files.is_some(),
+                        !sh.guest_git_open && sh.guest_panes.is_none() && files == sh.guest_files.is_some(),
                         tokens,
                         GpuiAction::Share(ShareGpuiAction::GuestFilesTab(scope, files)),
                         cx,
@@ -1349,6 +1349,57 @@ fn render_share_modal(
                     GpuiAction::Share(ShareGpuiAction::GuestGitTab(scope)),
                     cx,
                 ));
+                projects = projects.child(modal_btn(
+                    "guest-tab-panes", if french { "Volets" } else { "Panes" }.into(),
+                    sh.guest_panes.is_some(), tokens,
+                    GpuiAction::Share(ShareGpuiAction::GuestPane(scope, None)), cx,
+                ));
+                if let Some(panes) = &sh.guest_panes {
+                    content = content.child(projects);
+                    let mut selector = div().flex().flex_wrap().gap(px(4.));
+                    for (id, title) in &panes.panes {
+                        selector = selector.child(modal_btn(
+                            format!("guest-pane-{id}"), title.clone(), panes.selected == Some(*id), tokens,
+                            GpuiAction::Share(ShareGpuiAction::GuestPane(panes.scope, Some(*id))), cx,
+                        ));
+                    }
+                    content = content.child(selector).child(div().text_color(tokens.text_dim)
+                        .child(if french { "Sortie texte · cliquez sur le volet pour actualiser" } else { "Text output · click the pane to refresh" }));
+                    if panes.missing_project_identity {
+                        content = content.child(div().text_color(tokens.warn).child(if french {
+                            "Actualisez Tessel sur l’hôte : la sortie ne précise pas son projet."
+                        } else { "Update Tessel on the host: this output does not identify its project." }));
+                    }
+                    if let Some(output) = &panes.output {
+                        let ranges = output.candidates();
+                        let mut offset = 0;
+                        let mut text = div().id("guest-pane-output").debug_selector(|| "guest-pane-output".into())
+                            .overflow_x_scroll().font_family(mono_font_family());
+                        for (line_index, line) in output.text.split_inclusive('\n').enumerate() {
+                            let end = offset + line.len();
+                            let mut row = div().flex().min_h(px(18.));
+                            let mut cursor = offset;
+                            for range in ranges.iter().filter(|r| r.start >= offset && r.end <= end) {
+                                row = row.child(div().flex_shrink_0().child(output.text[cursor..range.start].to_owned()));
+                                let hash = output.text[range.clone()].to_owned();
+                                let action = ShareGpuiAction::GuestPaneCommit(output.clone(), hash.clone());
+                                let start = range.start;
+                                row = row.child(div().id(("guest-pane-commit", start))
+                                    .debug_selector(move || format!("guest-pane-commit-{start}"))
+                                    .flex_shrink_0().cursor_pointer().text_color(tokens.accent).child(hash)
+                                    .on_click(cx.listener(move |root, _, _, cx| {
+                                        root.dispatch(GpuiAction::Share(action.clone()), cx);
+                                    })));
+                                cursor = range.end;
+                            }
+                            row = row.child(div().flex_shrink_0().child(output.text[cursor..end].trim_end_matches('\n').to_owned()));
+                            text = text.child(row.id(("guest-pane-line", line_index)));
+                            offset = end;
+                        }
+                        content = content.child(text);
+                    }
+                    return el.child(content);
+                }
                 if sh.guest_git_open {
                     content = content.child(projects);
                     let git = &sh.guest_git;
