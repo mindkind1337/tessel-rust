@@ -583,14 +583,60 @@ fn render_vt_surface(
         .line_height(px(row_height_px));
 
     for (row_idx, spans) in snap.lines.iter().enumerate() {
-        grid = grid.child(render_terminal_row(
+        let mut row = render_terminal_row(
             row_idx as u16,
             spans,
             snap.cursor.filter(|_| focused_pane),
             cursor_style,
             cell,
             tokens,
-        ));
+        );
+        if let Some(sid) = session_id
+            && let Some(repo) = &snap.commit_links.root
+        {
+            for (index, part) in snap
+                .commit_links
+                .segments
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| usize::from(p.row) == row_idx)
+            {
+                let Some(full) = snap.commit_links.hashes.get(&part.hash) else {
+                    continue;
+                };
+                let (repo, short, full) = (repo.clone(), part.hash.clone(), full.clone());
+                row = row.child(
+                    div()
+                        .id(("terminal-commit", index))
+                        .debug_selector(move || format!("terminal-commit-{index}"))
+                        .absolute()
+                        .left(px(f32::from(part.start) * cell.width))
+                        .top(px(0.0))
+                        .w(px(f32::from(part.end - part.start) * cell.width))
+                        .h(px(cell.height))
+                        .border_b_1()
+                        .border_color(tokens.accent)
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |root, _, window, cx| {
+                            cx.stop_propagation();
+                            if window.modifiers().control {
+                                cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
+                            } else {
+                                root.dispatch(
+                                    GpuiAction::FocusChatCommit(
+                                        sid,
+                                        repo.clone(),
+                                        short.clone(),
+                                        full.clone(),
+                                    ),
+                                    cx,
+                                );
+                            }
+                        })),
+                );
+            }
+        }
+        grid = grid.child(row);
     }
 
     let mut out = wrapper.child(grid);
@@ -690,7 +736,7 @@ fn render_terminal_row(
     cursor_style: TerminalCursorStyle,
     cell: crate::terminal::TerminalCellMetrics,
     tokens: &GpuiThemeTokens,
-) -> impl IntoElement {
+) -> gpui::Div {
     let mut row_div = div()
         .relative()
         .h(px(cell.height))

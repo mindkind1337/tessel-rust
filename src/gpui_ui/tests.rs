@@ -2695,6 +2695,106 @@ fn git_commit_links_click_in_claude_chat_opens_history(test: &mut gpui::TestAppC
 
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
+fn terminal_commit_links_click_opens_history(test: &mut gpui::TestAppContext) {
+    let cx = &mut gpui::TestAppContext::build_with_text_system(
+        test.dispatcher.clone(),
+        None,
+        gpui_platform::current_platform(true).text_system(),
+    );
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("repo");
+    std::fs::create_dir(&project).unwrap();
+    crate::git::run(&project, &["init", "-q"], None).unwrap();
+    crate::git::run(
+        &project,
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            "Example",
+        ],
+        None,
+    )
+    .unwrap();
+    let hash = crate::git::run(&project, &["rev-parse", "HEAD"], None)
+        .unwrap()
+        .trim()
+        .to_owned();
+    let view = cx.add_window(|_, cx| {
+        let mut root =
+            super::TesselGpuiRoot::new_in_dir(Some(temp.path().join("state")), false, cx);
+        let app = &mut root.app;
+        app.synthetic_native_profiles(temp.path());
+        app.apply_gpui_action(GpuiAction::AddProjectPath(project));
+        let (pane, _input) = app.install_terminal_find_fixture();
+        app.inject_terminal_commit_fixture(pane, &hash);
+        root
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    let point = loop {
+        view.update(cx, |root, _, cx| {
+            root.poll_backend(cx);
+            cx.notify();
+        })
+        .unwrap();
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        if let Some(bounds) = visual.debug_bounds("terminal-commit-0") {
+            break gpui::point(bounds.origin.x + gpui::px(5.), bounds.center().y);
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "commit link never became clickable"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    };
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    visual.simulate_mouse_move(point, None, Default::default());
+    visual.simulate_click(
+        point,
+        gpui::Modifiers {
+            control: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+            .as_deref(),
+        Some(hash.as_str())
+    );
+    view.update(cx, |root, _, _| {
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .commits
+                .selected
+                .is_none()
+        );
+    })
+    .unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    visual.simulate_click(point, Default::default());
+    cx.run_until_parked();
+    view.update(cx, |root, _, _| {
+        let panel = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+        assert_eq!(panel.commits.selected.as_deref(), Some(hash.as_str()));
+        assert!(panel.expanded_commits.contains(&hash));
+        assert!(panel.commits.outside.is_none());
+    })
+    .unwrap();
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
 fn codex_file_citation_opens_the_project_document_in_a_tab(test: &mut gpui::TestAppContext) {
     check_chat_file_click(
         test,

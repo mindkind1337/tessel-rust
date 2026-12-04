@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 258/308 (83.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 257/306 (84.0 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Raccorder les hashes de commit vérifiés aux conversations locales Codex et Claude, avec ouverture du projet et du commit hors liste, sélection et fichiers dépliés.
+Relier les hashes de commit des terminaux locaux à Changements dans GPUI et Compatibility. Préserver les cellules Unicode et ANSI, les lignes repliées et Ctrl-clic pour copier le hash.
 
-Treize tests Vue. Onze tests Rust réussis sur les liens, le clic Claude, les citations de fichiers et l’historique. Clippy strict tous targets et fonctionnalités, formatage et rapports vérifiés. Le test SSH nécessitant WSL est ignoré pour ce lot local.
+Huit tests Rust ciblés réussis : clics GPUI et Compatibility, Ctrl-clic sans entrée terminal, cellules Unicode et ANSI, lignes repliées et défilement. Treize tests de référence Vue réussis. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.
 
 ## Travail ouvert
 
-50 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+49 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -43,7 +43,6 @@ Treize tests Vue. Onze tests Rust réussis sur les liens, le clic Claude, les ci
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
-| task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
 | task-14-420629 | Livrer réellement la consigne initiale des workers aux agents natifs et CLI avant finalisation NewTask | En cours |
 | task-2-368688 | Raccorder les outils équipe aux agents CLI et au chat Claude sans hériter d'autorité ni secrets hôte | En cours |

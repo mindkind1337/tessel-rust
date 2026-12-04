@@ -3023,6 +3023,19 @@ impl Tessel {
     }
 
     #[cfg(all(test, feature = "visual-test"))]
+    pub(crate) fn inject_terminal_commit_fixture(&mut self, pane: u64, text: &str) {
+        let term = self
+            .sessions
+            .iter_mut()
+            .find(|s| s.id == pane)
+            .unwrap()
+            .terminal
+            .as_mut()
+            .unwrap();
+        term.process_output(format!("\x1b[2J\x1b[H{text}").as_bytes());
+    }
+
+    #[cfg(all(test, feature = "visual-test"))]
     pub(crate) fn install_terminal_find_fixture(
         &mut self,
     ) -> (u64, std::sync::mpsc::Receiver<Vec<u8>>) {
@@ -4349,6 +4362,18 @@ impl Tessel {
                         }
                     }
                     chat.commit_root = Some(root);
+                }
+                if let Some(terminal) = &mut tile.terminal_render
+                    && let Some(root) = sess.commit_root(&self.state)
+                {
+                    for part in &terminal.commit_links.segments {
+                        self.commit_links.scan(
+                            &root,
+                            &part.hash,
+                            &mut terminal.commit_links.hashes,
+                        );
+                    }
+                    terminal.commit_links.root = Some(root);
                 }
                 tiles.push(tile);
             }

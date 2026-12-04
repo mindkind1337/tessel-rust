@@ -94,6 +94,9 @@ struct Session {
 }
 impl Session {
     fn commit_root(&self, state: &workspace::Workspace) -> Option<PathBuf> {
+        if matches!(self.launch, Launch::Ssh(_)) || self.native_host.is_some() {
+            return None;
+        }
         let project = state.projects.iter().find(|p| Some(p.id) == self.project)?;
         let root = self
             .worktree
@@ -7718,6 +7721,7 @@ impl Tessel {
             let Some(session) = self.sessions.iter_mut().find(|s| s.id == id) else {
                 continue;
             };
+            let pane_commit_root = session.commit_root(&self.state);
             let rect = if maximized.is_some() {
                 room
             } else {
@@ -8272,6 +8276,7 @@ impl Tessel {
                                         }
                                     });
                             } else if let Some(terminal) = &mut session.terminal {
+                                terminal.prepare_commit_links(pane_commit_root.clone(), &mut self.commit_links);
                                 if let Some(banner) = self.teams_hub.wake_banners.get(&id).cloned()
                                     && let Some(wake_act) =
                                         crate::teams_ui::show_unconfirmed_wake_banner(
@@ -8286,6 +8291,7 @@ impl Tessel {
                                 };
                                 terminal.set_agent_kind(agent_kind);
                                 ui.add_enabled_ui(!picker_was_open && !session.model_picker.is_open(), |ui| terminal.show_with_prefs(ui, self.state.font_size, &self.state.terminal_prefs, None));
+                                if let Some(target) = terminal.take_commit_click() { chat_citation = Some((id, target)); }
                                 if let Some(pos) = terminal.take_context_menu_request() {
                                     self.pane_context_menu = Some((id, pos));
                                     self.pane_context_menu_just_opened = true;
@@ -14307,11 +14313,7 @@ impl Tessel {
     }
 
     fn focus_chat_commit(&mut self, pane: u64, root: PathBuf, short: String, full: String) {
-        let Some(session) = self
-            .sessions
-            .iter()
-            .find(|s| s.id == pane && s.launch.native_chat().is_some())
-        else {
+        let Some(session) = self.sessions.iter().find(|s| s.id == pane) else {
             return;
         };
         if session.commit_root(&self.state).as_ref() != Some(&root) {
@@ -14342,7 +14344,9 @@ impl Tessel {
         self.side_panels_ui.focus_generation = self.side_panels_ui.focus_generation.wrapping_add(1);
         self.scm_commits_cache.focus_generation = self.side_panels_ui.focus_generation;
         self.scm_commits_cache.selected = Some(full.clone());
-        self.toggle_history_commit(full);
+        if !self.side_panels_ui.expanded_commits.contains(&full) {
+            self.toggle_history_commit(full);
+        }
         self.save();
     }
 

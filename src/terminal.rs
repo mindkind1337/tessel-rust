@@ -1,4 +1,5 @@
 mod backend;
+pub mod commit_refs;
 pub mod host_apply;
 pub mod host_commands;
 pub mod host_emulator;
@@ -77,6 +78,7 @@ pub struct TerminalRenderSnapshot {
     pub rows: u16,
     pub cols: u16,
     pub lines: Vec<Vec<TerminalStyledSpan>>,
+    pub commit_links: commit_refs::Links,
     pub cursor: Option<(u16, u16)>,
     pub viewing_scrollback: bool,
     pub scrollback_offset: usize,
@@ -342,6 +344,8 @@ pub struct Terminal {
     query_tail: Vec<u8>,
     selection: Option<Selection>,
     composition: String,
+    commit_links: commit_refs::Links,
+    clicked_commit: Option<crate::chat::citations::Target>,
     composing: bool,
     mouse: mouse::Mouse,
     widget_id: Option<egui::Id>,
@@ -424,6 +428,38 @@ impl Terminal {
         }
     }
 
+    fn commit_candidates(&mut self) -> Vec<commit_refs::Segment> {
+        if self.viewing_archive() {
+            return Vec::new();
+        }
+        let old = self.parser.screen().scrollback();
+        self.parser.set_scrollback(old.saturating_add(1));
+        let continuation =
+            self.parser.screen().scrollback() > old && self.parser.screen().row_wrapped(0);
+        self.parser.set_scrollback(old);
+        commit_refs::candidates(&self.viewport(), continuation)
+    }
+
+    pub fn prepare_commit_links(
+        &mut self,
+        root: Option<std::path::PathBuf>,
+        cache: &mut crate::commit_links::Cache,
+    ) {
+        self.commit_links = commit_refs::Links {
+            root,
+            segments: self.commit_candidates(),
+            ..Default::default()
+        };
+        if let Some(root) = &self.commit_links.root {
+            for part in &self.commit_links.segments {
+                cache.scan(root, &part.hash, &mut self.commit_links.hashes);
+            }
+        }
+    }
+    pub(crate) fn take_commit_click(&mut self) -> Option<crate::chat::citations::Target> {
+        self.clicked_commit.take()
+    }
+
     pub fn gpui_snapshot(
         &mut self,
         palette: &crate::theme_palettes::TerminalPalette,
@@ -451,6 +487,7 @@ impl Terminal {
             .selection
             .filter(|s| s.start != s.end)
             .map(|s| s.ordered());
+        let commit_segments = self.commit_candidates();
         let vp = self.viewport();
         let lines = extract_viewport_styled_lines(&vp, rows, cols, palette, selection);
         let screen = self.parser.screen();
@@ -469,6 +506,16 @@ impl Terminal {
             rows,
             cols,
             lines,
+            commit_links: commit_refs::Links {
+                segments: if viewing_scrollback
+                    || screen.mouse_protocol_mode() == vt100::MouseProtocolMode::None
+                {
+                    commit_segments
+                } else {
+                    Vec::new()
+                },
+                ..Default::default()
+            },
             cursor,
             viewing_scrollback,
             scrollback_offset,
@@ -1409,6 +1456,8 @@ impl Terminal {
             query_tail: Vec::new(),
             selection: None,
             composition: String::new(),
+            commit_links: Default::default(),
+            clicked_commit: None,
             composing: false,
             mouse: Default::default(),
             widget_id: None,
@@ -1908,6 +1957,47 @@ impl Terminal {
         if !overlay_pointer && !focus_blocked && response.clicked() {
             self.selection = None;
         }
+        let current_commit_segments = self.commit_candidates();
+        if !overlay_pointer
+            && !focus_blocked
+            && !tracking
+            && ui.is_enabled()
+            && let Some(root) = &self.commit_links.root
+        {
+            for part in &current_commit_segments {
+                let Some(full) = self.commit_links.hashes.get(&part.hash) else {
+                    continue;
+                };
+                let hit = egui::Rect::from_min_max(
+                    rect.min
+                        + egui::vec2(
+                            f32::from(part.start) * cell_width,
+                            f32::from(part.row) * line_height,
+                        ),
+                    rect.min
+                        + egui::vec2(
+                            f32::from(part.end) * cell_width,
+                            f32::from(part.row + 1) * line_height,
+                        ),
+                );
+                if response.hovered()
+                    && ui.input(|i| i.pointer.hover_pos().is_some_and(|p| hit.contains(p)))
+                {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    if response.clicked() {
+                        if ui.input(|i| i.modifiers.ctrl) {
+                            ui.ctx().copy_text(full.clone());
+                        } else {
+                            self.clicked_commit = Some(crate::chat::citations::Target::Commit {
+                                root: root.clone(),
+                                short: part.hash.clone(),
+                                full: full.clone(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
         if !overlay_pointer && !focus_blocked && (!tracking || shift) && response.hovered() {
             let delta = ui.input(|i| i.smooth_scroll_delta.y);
             if delta != 0.0 {
@@ -2067,6 +2157,20 @@ impl Terminal {
                             (1.0, fg),
                         );
                     }
+                }
+            }
+        }
+        if !tracking && self.commit_links.root.is_some() {
+            for part in &current_commit_segments {
+                if self.commit_links.hashes.contains_key(&part.hash) {
+                    let y = rect.min.y + f32::from(part.row + 1) * line_height - 1.;
+                    painter.line_segment(
+                        [
+                            egui::pos2(rect.min.x + f32::from(part.start) * cell_width, y),
+                            egui::pos2(rect.min.x + f32::from(part.end) * cell_width, y),
+                        ],
+                        (1., ui.visuals().hyperlink_color),
+                    );
                 }
             }
         }
@@ -2722,6 +2826,93 @@ pub fn configure_fonts(ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn terminal_commit_links_skip_clipped_hashes_and_leave_scroll_position_unchanged() {
+        let (mut terminal, _input) = Terminal::native_find_fixture();
+        terminal.parser = vt100::Parser::new(3, 8, 10);
+        terminal.size = (3, 8);
+        terminal.process_output(b"1234abcd5678efab \r\nend");
+        assert!(terminal.commit_candidates().is_empty());
+        assert_eq!(terminal.parser.screen().scrollback(), 0);
+        terminal.parser.set_scrollback(1);
+        let links = terminal.commit_candidates();
+        assert_eq!(links.len(), 2);
+        assert_eq!(links[0].hash, "1234abcd5678efab");
+        assert_eq!(terminal.parser.screen().scrollback(), 1);
+    }
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn terminal_commit_links_compat_click_and_control_copy_never_send_input() {
+        let (mut terminal, input) = Terminal::native_find_fixture();
+        terminal.process_output(b"\x1b[2J\x1b[Habc1234");
+        terminal.commit_links.root = Some(std::env::temp_dir());
+        terminal.commit_links.hashes.insert(
+            "abc1234".into(),
+            "abc1234fffffffffffffffffffffffffffffffff".into(),
+        );
+        let ctx = egui::Context::default();
+        let render = |terminal: &mut Terminal, events, modifiers| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(600., 400.),
+                    )),
+                    events,
+                    modifiers,
+                    focused: true,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        terminal.show(ui, 14.);
+                    });
+                },
+            )
+        };
+        let _ = render(&mut terminal, vec![], egui::Modifiers::NONE);
+        let pos = egui::pos2(12., 12.);
+        let click = |modifiers| {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers,
+                },
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers,
+                },
+            ]
+        };
+        let _ = render(
+            &mut terminal,
+            click(egui::Modifiers::NONE),
+            egui::Modifiers::NONE,
+        );
+        assert!(
+            matches!(terminal.take_commit_click(), Some(crate::chat::citations::Target::Commit { short, .. }) if short == "abc1234")
+        );
+        let output = render(
+            &mut terminal,
+            click(egui::Modifiers::CTRL),
+            egui::Modifiers::CTRL,
+        );
+        assert!(terminal.take_commit_click().is_none());
+        assert!(
+            output.platform_output.commands.iter().any(
+                |c| matches!(c, egui::OutputCommand::CopyText(t) if t.starts_with("abc1234f"))
+            )
+        );
+        assert!(input.try_recv().is_err());
+    }
+
     #[test]
     fn terminal_cell_metrics_match_measured_cascadia_rows_and_preference() {
         for (font_size, height) in [(10., 11.), (13., 15.), (15., 18.), (20., 24.), (28., 33.)] {

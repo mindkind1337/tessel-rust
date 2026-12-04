@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 4 décembre",
   "counts": {
     "To do": 7,
-    "Doing": 26,
+    "Doing": 25,
     "Review": 17,
-    "Done": 258
+    "Done": 257
   },
   "open": [
     {
@@ -47,11 +47,6 @@
       "state": "Doing",
       "id": "task-2-534720",
       "title": "Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests"
-    },
-    {
-      "state": "Doing",
-      "id": "task-3-586889",
-      "title": "Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests"
     },
     {
       "state": "Doing",
