@@ -17,6 +17,7 @@ mod explorer_menu;
 mod file_icons;
 mod guest_comparison_view;
 mod guest_document_input;
+mod guest_history_graph;
 pub mod icons;
 mod image_menu;
 mod issues_menu;

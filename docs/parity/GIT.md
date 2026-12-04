@@ -118,3 +118,7 @@ Both renderers can switch a guest comparison workspace tab between unified and s
 ### Guest history references (b658)
 
 Both guest renderers now consume host reference metadata: current HEAD identity, per-commit branch/remote/tag labels, two collapsed labels and all labels on selection. The client validates category, namespace, revision and bounded counts. Vue reference priority and conservative remote-tracking deduplication are preserved, including ambiguous remote names and an explicit base. Graph lanes, exact badge styling/tooltips and full runtime visual comparison remain open.
+
+### Guest commit graph (b659)
+
+The guest now retains bounded parent IDs and builds cached graph topology and geometry for each history page. The port follows Vue input/output lanes, duplicate convergence, merge-parent colors and exact SVG commands. Both native renderers draw the same geometry, with HEAD/merge markers and reference colors. `scripts/guest_graph_fixture.mjs` generates ten oracle cases directly from the pinned Vue module, including a twelve-parent merge, nested merges, truncated pages, detached HEAD and overlapping reference colors. The existing local graph is still a simplified renderer and has not been certified; local graph replacement, graph screenshot comparison, exact badge styling/tooltips and guest terminal links remain open.

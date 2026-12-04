@@ -1387,35 +1387,13 @@ fn render_share_modal(
                                 "No commits."
                             });
                         }
+                        let mut history_rows=div().flex().flex_col();
                         for (index, commit) in history.items.iter().enumerate() {
                             let selected =
                                 git.selected_commit.as_deref() == Some(commit.id.as_str());
-                            let refs = history.display_refs(commit);
-                            if !refs.is_empty() {
-                                let mut badges = div().flex().flex_wrap().gap_1();
-                                for reference in refs.iter().take(if selected { 50 } else { 2 }) {
-                                    badges = badges.child(div().rounded_sm().px_1()
-                                        .bg(tokens.panel).text_color(tokens.text_dim)
-                                        .child(reference.label(french)));
-                                }
-                                if !selected && refs.len() > 2 {
-                                    badges = badges.child(format!("+{}", refs.len() - 2));
-                                }
-                                content = content.child(badges);
-                            }
-                            content = content.child(modal_btn(
-                                format!("guest-history-commit-{index}"),
-                                format!("{}  {}", &commit.id[..7], commit.subject),
-                                selected,
-                                tokens,
-                                GpuiAction::Share(ShareGpuiAction::GuestGitSelect(
-                                    scope,
-                                    commit.id.clone(),
-                                )),
-                                cx,
-                            ));
+                            history_rows = history_rows.child(super::guest_history_graph::render(history,index,scope,selected,french,tokens,cx));
                             if selected {
-                                content = content
+                                history_rows = history_rows
                                     .child(div().text_color(tokens.text_dim).child(format!(
                                         "{} · {}",
                                         commit.author,
@@ -1438,14 +1416,14 @@ fn render_share_modal(
                                         cx,
                                     ));
                                 if git.files_pending {
-                                    content = content.child(if french {
+                                    history_rows = history_rows.child(if french {
                                         "Chargement des fichiers…"
                                     } else {
                                         "Loading files…"
                                     });
                                 }
                                 if let Some(notice) = &git.files_notice {
-                                    content = content
+                                    history_rows = history_rows
                                         .child(
                                             div()
                                                 .text_color(tokens.warn)
@@ -1469,7 +1447,7 @@ fn render_share_modal(
                                 }
                                 if let Some(files) = &git.files {
                                     if files.hidden > 0 {
-                                        content = content.child(
+                                        history_rows = history_rows.child(
                                             div().text_color(tokens.warn).child(if french {
                                                 format!("Fichiers masqués : {}", files.hidden)
                                             } else {
@@ -1478,7 +1456,7 @@ fn render_share_modal(
                                         );
                                     }
                                     if files.truncated {
-                                        content = content.child(
+                                        history_rows = history_rows.child(
                                             div().text_color(tokens.warn).child(if french {
                                                 "Liste de fichiers partielle."
                                             } else {
@@ -1490,29 +1468,29 @@ fn render_share_modal(
                                         && files.hidden == 0
                                         && !files.truncated
                                     {
-                                        content = content.child(if french {
+                                        history_rows = history_rows.child(if french {
                                             "Aucun fichier modifié."
                                         } else {
                                             "No changed files."
                                         });
                                     }
                                     for (index, file) in files.entries.iter().enumerate() {
-                                        content = content.child(
+                                        history_rows = history_rows.child(
                                             modal_btn(format!("guest-commit-file-{index}"), file.label(), git.comparison.path.as_deref() == Some(&file.path), tokens,
                                                 GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, file.path.clone(), false)), cx),
                                         );
                                     }
                                     if let Some(path) = &git.comparison.path {
-                                        content = content.child(path.clone());
+                                        history_rows = history_rows.child(path.clone());
                                         if git.comparison.pending {
-                                            content = content.child(if french { "Chargement…" } else { "Loading…" });
+                                            history_rows = history_rows.child(if french { "Chargement…" } else { "Loading…" });
                                         }
                                         if let Some(notice) = &git.comparison.notice {
-                                            content = content.child(notice.text(french)).child(modal_btn("guest-commit-diff-retry", if french { "Réessayer la comparaison" } else { "Retry comparison" }.into(), false, tokens,
+                                            history_rows = history_rows.child(notice.text(french)).child(modal_btn("guest-commit-diff-retry", if french { "Réessayer la comparaison" } else { "Retry comparison" }.into(), false, tokens,
                                                 GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, path.clone(), false)), cx));
                                         }
                                         if let Some(result) = &git.comparison.result {
-                                            content = content.child(modal_btn("guest-commit-diff-open-tab", if french { "Ouvrir la comparaison dans un onglet" } else { "Open comparison in tab" }.into(), false, tokens,
+                                            history_rows = history_rows.child(modal_btn("guest-commit-diff-open-tab", if french { "Ouvrir la comparaison dans un onglet" } else { "Open comparison in tab" }.into(), false, tokens,
                                                 GpuiAction::Share(ShareGpuiAction::GuestGitOpenComparison(scope)), cx));
                                             let title = if result.binary {
                                                 if french { "Fichier binaire" } else { "Binary file" }
@@ -1526,12 +1504,13 @@ fn render_share_modal(
                                                     rows.map(|i| div().font_family(super::theme::mono_font_family()).child(result.patch.line(i).to_owned())).collect::<Vec<_>>()
                                                 })).h(px(240.)));
                                             }
-                                            content = content.child(section);
+                                            history_rows = history_rows.child(section);
                                         }
                                     }
                                 }
                             }
                         }
+                        content=content.child(history_rows);
                         if history.has_more && history.limit < 200 && !git.pending {
                             content = content.child(modal_btn(
                                 "guest-history-more",

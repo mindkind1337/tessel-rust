@@ -1451,6 +1451,17 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
     for _ in 0..3 {
         out = draw_guest_files(&ctx, &mut panel, vec![]);
     }
+    fn graph_dot(shape: &egui::Shape) -> bool {
+        match shape {
+            egui::Shape::Circle(circle) => circle.fill == egui::Color32::from_rgb(0x37, 0x94, 0xff),
+            egui::Shape::Vec(shapes) => shapes.iter().any(graph_dot),
+            _ => false,
+        }
+    }
+    assert!(
+        out.shapes.iter().any(|s| graph_dot(&s.shape)),
+        "HEAD graph circle was not painted"
+    );
     let row = find_text_center(&out.shapes, &label).unwrap();
     draw_guest_files(&ctx, &mut panel, click_events(row));
     assert_eq!(panel.guest_git_snapshot().selected_commit, Some(id));

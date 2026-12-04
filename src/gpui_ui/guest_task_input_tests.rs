@@ -1185,6 +1185,9 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
             cx.refresh().unwrap();
             let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
             if let Some(rect) = visual.debug_bounds(selector) {
+                if selector == "guest-history-commit-0" {
+                    assert!(visual.debug_bounds("guest-history-graph-0").is_some());
+                }
                 visual.simulate_click(rect.center(), Default::default());
                 break;
             }

@@ -105,19 +105,23 @@ impl SharePanel {
                                 "No commits."
                             });
                         }
-                        for commit in &history.items {
+                        let row_spacing = ui.spacing().item_spacing.y;
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        for (index, commit) in history.items.iter().enumerate() {
                             let selected =
                                 view.selected_commit.as_deref() == Some(commit.id.as_str());
                             let refs = history.display_refs(commit);
-                            if !refs.is_empty() {
-                                ui.horizontal_wrapped(|ui| {
-                                    for reference in refs.iter().take(if selected { 50 } else { 2 })
-                                    {
+                            let clicked = ui
+                                .horizontal(|ui| {
+                                    if let Some(row) = history.graph.get(index) {
+                                        draw_graph(ui, row);
+                                    }
+                                    for reference in refs.iter().take(2) {
                                         ui.label(
                                             egui::RichText::new(reference.label(french)).small(),
                                         );
                                     }
-                                    if !selected && refs.len() > 2 {
+                                    if refs.len() > 2 {
                                         ui.label(format!("+{}", refs.len() - 2)).on_hover_text(
                                             refs.iter()
                                                 .skip(2)
@@ -126,16 +130,24 @@ impl SharePanel {
                                                 .join("\n"),
                                         );
                                     }
-                                });
-                            }
-                            if ui
-                                .selectable_label(
-                                    selected,
-                                    format!("{}  {}", &commit.id[..7], commit.subject),
-                                )
-                                .clicked()
-                            {
+                                    ui.selectable_label(
+                                        selected,
+                                        format!("{}  {}", &commit.id[..7], commit.subject),
+                                    )
+                                    .clicked()
+                                })
+                                .inner;
+                            if clicked {
                                 self.guest_git.select_commit(scope, &commit.id);
+                            }
+                            if selected && refs.len() > 2 {
+                                ui.label(
+                                    refs.iter()
+                                        .skip(2)
+                                        .map(|r| r.label(french))
+                                        .collect::<Vec<_>>()
+                                        .join(" · "),
+                                );
                             }
                             if selected {
                                 ui.label(&commit.author);
@@ -271,6 +283,7 @@ impl SharePanel {
                                 }
                             }
                         }
+                        ui.spacing_mut().item_spacing.y = row_spacing;
                         if history.has_more
                             && history.limit < 200
                             && ui
@@ -459,5 +472,33 @@ impl SharePanel {
                     );
                 });
         }
+    }
+}
+
+fn draw_graph(ui: &mut Ui, row: &crate::guest_git::graph::Row) {
+    let g = &row.geometry;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(g.width, 24.0), egui::Sense::hover());
+    let point = |xy: [f32; 2]| rect.min + egui::vec2(xy[0], xy[1]);
+    let rgb = |n: u32| egui::Color32::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8);
+    for path in &g.paths {
+        for points in path.polylines() {
+            ui.painter().add(egui::Shape::line(
+                points.into_iter().map(point).collect(),
+                egui::Stroke::new(1.0_f32, rgb(path.color.rgb())),
+            ));
+        }
+    }
+    let center = point([g.cx, g.cy]);
+    let color = rgb(g.color.rgb());
+    let bg = ui.visuals().panel_fill;
+    if row.head {
+        ui.painter().circle_filled(center, 7.25, bg);
+        ui.painter().circle_filled(center, 5.75, color);
+        ui.painter().circle_filled(center, 1.5, bg);
+    } else if g.merge {
+        ui.painter().circle_filled(center, 4.5, color);
+        ui.painter().circle_filled(center, 2.0, bg);
+    } else {
+        ui.painter().circle_filled(center, 3.5, color);
     }
 }

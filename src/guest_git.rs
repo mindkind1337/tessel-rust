@@ -20,6 +20,8 @@ pub use tabs::{ComparisonTab, TabKey};
 #[path = "guest_git_refs.rs"]
 mod refs;
 pub use refs::HistoryRef;
+#[path = "guest_git_graph.rs"]
+pub mod graph;
 
 pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
@@ -356,6 +358,8 @@ pub struct History {
     pub current_ref: Option<HistoryRef>,
     pub remote_ref: Option<HistoryRef>,
     pub base_ref: Option<HistoryRef>,
+    #[serde(skip)]
+    pub graph: Vec<graph::Row>,
 }
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -367,6 +371,8 @@ pub struct HistoryCommit {
     pub timestamp: Option<i64>,
     #[serde(default)]
     pub references: Vec<HistoryRef>,
+    #[serde(default)]
+    pub parent_ids: Vec<String>,
 }
 impl History {
     fn parse(value: Value, limit: u16) -> Option<Self> {
@@ -390,6 +396,10 @@ impl History {
                 || commit.author.len() > 800
                 || commit.message.len() > 80000
                 || commit.references.len() > 50
+                || commit.parent_ids.len() > 16
+                || commit.parent_ids.iter().any(|id| {
+                    !matches!(id.len(), 40 | 64) || !id.bytes().all(|b| b.is_ascii_hexdigit())
+                })
                 || commit
                     .references
                     .iter()
@@ -401,6 +411,7 @@ impl History {
             commit.author = guest_text::task_title(&commit.author, "", 200);
             commit.message = guest_text::guest_text(&commit.message, &[], 20000);
         }
+        page.graph = graph::build(&page);
         Some(page)
     }
 }

@@ -266,6 +266,68 @@ fn read_history(page: Value) -> Snapshot {
     c.snapshot()
 }
 #[test]
+fn guest_history_graph_matches_pinned_vue_topology_and_svg_geometry() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("fixtures/guest_graph_vue.json")).unwrap();
+    assert_eq!(
+        fixture["reference"],
+        "36f02babd0c4b948ec04caf279cc704101472418"
+    );
+    for case in fixture["cases"].as_array().unwrap() {
+        let view = read_history(case["page"].clone());
+        let history = view.history.expect("valid graph fixture");
+        let expected: Vec<graph::Row> = serde_json::from_value(case["rows"].clone()).unwrap();
+        assert_eq!(history.graph, expected, "{}", case["name"]);
+        for row in &history.graph {
+            for path in &row.geometry.paths {
+                for line in path.polylines() {
+                    assert!(line.iter().flatten().all(|n| n.is_finite()));
+                }
+            }
+        }
+    }
+}
+#[test]
+fn guest_history_graph_rejects_invalid_or_excessive_parent_ids() {
+    let id = "ab".repeat(20);
+    for parents in [
+        json!(["HEAD"]),
+        json!(["../private"]),
+        json!(vec![id.clone(); 17]),
+    ] {
+        let mut page = history_reply(&id, 50);
+        page["items"][0]["parentIds"] = parents;
+        assert_eq!(read_history(page).notice, Some(Notice::Invalid));
+    }
+}
+#[test]
+fn guest_graph_arcs_preserve_endpoints_direction_and_disjoint_subpaths() {
+    use graph::{Color, Op, Path};
+    for clockwise in [true, false] {
+        let p = Path {
+            color: Color::Current,
+            ops: vec![
+                Op::Move { x: 1.0, y: 0.0 },
+                Op::Arc {
+                    radius: 1.0,
+                    x: 0.0,
+                    y: 1.0,
+                    clockwise,
+                },
+                Op::Move { x: 4.0, y: 5.0 },
+                Op::Line { x: 6.0, y: 7.0 },
+            ],
+        };
+        let lines = p.polylines();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].first(), Some(&[1.0, 0.0]));
+        assert_eq!(lines[0].last(), Some(&[0.0, 1.0]));
+        assert_eq!(lines[1], vec![[4.0, 5.0], [6.0, 7.0]]);
+        let mid = lines[0][lines[0].len() / 2];
+        assert_eq!(mid[0] + mid[1] > 1.0, clockwise);
+    }
+}
+#[test]
 fn guest_history_refs_preserve_base_and_ambiguous_remotes_and_prioritize_current() {
     let id = "ab".repeat(20);
     let mut page = history_reply(&id, 50);

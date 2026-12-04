@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 268/317 (84.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 269/318 (84.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Raccorder les références de branches, branches distantes et tags dans l’historique invité des deux interfaces. Afficher HEAD, deux références repliées et toutes à la sélection; conserver la base et les noms distants ambigus lors du dédoublonnage. Valider les espaces de noms, révisions et limites reçues.
+Porter la topologie et la géométrie du graphe Vue pour l’historique invité, avec marqueurs HEAD/fusion et couleurs de référence. Raccorder GPUI et Compatibility. Générer dix cas oracle depuis le module Vue épinglé.
 
-31 tests distincts réussis : 25 contrôleur/alignement/références, deux régressions d’interface et quatre contrats hôte. Exécution série nécessaire pour la limite globale de deux comparaisons (un test avait échoué en parallèle). Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés. La parité visuelle des badges reste non certifiée.
+34 tests distincts réussis : 28 contrôleur/graphes/références/alignement, deux tests interfaces vérifiant le graphe ou marqueur dessiné et quatre contrats hôte. Dix cas oracle Vue identiques pour la topologie et les commandes SVG. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés. Comparaison par captures non certifiée.
 
 ## Travail ouvert
 
