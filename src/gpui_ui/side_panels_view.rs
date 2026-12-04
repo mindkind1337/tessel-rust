@@ -1830,7 +1830,7 @@ fn render_scm_changes_tab(
         ));
     }
 
-    let commits_dock = render_scm_commits_dock(sp, french, tokens, cx);
+    let commits_dock = render_scm_commits_dock(sp, scm_input, french, tokens, cx);
 
     div()
         .size_full()
@@ -1847,6 +1847,7 @@ fn render_scm_changes_tab(
 
 fn render_scm_commits_dock(
     sp: &GpuiSidePanelsSnapshot,
+    input: &super::scm_input::Input,
     french: bool,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
@@ -1947,13 +1948,27 @@ fn render_scm_commits_dock(
 
     let mut list = div()
         .id("gpui-scm-commits-scroll")
+        .track_scroll(&input.history_scroll)
         .h(px(210.0))
         .overflow_y_scroll()
         .flex()
         .flex_col()
         .gap(px(2.0));
 
-    for (c_idx, row) in sp.commits.rows.iter().enumerate() {
+    if input.last_history_reveal.get() != sp.commits.focus_generation
+        && let Some(selected) = &sp.commits.selected
+    {
+        // Following a link reloads the history with only the selected commit expanded.
+        if let Some(index) = sp
+            .commits
+            .visible_rows()
+            .position(|r| r.node.hash == *selected)
+        {
+            input.history_scroll.scroll_to_item(index);
+            input.last_history_reveal.set(sp.commits.focus_generation);
+        }
+    }
+    for (c_idx, row) in sp.commits.visible_rows().enumerate() {
         let hash = row.node.hash.clone();
         let expanded = sp.expanded_commits.contains(&hash);
         let lane = row.lane.min(5);
@@ -2003,6 +2018,9 @@ fn render_scm_commits_dock(
         list = list.child(
             div()
                 .id(("gpui-scm-commit-row", c_idx as u64))
+                .when(sp.commits.selected.as_ref() == Some(&hash), |row| {
+                    row.bg(tokens.accent_soft)
+                })
                 .tooltip(move |_, cx| {
                     cx.new(|_| super::chrome::ToolbarTooltip {
                         text: tip.clone().into(),

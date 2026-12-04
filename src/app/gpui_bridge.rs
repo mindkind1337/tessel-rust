@@ -1071,6 +1071,7 @@ pub(crate) enum GpuiAction {
         skip: bool,
     },
     // Document / Diff / Rich Preview actions
+    FocusChatCommit(u64, PathBuf, String, String),
     OpenChatCitation(u64, crate::chat::citations::FileLink),
     OpenDocumentPath(PathBuf),
     ResolveDiskConflict(u64, std::sync::Arc<str>, crate::files::ConflictAction),
@@ -2097,6 +2098,8 @@ impl Tessel {
             activity_store,
             past_sessions_cache: Vec::new(),
             scm_commits_cache: Default::default(),
+            commit_links: Default::default(),
+            history_checkout: None,
             scm_commits_project: None,
             remote_history: Default::default(),
             gpui_extra: Default::default(),
@@ -4330,13 +4333,24 @@ impl Tessel {
                     None
                 };
                 let sess = &self.sessions[idx];
-                tiles.push(self.build_pane_tile_snapshot(
+                let mut tile = self.build_pane_tile_snapshot(
                     sess,
                     maximized,
                     rect_px,
                     term_render,
                     term_prefs.cursor_style,
-                ));
+                );
+                if let Some(chat) = &mut tile.native_chat
+                    && let Some(root) = sess.commit_root(&self.state)
+                {
+                    for (role, body) in chat.messages.iter().rev() {
+                        if crate::chat::citations::copyable(role, body) {
+                            self.commit_links.scan(&root, body, &mut chat.commit_hashes);
+                        }
+                    }
+                    chat.commit_root = Some(root);
+                }
+                tiles.push(tile);
             }
         }
 
@@ -6943,6 +6957,9 @@ impl Tessel {
                 }) {
                     c.gpui_submit_questions(skip);
                 }
+            }
+            GpuiAction::FocusChatCommit(pane, root, short, full) => {
+                self.focus_chat_commit(pane, root, short, full)
             }
             GpuiAction::OpenChatCitation(pane, path) => self.open_chat_citation(pane, &path),
             GpuiAction::OpenDocumentPath(path) => {

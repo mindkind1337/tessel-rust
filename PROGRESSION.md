@@ -1,6 +1,6 @@
 # Conversion de Tessel en Rust
 
-Suivi du 2026-12-01 · Début le 2 novembre 2026.
+Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Aligner la section Commits des deux interfaces sur le seuil Vue, son compteur 50+ et son ouverture à la demande.
+Raccorder les hashes de commit vérifiés aux conversations locales Codex et Claude, avec ouverture du projet et du commit hors liste, sélection et fichiers dépliés.
 
-Comparaison sur dépôts de 49, 50, 51 et 52 commits via Vue, Git local et OpenSSH. Neuf tests du panneau Vue et un test de clic GPUI sur la section repliée, son actualisation et sa fermeture.
+Treize tests Vue. Onze tests Rust réussis sur les liens, le clic Claude, les citations de fichiers et l’historique. Clippy strict tous targets et fonctionnalités, formatage et rapports vérifiés. Le test SSH nécessitant WSL est ignoré pour ce lot local.
 
 ## Travail ouvert
 
@@ -42,7 +42,6 @@ Comparaison sur dépôts de 49, 50, 51 et 52 commits via Vue, Git local et OpenS
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-273-443515 | Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -68,6 +67,7 @@ Comparaison sur dépôts de 49, 50, 51 et 52 commits via Vue, Git local et OpenS
 | task-240-595984 | Comparer la visionneuse d’images Vue et Rust, dimensions, taille réelle, Échap et ouverture externe (P15-09) | En cours |
 | task-261-770301 | Récupérer et afficher les images de chat référencées sur SSH avec le transport de l’hôte, puis vérifier leur ouverture et leur enregistrement | En cours |
 | task-264-257532 | P04-06 — conserver l’identité du projet SSH et le dossier choisi depuis Ajouter un projet pour les fichiers, le terminal et le chat | En cours |
+| task-273-443515 | Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

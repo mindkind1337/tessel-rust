@@ -17,6 +17,60 @@ pub(crate) struct Citations {
     pub links: Vec<(Range<usize>, FileLink)>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    File(FileLink),
+    Commit {
+        root: PathBuf,
+        short: String,
+        full: String,
+    },
+}
+
+type ProseLinks = (String, Vec<(Range<usize>, Target)>);
+
+pub(crate) fn prose_links(
+    role: &str,
+    source: &str,
+    root: Option<&Path>,
+    hashes: &std::collections::BTreeMap<String, String>,
+) -> Option<ProseLinks> {
+    let cited = parse(role, source);
+    let text = cited.as_ref().map_or(source, |c| c.text.as_str());
+    let mut actions = Vec::new();
+    if let Some(c) = &cited {
+        actions.extend(
+            c.links
+                .iter()
+                .map(|(span, path)| (span.clone(), Target::File(path.clone()))),
+        );
+    }
+    if let Some(root) = root
+        && !hashes.is_empty()
+        && copyable(role, source)
+    {
+        for span in crate::commit_links::candidates(text) {
+            let hash = &text[span.clone()];
+            if let Some(full) = hashes.get(hash)
+                && !actions
+                    .iter()
+                    .any(|(r, _)| r.start < span.end && span.start < r.end)
+            {
+                actions.push((
+                    span,
+                    Target::Commit {
+                        root: root.to_owned(),
+                        short: hash.into(),
+                        full: full.clone(),
+                    },
+                ));
+            }
+        }
+        actions.sort_by_key(|(r, _)| r.start);
+    }
+    (!actions.is_empty()).then(|| (text.to_owned(), actions))
+}
+
 pub(crate) fn copyable(role: &str, text: &str) -> bool {
     !text.is_empty() && (role == "You" || assistant_role(role))
 }
@@ -74,13 +128,23 @@ pub(crate) fn show_message(
     role: &str,
     label: &str,
     text: &str,
-    clicked: &mut Option<FileLink>,
+    clicked: &mut Option<Target>,
+    root: Option<&Path>,
+    commits: &mut crate::commit_links::Cache,
 ) {
     let top = ui.cursor().min;
     show_header(ui, role, label, text);
     for block in super::blocks::message_blocks(role, text) {
         match block {
-            super::blocks::Block::Prose(prose) => show_prose(ui, role, prose, clicked),
+            super::blocks::Block::Prose(prose) => {
+                let mut hashes = Default::default();
+                if let Some(root) = root
+                    && copyable(role, prose)
+                {
+                    commits.scan(root, prose, &mut hashes);
+                }
+                show_prose(ui, role, prose, root, &hashes, clicked);
+            }
             super::blocks::Block::Code { language, text } => {
                 ui.group(|ui| {
                     ui.horizontal(|ui| {
@@ -115,22 +179,35 @@ pub(crate) fn show_message(
     }
 }
 
-fn show_prose(ui: &mut eframe::egui::Ui, role: &str, text: &str, clicked: &mut Option<FileLink>) {
-    if let Some(message) = parse(role, text) {
+fn show_prose(
+    ui: &mut eframe::egui::Ui,
+    role: &str,
+    text: &str,
+    root: Option<&Path>,
+    hashes: &std::collections::BTreeMap<String, String>,
+    clicked: &mut Option<Target>,
+) {
+    if let Some((text, links)) = prose_links(role, text, root, hashes) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let mut end = 0;
-            for (range, path) in message.links {
+            for (range, target) in links {
                 if end < range.start {
-                    ui.label(&message.text[end..range.start]);
+                    ui.label(&text[end..range.start]);
                 }
-                if ui.link(&message.text[range.clone()]).clicked() {
-                    *clicked = Some(path);
+                if ui.link(&text[range.clone()]).clicked() {
+                    if let Target::Commit { full, .. } = &target
+                        && ui.input(|i| i.modifiers.ctrl)
+                    {
+                        ui.ctx().copy_text(full.clone());
+                    } else {
+                        *clicked = Some(target);
+                    }
                 }
                 end = range.end;
             }
-            if end < message.text.len() {
-                ui.label(&message.text[end..]);
+            if end < text.len() {
+                ui.label(&text[end..]);
             }
         });
     } else {

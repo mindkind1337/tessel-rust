@@ -106,6 +106,8 @@ pub struct SidePanelsUiState {
 
     // SCM Commit History
     pub commits_open: bool,
+    pub focus_generation: u64,
+    last_commit_reveal: u64,
     pub history_loading: bool,
     pub expanded_commits: BTreeSet<String>,
     pub commit_files_cache: BTreeMap<String, Vec<CommitChangedFile>>,
@@ -1037,7 +1039,7 @@ pub fn show_scm_history_section(
                 );
                 return;
             }
-            for row in &commits.rows {
+            for row in commits.visible_rows() {
                 let expanded = state.expanded_commits.contains(&row.node.hash);
                 ui.horizontal(|ui| {
                     // 5-color swimlane graph gutter
@@ -1079,14 +1081,22 @@ pub fn show_scm_history_section(
                         );
                     }
                     let subject_btn = ui.add(
-                        egui::Button::new(
-                            RichText::new(&row.node.subject)
-                                .size(12.0_f32)
-                                .color(pal.text),
-                        )
+                        egui::Button::new(RichText::new(&row.node.subject).size(12.0_f32).color(
+                            if commits.selected.as_ref() == Some(&row.node.hash) {
+                                pal.accent
+                            } else {
+                                pal.text
+                            },
+                        ))
                         .frame(false)
                         .truncate(),
                     );
+                    if commits.selected.as_ref() == Some(&row.node.hash)
+                        && state.last_commit_reveal != commits.focus_generation
+                    {
+                        subject_btn.scroll_to_me(None);
+                        state.last_commit_reveal = commits.focus_generation;
+                    }
                     if subject_btn.on_hover_text(&row.node.message).clicked() {
                         out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
                     }

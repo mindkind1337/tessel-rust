@@ -481,7 +481,7 @@ fn claude_gallery_egui_opens_tool_thumbnail_by_click() {
             },
             |cx| {
                 egui::CentralPanel::default().show(cx, |ui| {
-                    chat.show(ui);
+                    chat.show(ui, None, &mut Default::default());
                 });
             },
         )

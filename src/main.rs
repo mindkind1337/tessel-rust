@@ -52,6 +52,7 @@ pub mod codex_sessions;
 mod codex_terminal;
 mod command_lookup;
 mod command_palette_panel;
+mod commit_links;
 mod conversation_loader;
 mod conversation_model;
 pub mod cookie_import_model;

@@ -93,6 +93,15 @@ struct Session {
     error: String,
 }
 impl Session {
+    fn commit_root(&self, state: &workspace::Workspace) -> Option<PathBuf> {
+        let project = state.projects.iter().find(|p| Some(p.id) == self.project)?;
+        let root = self
+            .worktree
+            .as_ref()
+            .map_or(&project.path, |worktree| &worktree.path);
+        crate::commit_links::local_root(root).then(|| root.clone())
+    }
+
     fn terminal_running(&self) -> bool {
         self.loading.is_some()
             || self.restarting.is_some()
@@ -910,6 +919,8 @@ pub struct Tessel {
     activity_store: crate::side_panels_model::ActivityStore,
     past_sessions_cache: Vec<crate::side_panels_model::SessionHistoryEntry>,
     scm_commits_cache: crate::side_panels_model::CommitHistoryPage,
+    commit_links: crate::commit_links::Cache,
+    history_checkout: Option<PathBuf>,
     scm_commits_project: Option<u64>,
     remote_history: crate::remote::project_history::Worker,
     pub(crate) gpui_extra: crate::app::gpui_bridge::GpuiExtraUiState,
@@ -1193,6 +1204,8 @@ impl Tessel {
             activity_store,
             past_sessions_cache: Vec::new(),
             scm_commits_cache: Default::default(),
+            commit_links: Default::default(),
+            history_checkout: None,
             scm_commits_project: None,
             remote_history: Default::default(),
             gpui_extra: Default::default(),
@@ -2757,6 +2770,7 @@ impl Tessel {
     }
     fn poll(&mut self) -> bool {
         let mut native_changed = self.share.poll_guest_requests();
+        native_changed |= self.commit_links.poll();
         native_changed |= self.dialogs_toolbar_ui.poll_ssh_listing();
         if self.view == View::GuestFiles
             && (self.share.workspace_tabs().is_empty()
@@ -8231,7 +8245,7 @@ impl Tessel {
                                                     self.chats.iter_mut().find(|c| c.pane == id)
                                                 {
                                                     chat.defaults = self.state.agent_model_defaults.get("codex").and_then(crate::agent_model_defaults::Defaults::values);
-                                                    if let Some(path) = chat.show(ui) { chat_citation = Some((id, path)); }
+                                                    if let Some(path) = chat.show(ui,session.commit_root(&self.state).as_deref(),&mut self.commit_links) { chat_citation = Some((id, path)); }
                                                     if let Some(image)=chat.gallery.tab_request.take(){chat_image_tab=Some((id,image));}
                                                     if std::mem::take(&mut chat.options_commit) && chat.options.value() != session.session_options {
                                                         session.session_options = chat.options.value();
@@ -8246,7 +8260,7 @@ impl Tessel {
                                                     .find(|c| c.pane == id)
                                                 {
                                                     chat.defaults = self.state.agent_model_defaults.get("claude").and_then(crate::agent_model_defaults::Defaults::values);
-                                                    if let Some(path) = chat.show(ui) { chat_citation = Some((id, path)); }
+                                                    if let Some(path) = chat.show(ui,session.commit_root(&self.state).as_deref(),&mut self.commit_links) { chat_citation = Some((id, path)); }
                                                     if let Some(image)=chat.gallery.tab_request.take(){chat_image_tab=Some((id,image));}
                                                     if std::mem::take(&mut chat.options_commit) && chat.options.value() != session.session_options {
                                                         session.session_options = chat.options.value();
@@ -8493,7 +8507,12 @@ impl Tessel {
             self.open_chat_image_tab(pane, image);
         }
         if let Some((pane, path)) = chat_citation {
-            self.open_chat_citation(pane, &path);
+            match path {
+                crate::chat::citations::Target::File(link) => self.open_chat_citation(pane, &link),
+                crate::chat::citations::Target::Commit { root, short, full } => {
+                    self.focus_chat_commit(pane, root, short, full)
+                }
+            }
         }
         if let Some(t_act) = deferred_teams_action {
             self.handle_teams_ui_action(t_act);
@@ -13997,6 +14016,7 @@ impl Tessel {
         let changed_remote = self.scm_state.select_remote(remote);
         if self.scm_state.select(owner.clone()) || changed_remote {
             self.remote_history.reset();
+            self.history_checkout = None;
             self.scm_commits_project = None;
             self.scm_commits_cache = Default::default();
             self.side_panels_ui.expanded_commits.clear();
@@ -14247,6 +14267,85 @@ impl Tessel {
         }
     }
 
+    fn history_local_root(&self) -> Option<PathBuf> {
+        let project = self.state.active()?;
+        Some(
+            self.history_checkout
+                .clone()
+                .unwrap_or_else(|| project.path.clone()),
+        )
+    }
+
+    fn toggle_history_commit(&mut self, hash: String) {
+        self.sync_git_project();
+        if self.scm_commits_project != self.state.active_project
+            || !self
+                .scm_commits_cache
+                .visible_rows()
+                .any(|r| r.node.hash == hash)
+        {
+            return;
+        }
+        if self.scm_state.remote_source().is_some()
+            && !self.side_panels_ui.expanded_commits.contains(&hash)
+            && !self.side_panels_ui.commit_files_cache.contains_key(&hash)
+        {
+            self.remote_history
+                .request(crate::remote::project_history::Request::Files(hash.clone()));
+        }
+        if !self.side_panels_ui.expanded_commits.remove(&hash) {
+            if !self.side_panels_ui.commit_files_cache.contains_key(&hash)
+                && let Some(root) = self.history_local_root()
+                && let Ok(files) = crate::side_panels_model::load_commit_files(&root, &hash)
+            {
+                self.side_panels_ui
+                    .commit_files_cache
+                    .insert(hash.clone(), files);
+            }
+            self.side_panels_ui.expanded_commits.insert(hash);
+        }
+    }
+
+    fn focus_chat_commit(&mut self, pane: u64, root: PathBuf, short: String, full: String) {
+        let Some(session) = self
+            .sessions
+            .iter()
+            .find(|s| s.id == pane && s.launch.native_chat().is_some())
+        else {
+            return;
+        };
+        if session.commit_root(&self.state).as_ref() != Some(&root) {
+            return;
+        }
+        let Some(project) = session.project else {
+            return;
+        };
+        let Some(node) = self.commit_links.confirmed(&root, &short, &full).cloned() else {
+            return;
+        };
+        self.select_workspace_project(project);
+        self.sync_git_project();
+        self.history_checkout = Some(root);
+        self.state.panels.right_open = true;
+        self.state.panels.right_tab = RightTab::Changes;
+        self.side_panels_ui.commits_open = true;
+        self.refresh_scm_commits();
+        if !self
+            .scm_commits_cache
+            .rows
+            .iter()
+            .any(|r| r.node.hash == full)
+        {
+            self.scm_commits_cache.outside =
+                crate::side_panels_model::build_git_history_lanes(&[node]).pop();
+        }
+        self.side_panels_ui.focus_generation = self.side_panels_ui.focus_generation.wrapping_add(1);
+        self.scm_commits_cache.focus_generation = self.side_panels_ui.focus_generation;
+        self.scm_commits_cache.selected = Some(full.clone());
+        self.toggle_history_commit(full);
+        self.save();
+    }
+
     fn refresh_scm_commits(&mut self) {
         if !self.side_panels_ui.commits_open {
             return;
@@ -14261,9 +14360,9 @@ impl Tessel {
         self.side_panels_ui.history_loading = self.remote_history.loading();
         self.side_panels_ui.expanded_commits.clear();
         self.side_panels_ui.commit_files_cache.clear();
-        if let Some(proj) = self.state.active() {
+        if let Some(root) = self.history_local_root() {
             let rows = crate::side_panels_model::load_git_commit_history(
-                &proj.path,
+                &root,
                 crate::side_panels_model::COMMIT_PROBE_LIMIT,
             )
             .unwrap_or_default();
@@ -14825,37 +14924,7 @@ impl Tessel {
                 self.side_panels_ui.commits_open = true;
                 self.refresh_scm_commits();
             }
-            SidePanelsAction::ToggleExpandCommit(hash) => {
-                self.sync_git_project();
-                if self.scm_commits_project != self.state.active_project
-                    || !self
-                        .scm_commits_cache
-                        .rows
-                        .iter()
-                        .any(|r| r.node.hash == hash)
-                {
-                    return;
-                }
-                if self.scm_state.remote_source().is_some()
-                    && !self.side_panels_ui.expanded_commits.contains(&hash)
-                    && !self.side_panels_ui.commit_files_cache.contains_key(&hash)
-                {
-                    self.remote_history
-                        .request(crate::remote::project_history::Request::Files(hash.clone()));
-                }
-                if !self.side_panels_ui.expanded_commits.remove(&hash) {
-                    if !self.side_panels_ui.commit_files_cache.contains_key(&hash)
-                        && let Some(proj) = self.state.active()
-                        && let Ok(files) =
-                            crate::side_panels_model::load_commit_files(&proj.path, &hash)
-                    {
-                        self.side_panels_ui
-                            .commit_files_cache
-                            .insert(hash.clone(), files);
-                    }
-                    self.side_panels_ui.expanded_commits.insert(hash);
-                }
-            }
+            SidePanelsAction::ToggleExpandCommit(hash) => self.toggle_history_commit(hash),
             SidePanelsAction::OpenCommitDiff {
                 commit_hash,
                 path,
@@ -14887,9 +14956,8 @@ impl Tessel {
                     );
                     return;
                 }
-                if let Some(proj) = self.state.active().cloned() {
-                    let full_path = proj.path.join(&path);
-                    let root = proj.path.clone();
+                if let Some(root) = self.history_local_root() {
+                    let full_path = root.join(&path);
                     let sender = self.sender.clone();
                     let project = self.state.active_project;
                     thread::spawn(move || {
@@ -17794,6 +17862,106 @@ fn active_after_close(active: usize, removed: usize, remaining: usize) -> usize 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn git_commit_links_follow_a_verified_chat_hash_outside_head_in_its_project() {
+        use gpui_bridge::GpuiAction;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("project");
+        let other = temp.path().join("other");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir(&other).unwrap();
+        let git = |args: &[&str]| {
+            let mut options = vec![
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgsign=false",
+            ];
+            options.extend_from_slice(args);
+            crate::git::run(&root, &options, None).unwrap()
+        };
+        git(&["init", "-qb", "main"]);
+        git(&["commit", "--allow-empty", "-qm", "main"]);
+        git(&["checkout", "-qb", "side"]);
+        std::fs::write(root.join("side.txt"), "branch contents").unwrap();
+        git(&["add", "side.txt"]);
+        git(&["commit", "-qm", "Side branch"]);
+        let id = git(&["rev-parse", "HEAD"]).trim().to_owned();
+        // Atypical all-digit or all-letter prefixes remain plain in prose.
+        let short = &id[..(7..=40)
+            .find(|&n| !crate::commit_links::candidates(&id[..n]).is_empty())
+            .unwrap()];
+        git(&["checkout", "-q", "main"]);
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        app.apply_gpui_action(GpuiAction::AddProjectPath(root.clone()));
+        let project = app.state.active_project;
+        app.apply_gpui_action(GpuiAction::LaunchCodexChat);
+        let pane = app.gpui_snapshot(960., 640., 1.).tiles[0].session_id;
+        let chat = app.chats.iter_mut().find(|c| c.pane == pane).unwrap();
+        let _mock = chat.ready_sender_for_test();
+        let text = format!("Compare {short} to abc1234567890.");
+        chat.gpui_set_composer(text.clone());
+        chat.gpui_send_message();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let confirmed = loop {
+            app.commit_links.poll();
+            let snapshot = app.gpui_snapshot(960., 640., 1.);
+            let chat = snapshot
+                .tiles
+                .iter()
+                .find_map(|t| t.native_chat.as_ref())
+                .unwrap();
+            if chat.commit_hashes.contains_key(short) {
+                break chat.clone();
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "chat commit did not resolve: {:?}",
+                chat.messages
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        };
+        let (display, targets) = crate::chat::citations::prose_links(
+            "You",
+            &text,
+            confirmed.commit_root.as_deref(),
+            &confirmed.commit_hashes,
+        )
+        .unwrap();
+        assert_eq!(targets.len(), 1);
+        assert_eq!(&display[targets[0].0.clone()], short);
+        let crate::chat::citations::Target::Commit {
+            root: bound,
+            short: prefix,
+            full,
+        } = targets[0].1.clone()
+        else {
+            panic!("missing commit action")
+        };
+        app.apply_gpui_action(GpuiAction::AddProjectPath(other.clone()));
+        app.apply_gpui_action(GpuiAction::FocusChatCommit(
+            pane,
+            other,
+            prefix.clone(),
+            full.clone(),
+        ));
+        assert_ne!(app.state.active_project, project);
+        app.apply_gpui_action(GpuiAction::FocusChatCommit(pane, bound, prefix, full));
+        let state = app.gpui_snapshot(960., 640., 1.).side_panels;
+        assert_eq!(app.state.active_project, project);
+        assert!(state.commits_open);
+        assert_eq!(state.commits.selected.as_deref(), Some(id.as_str()));
+        assert_eq!(state.commits.count_label(), "1");
+        assert_eq!(state.commits.outside.unwrap().node.subject, "Side branch");
+        assert!(state.expanded_commits.contains(&id));
+        assert_eq!(state.commit_files[&id][0].path, "side.txt");
+    }
 
     #[cfg(feature = "visual-test")]
     #[test]

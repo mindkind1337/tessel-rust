@@ -43,3 +43,8 @@ Dans les deux interfaces, les commandes d’indexation et de désindexation cibl
 Le formulaire de commit SSH utilise le nom et l’adresse configurés dans Git sur le serveur. Le test `remote_commit_over_ssh_records_only_the_index_and_preserves_git_hooks` vérifie le refus par un hook, le texte multiligne, le contenu commité, les changements restés sur disque et le refus lorsque l’index est vide. Les deux interfaces conservent le brouillon par projet, hôte et dossier.
 
 Les deux interfaces chargent les 50 derniers commits du dépôt SSH à l’ouverture de la section. Le test `remote_history_over_ssh_renders_first_parent_files_refs_and_commit_patch` vérifie un dépôt vide, un sous-dossier, les références, un renommage et le diff du premier parent après une fusion. Les essais à 49, 50, 51 et 52 commits vérifient le même seuil sur Vue, Rust local et OpenSSH. Le compteur ajoute + uniquement si un commit supplémentaire existe. La section démarre repliée et son bouton d’actualisation peut l’ouvrir. La sélection par lien d’un ancien commit hors liste et la comparaison visuelle restent ouvertes.
+
+
+## Liens de commit dans les conversations locales
+
+La détection de hashes en prose reprend les exclusions Vue pour les nombres, mots, chemins, URL et UUID. La résolution est liée au dépôt du volet. Un clic sélectionne le projet et déplie le commit, y compris lorsqu’il appartient à une autre branche. Ctrl-clic copie le hash complet. Les liens de terminal, SSH et Live Share restent ouverts, ainsi que la comparaison visuelle et les infobulles. P11-14 reste en cours.

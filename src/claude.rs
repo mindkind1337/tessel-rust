@@ -278,6 +278,8 @@ impl Chat {
             .clone()
             .or_else(|| (!self.session.is_empty()).then(|| self.session.clone()));
         crate::chat::NativeChatViewSnapshot {
+            commit_root: None,
+            commit_hashes: Default::default(),
             provider: "claude",
             cwd_display: self.cwd.display().to_string(),
             thread_id,
@@ -1116,7 +1118,12 @@ impl Chat {
         }
         changed
     }
-    pub fn show(&mut self, ui: &mut egui::Ui) -> Option<crate::chat::citations::FileLink> {
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        commit_root: Option<&std::path::Path>,
+        commits: &mut crate::commit_links::Cache,
+    ) -> Option<crate::chat::citations::Target> {
         let mut clicked = None;
         ui.heading(tr("Native Claude chat"));
         ui.label(tr("Uses your installed Claude CLI sign-in and permission controls. Project hooks, customizations and external MCP servers are disabled in this native connection."));
@@ -1248,7 +1255,15 @@ impl Chat {
                     {
                         action = Some(click);
                     }
-                    crate::chat::citations::show_message(ui, role, tr(role), text, &mut clicked);
+                    crate::chat::citations::show_message(
+                        ui,
+                        role,
+                        tr(role),
+                        text,
+                        &mut clicked,
+                        commit_root,
+                        commits,
+                    );
                     ui.separator();
                 }
                 crate::chat::citations::apply_latest(ui, jump_id);

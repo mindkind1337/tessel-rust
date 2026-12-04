@@ -112,15 +112,21 @@ fn scroll_reply_button(
 fn render_reply_prose(
     idx: usize,
     pane_id: u64,
-    role: &str,
-    body: &str,
+    message: (&str, &str),
+    chat: &NativeChatViewSnapshot,
     font_size: f32,
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> gpui::AnyElement {
-    let citations = crate::chat::citations::parse(role, body);
+    let (role, body) = message;
+    let links = crate::chat::citations::prose_links(
+        role,
+        body,
+        chat.commit_root.as_deref(),
+        &chat.commit_hashes,
+    );
     div()
-        .when(citations.is_some(), |el| {
+        .when(links.is_some(), |el| {
             el.debug_selector(|| "chat-citation-body".into())
         })
         .text_size(px(font_size - 0.5))
@@ -129,10 +135,10 @@ fn render_reply_prose(
             el.font_family(mono_font_family())
         })
         .text_color(tokens.text)
-        .child(if let Some(cited) = citations {
-            let (ranges, paths): (Vec<_>, Vec<_>) = cited.links.into_iter().unzip();
-            let styled = gpui::StyledText::new(cited.text).with_highlights(
-                ranges.iter().cloned().map(|range| {
+        .child(if let Some((text, actions)) = links {
+            let (ranges, targets): (Vec<_>, Vec<_>) = actions.into_iter().unzip();
+            let styled =
+                gpui::StyledText::new(text).with_highlights(ranges.iter().cloned().map(|range| {
                     (
                         range,
                         gpui::HighlightStyle {
@@ -140,18 +146,32 @@ fn render_reply_prose(
                             ..Default::default()
                         },
                     )
-                }),
-            );
+                }));
             let owner = cx.weak_entity();
             gpui::InteractiveText::new(("chat-citation", idx), styled)
-                .on_click(ranges, move |index, _, cx| {
+                .on_click(ranges, move |index, window, cx| {
                     cx.stop_propagation();
-                    let _ = owner.update(cx, |root, cx| {
-                        root.dispatch(
-                            GpuiAction::OpenChatCitation(pane_id, paths[index].clone()),
-                            cx,
-                        )
-                    });
+                    let target = &targets[index];
+                    if let crate::chat::citations::Target::Commit { full, .. } = target
+                        && window.modifiers().control
+                    {
+                        cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
+                    } else {
+                        let action = match target {
+                            crate::chat::citations::Target::File(path) => {
+                                GpuiAction::OpenChatCitation(pane_id, path.clone())
+                            }
+                            crate::chat::citations::Target::Commit { root, short, full } => {
+                                GpuiAction::FocusChatCommit(
+                                    pane_id,
+                                    root.clone(),
+                                    short.clone(),
+                                    full.clone(),
+                                )
+                            }
+                        };
+                        let _ = owner.update(cx, |root, cx| root.dispatch(action, cx));
+                    }
                 })
                 .into_any_element()
         } else {
@@ -493,7 +513,13 @@ pub(crate) fn render_native_chat_pane_body(
                             .enumerate()
                             .map(|(index, block)| match block {
                                 crate::chat::blocks::Block::Prose(text) => render_reply_prose(
-                                    index, pane_id, role, text, font_size, tokens, cx,
+                                    index,
+                                    pane_id,
+                                    (role, text),
+                                    chat,
+                                    font_size,
+                                    tokens,
+                                    cx,
                                 ),
                                 crate::chat::blocks::Block::Code { language, text } => {
                                     render_code_block(index, language, text, french, tokens, cx)

@@ -31,6 +31,9 @@ pub const COMMIT_PROBE_LIMIT: usize = DEFAULT_COMMIT_LIMIT + 1;
 
 #[derive(Clone, Debug, Default)]
 pub struct CommitHistoryPage {
+    pub selected: Option<String>,
+    pub focus_generation: u64,
+    pub outside: Option<CommitHistoryRow>,
     pub loaded: bool,
     pub rows: Vec<CommitHistoryRow>,
     pub has_more: bool,
@@ -41,10 +44,17 @@ impl CommitHistoryPage {
         let has_more = rows.len() > DEFAULT_COMMIT_LIMIT;
         rows.truncate(DEFAULT_COMMIT_LIMIT);
         Self {
+            selected: None,
+            focus_generation: 0,
+            outside: None,
             loaded: true,
             rows,
             has_more,
         }
+    }
+
+    pub fn visible_rows(&self) -> impl Iterator<Item = &CommitHistoryRow> {
+        self.outside.iter().chain(&self.rows)
     }
 
     pub fn count_label(&self) -> String {

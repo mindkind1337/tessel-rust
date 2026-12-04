@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-01",
-  "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 1er décembre",
+  "date": "2026-12-04",
+  "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 4 décembre",
   "counts": {
-    "To do": 8,
-    "Doing": 25,
+    "To do": 7,
+    "Doing": 26,
     "Review": 17,
     "Done": 258
   },
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "To do",
-      "id": "task-273-443515",
-      "title": "Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche"
     },
     {
       "state": "Doing",
@@ -172,6 +167,11 @@
       "state": "Doing",
       "id": "task-264-257532",
       "title": "P04-06 — conserver l’identité du projet SSH et le dossier choisi depuis Ajouter un projet pour les fichiers, le terminal et le chat"
+    },
+    {
+      "state": "Doing",
+      "id": "task-273-443515",
+      "title": "Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche"
     },
     {
       "state": "Review",

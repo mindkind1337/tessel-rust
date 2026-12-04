@@ -30,6 +30,8 @@ pub struct NativeChatApprovalView {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeChatViewSnapshot {
+    pub commit_root: Option<PathBuf>,
+    pub commit_hashes: std::collections::BTreeMap<String, String>,
     pub provider: &'static str,
     pub cwd_display: String,
     pub thread_id: Option<String>,
@@ -1189,7 +1191,12 @@ impl Chat {
         }
         changed
     }
-    pub fn show(&mut self, ui: &mut egui::Ui) -> Option<crate::chat::citations::FileLink> {
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        commit_root: Option<&std::path::Path>,
+        commits: &mut crate::commit_links::Cache,
+    ) -> Option<crate::chat::citations::Target> {
         let mut clicked = None;
         ui.heading(tr("Codex · native chat"));
         ui.small(self.cwd.display().to_string());
@@ -1316,7 +1323,15 @@ impl Chat {
                     {
                         image_action = Some(action);
                     }
-                    citations::show_message(ui, role, role, text, &mut clicked);
+                    citations::show_message(
+                        ui,
+                        role,
+                        role,
+                        text,
+                        &mut clicked,
+                        commit_root,
+                        commits,
+                    );
                     ui.separator();
                 }
                 crate::chat::citations::apply_latest(ui, jump_id);
@@ -1409,6 +1424,8 @@ impl Chat {
             .collect();
 
         NativeChatViewSnapshot {
+            commit_root: None,
+            commit_hashes: Default::default(),
             provider: "codex",
             cwd_display: self.cwd.display().to_string(),
             thread_id: self.thread_id.clone(),
