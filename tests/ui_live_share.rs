@@ -1497,4 +1497,21 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
         egui::CentralPanel::default().show(ctx, |ui| panel.render_guest_document(ui, false, true));
     });
     assert!(has_text_containing(&out.shapes, "a.txt ("));
+    let button = find_text_center(&out.shapes, "Side by side").unwrap();
+    let _ = ctx.run(
+        egui::RawInput {
+            events: click_events(button),
+            ..Default::default()
+        },
+        |ctx| {
+            egui::CentralPanel::default()
+                .show(ctx, |ui| panel.render_guest_document(ui, false, true));
+        },
+    );
+    assert!(panel.guest_git_snapshot().side_by_side);
+    let out = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| panel.render_guest_document(ui, false, true));
+    });
+    assert!(has_text_containing(&out.shapes, "Before"));
+    assert!(has_text_containing(&out.shapes, "After"));
 }

@@ -2792,6 +2792,13 @@ impl Tessel {
     }
     fn poll(&mut self) -> bool {
         let mut native_changed = self.share.poll_guest_requests();
+        if let Some(side) = self.share.take_comparison_layout() {
+            self.state.editor_prefs.diff_side_by_side = side;
+            self.save();
+            native_changed = true;
+        }
+        self.share
+            .set_comparison_layout(self.state.editor_prefs.diff_side_by_side);
         if self.share.take_comparison_navigation()
             && self.overlay == Some(Overlay::Share)
             && self.share.guest_sub_view == crate::share_panel::GuestSubView::Git

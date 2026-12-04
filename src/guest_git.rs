@@ -75,6 +75,7 @@ pub struct Snapshot {
     pub comparison: comparison::View,
     pub tabs: Vec<ComparisonTab>,
     pub active_tab: Option<TabKey>,
+    pub side_by_side: bool,
     pub hidden: u64,
     pub limited: bool,
     pub pending: bool,
@@ -102,6 +103,7 @@ pub struct Controller {
     comparison_pending: Option<comparison::Pending>,
     comparison_navigation: Option<bool>,
     navigation_ready: bool,
+    layout_request: Option<bool>,
     revision: u64,
     oversized: bool,
 }

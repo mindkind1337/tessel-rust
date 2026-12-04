@@ -1214,6 +1214,22 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
         );
         std::thread::sleep(Duration::from_millis(10));
     }
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let button = visual.debug_bounds("guest-comparison-layout").unwrap();
+        visual.simulate_click(button.center(), Default::default());
+    }
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("guest-comparison-split")
+            .is_some()
+    );
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let button = visual.debug_bounds("guest-comparison-layout").unwrap();
+        visual.simulate_click(button.center(), Default::default());
+    }
     cx.refresh().unwrap();
     view.update(cx, |root, _, cx| {
         let git = root

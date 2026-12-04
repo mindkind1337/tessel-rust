@@ -15,6 +15,7 @@ pub mod editor_view;
 mod explorer_input;
 mod explorer_menu;
 mod file_icons;
+mod guest_comparison_view;
 mod guest_document_input;
 pub mod icons;
 mod image_menu;

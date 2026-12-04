@@ -278,6 +278,7 @@ pub struct EditorPreferences {
     pub timeline_local: bool,
     pub outline_sort: crate::outline_tree::Sort,
     pub diff_word_wrap: bool,
+    pub diff_side_by_side: bool,
 }
 
 impl Default for EditorPreferences {
@@ -304,6 +305,7 @@ impl Default for EditorPreferences {
             timeline_local: true,
             outline_sort: Default::default(),
             diff_word_wrap: false,
+            diff_side_by_side: false,
         }
     }
 }
@@ -2725,5 +2727,19 @@ mod tests {
             state.sessions[0].profile_binding
         );
         assert!(state.sessions[0].profile_binding.is_some());
+    }
+}
+
+#[cfg(test)]
+mod comparison_preferences_test {
+    #[test]
+    fn comparison_layout_preference_survives_reload_and_defaults_for_older_settings() {
+        let mut preferences: super::EditorPreferences = serde_json::from_str("{}").unwrap();
+        assert!(!preferences.diff_side_by_side);
+        preferences.diff_side_by_side = true;
+        let restored: super::EditorPreferences =
+            serde_json::from_str(&serde_json::to_string(&preferences).unwrap()).unwrap();
+        assert!(restored.diff_side_by_side);
+        assert_eq!(restored, preferences);
     }
 }

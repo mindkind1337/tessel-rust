@@ -21,6 +21,16 @@ pub struct ComparisonTab {
     pub preview: bool,
 }
 impl Controller {
+    pub fn toggle_comparison_layout(&mut self) {
+        self.view.side_by_side = !self.view.side_by_side;
+        self.layout_request = Some(self.view.side_by_side);
+    }
+    pub fn take_comparison_layout(&mut self) -> Option<bool> {
+        self.layout_request.take()
+    }
+    pub fn set_comparison_layout(&mut self, side: bool) {
+        self.view.side_by_side = side;
+    }
     pub fn open_comparison_tab(&mut self, scope: Scope) -> bool {
         self.open_comparison_tab_mode(scope, false)
     }

@@ -1,6 +1,12 @@
 use super::*;
 use crate::guest_git::{Action, Snapshot};
 impl SharePanel {
+    pub(crate) fn take_comparison_layout(&mut self) -> Option<bool> {
+        self.guest_git.take_comparison_layout()
+    }
+    pub(crate) fn set_comparison_layout(&mut self, side: bool) {
+        self.guest_git.set_comparison_layout(side);
+    }
     pub(crate) fn take_comparison_navigation(&mut self) -> bool {
         self.guest_git.take_comparison_navigation()
     }

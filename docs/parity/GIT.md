@@ -110,3 +110,7 @@ The comparison preview offers Open comparison in tab in both renderers. Tabs hav
 ### Direct guest comparison navigation (b656)
 
 A file click opens its loaded comparison directly in the workspace. Navigation intent is bound to the selected comparison and cleared with stale requests. Pending double-clicks promote the existing request rather than sending a duplicate. New previews replace only an unpinned preview; double-clicking the file or workspace tab keeps it open. Completed reads do not move focus back after the user closes the sharing modal. Side-by-side comparison and full visual parity remain open.
+
+### Guest split comparison (b657)
+
+Both renderers can switch a guest comparison workspace tab between unified and side-by-side layouts. One bounded diff calculation produces the patch and aligned operation spans; source text is indexed using the same CR/LF tokenization as the diff engine. Only visible rows are rendered. The split layout includes line numbers, blank counterpart rows, changed-line colors and common vertical scrolling. Identical text remains readable on both sides. Layout choice is saved with local editor preferences and restored on startup; exact Monaco visual/interaction parity remains pending.

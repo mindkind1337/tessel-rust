@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "fa63120",
+  "last_verified_rust_commit": "6ce019b",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Ouverture directe et onglets aperçu/conservés invités validés. Mode côte à côte, graphe et liens invités restent ouverts."
+    "status": "Comparaison invitée côte à côte et préférence persistante validées. Graphe, références et liens invités restent ouverts; parité visuelle complète à vérifier."
   },
   "reports": [
     {
@@ -679,6 +679,13 @@
       "completed": "Ouvrir directement les comparaisons invitées au clic. Aperçu remplaçable au clic simple, onglet conservé au double-clic; promotion d’une requête en cours sans doublon et refus de reprendre le focus après fermeture du panneau.",
       "validation": "Vingt-six tests distincts réussis : vingt tests du contrôleur, deux tests de clic GPUI/Compatibility sans bouton intermédiaire et quatre régressions du contrat historique. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.",
       "remaining": "Mode côte à côte, graphe, références et liens de terminaux invités; comparaison visuelle complète."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b657",
+      "completed": "Ajouter le basculement unifié/côte à côte dans les comparaisons invitées, avec numéros de ligne, alignement des remplacements/insertions/suppressions et défilement vertical commun. Calcul unique hors du fil UI et rendu des lignes visibles. Le choix de disposition est enregistré dans les préférences locales.",
+      "validation": "Trente tests distincts réussis : vingt tests du contrôleur, trois tests d’alignement et de fins de ligne, deux tests de bascule GPUI/Compatibility, quatre régressions d’historique et un test de rechargement des préférences. Le test natif a été rejoué sur les dernières sources. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.",
+      "remaining": "Parité exacte des interactions Monaco, graphe, références et liens de terminaux invités; comparaison visuelle complète."
     }
   ],
   "domains": [

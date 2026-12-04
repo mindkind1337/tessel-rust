@@ -247,46 +247,14 @@ fn render_center_column(
                             .gap(px(6.))
                             .overflow_y_scroll();
                         if let Some(tab) = snapshot.modals.share.guest_git.active_comparison_tab() {
-                            let result = tab.result.clone();
-                            let mut body = body
-                                .debug_selector(|| "guest-comparison-workspace".into())
-                                .child(tab.key.title());
-                            if result.binary {
-                                body = body.child(if snapshot.french {
-                                    "Fichier binaire"
-                                } else {
-                                    "Binary file"
-                                });
-                            } else if result.patch.line_count() == 0 {
-                                body = body.child(if snapshot.french {
-                                    "Contenu identique"
-                                } else {
-                                    "Identical content"
-                                });
-                            }
-                            if result.patch.line_count() > 0 {
-                                body = body.child(
-                                    gpui::uniform_list(
-                                        "guest-comparison-workspace-lines",
-                                        result.patch.line_count(),
-                                        cx.processor(
-                                            move |_, rows: std::ops::Range<usize>, _, _| {
-                                                rows.map(|i| {
-                                                    div()
-                                                        .font_family(
-                                                            super::theme::mono_font_family(),
-                                                        )
-                                                        .child(result.patch.line(i).to_owned())
-                                                })
-                                                .collect::<Vec<_>>()
-                                            },
-                                        ),
-                                    )
-                                    .flex_1()
-                                    .min_h_0(),
-                                );
-                            }
-                            body.into_any_element()
+                            super::guest_comparison_view::render(
+                                tab,
+                                snapshot.modals.share.guest_git.side_by_side,
+                                snapshot.french,
+                                stage_width_px,
+                                tokens,
+                                cx,
+                            )
                         } else if let Some(files) = &snapshot.modals.share.guest_files {
                             super::modals_view::render_guest_document(
                                 image_focus,

@@ -609,7 +609,69 @@ impl SharePanel {
                     "Identical content"
                 });
             }
+            let side = self.guest_git_snapshot().side_by_side;
+            if !tab.result.binary
+                && ui
+                    .button(if side {
+                        if french {
+                            "Vue unifiée"
+                        } else {
+                            "Unified view"
+                        }
+                    } else if french {
+                        "Côte à côte"
+                    } else {
+                        "Side by side"
+                    })
+                    .clicked()
+            {
+                self.guest_git.toggle_comparison_layout();
+            }
             let height = ui.text_style_height(&egui::TextStyle::Monospace);
+            if side && let Some(aligned) = &tab.result.aligned {
+                let min = (ui.available_width() / 2. - 8.).max(120.);
+                let widths = aligned
+                    .columns
+                    .map(|n| (n as f32 * height * 0.65 + 72.).max(min));
+                ui.horizontal(|ui| {
+                    ui.add_sized(
+                        [widths[0], height],
+                        egui::Label::new(if french { "Avant" } else { "Before" }),
+                    );
+                    ui.label(if french { "Après" } else { "After" });
+                });
+                ScrollArea::both()
+                    .id_salt("guest-comparison-split")
+                    .show_rows(ui, height, aligned.line_count(), |ui, rows| {
+                        for row in rows {
+                            let line = aligned.line(row);
+                            ui.horizontal(|ui| {
+                                for (index, cell) in [line.old, line.new].into_iter().enumerate() {
+                                    let color = if line.changed && cell.is_some() {
+                                        if index == 0 {
+                                            egui::Color32::from_rgb(241, 76, 76)
+                                        } else {
+                                            egui::Color32::from_rgb(115, 201, 145)
+                                        }
+                                    } else {
+                                        ui.visuals().text_color()
+                                    };
+                                    let text = cell.map_or_else(String::new, |(n, text)| {
+                                        format!("{n:>5}  {}", text.replace('\t', "    "))
+                                    });
+                                    ui.add_sized(
+                                        [widths[index], height],
+                                        egui::Label::new(
+                                            egui::RichText::new(text).monospace().color(color),
+                                        )
+                                        .wrap_mode(egui::TextWrapMode::Extend),
+                                    );
+                                }
+                            });
+                        }
+                    });
+                return;
+            }
             ScrollArea::both()
                 .id_salt("guest-comparison-workspace")
                 .show_rows(ui, height, tab.result.patch.line_count(), |ui, rows| {

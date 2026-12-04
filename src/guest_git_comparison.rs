@@ -9,6 +9,7 @@ static WORKERS: AtomicUsize = AtomicUsize::new(0);
 pub struct Comparison {
     pub binary: bool,
     pub(crate) patch: crate::saved_version_diff::Patch,
+    pub(crate) aligned: Option<crate::saved_version_diff::Aligned>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct View {
@@ -44,6 +45,7 @@ fn decode(value: Value, hash: &str, path: &str) -> Result<Comparison, Notice> {
         return Ok(Comparison {
             binary: true,
             patch: crate::saved_version_diff::Patch::new(String::new()),
+            aligned: None,
         });
     }
     let text = |key: &str| {
@@ -54,11 +56,11 @@ fn decode(value: Value, hash: &str, path: &str) -> Result<Comparison, Notice> {
     };
     let old = text("original")?;
     let new = text("modified")?;
+    let (patch, aligned) = crate::saved_version_diff::comparison(path, old, new);
     Ok(Comparison {
         binary: false,
-        patch: crate::saved_version_diff::Patch::new(crate::saved_version_diff::text_diff(
-            path, old, new,
-        )),
+        patch,
+        aligned: Some(aligned),
     })
 }
 impl Controller {

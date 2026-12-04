@@ -3484,6 +3484,7 @@ pub(crate) enum ShareGpuiAction {
     GuestGitFiles(crate::guest_task_board::Scope),
     GuestGitComparison(crate::guest_task_board::Scope, String, bool),
     GuestGitPinComparison(crate::guest_git::TabKey),
+    GuestGitToggleComparisonLayout,
     GuestGitOpenComparison(crate::guest_task_board::Scope),
     GuestGitSelectComparison(crate::guest_git::TabKey),
     GuestGitCloseComparison(crate::guest_git::TabKey),
@@ -3763,6 +3764,9 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestGitPinComparison(key) => {
                 self.guest_git.pin_comparison_tab(&key);
+            }
+            ShareGpuiAction::GuestGitToggleComparisonLayout => {
+                self.guest_git.toggle_comparison_layout()
             }
             ShareGpuiAction::GuestGitOpenComparison(scope) => {
                 self.workspace_comparison_request = self.guest_git.open_comparison_tab(scope);
