@@ -596,6 +596,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub outline_folds: std::collections::HashSet<String>,
     pub outline_placeholder: &'static str,
     pub outline: Option<(u64, std::sync::Arc<Vec<crate::outline_tree::Symbol>>)>,
+    pub scm_comparison_files: Option<crate::scm_changes_panel::CommittedFiles>,
     pub scm_comparison_summary: Option<String>,
     pub scm_branch: Option<String>,
     pub scm_ahead: usize,
@@ -1283,6 +1284,12 @@ pub(crate) enum GpuiAction {
     ScmRequestDiscard {
         area: crate::scm_changes_panel::ScmArea,
         paths: Vec<String>,
+    },
+    ScmToggleBranch(u64),
+    ScmOpenBranchDiff {
+        generation: u64,
+        path: String,
+        pinned: bool,
     },
     ScmOpenDiff {
         area: crate::scm_changes_panel::ScmArea,
@@ -5645,6 +5652,7 @@ impl Tessel {
             dashboard_filter: self.side_panels_ui.dashboard_filter,
             dashboard_query: self.side_panels_ui.dashboard_query.clone(),
             explorer,
+            scm_comparison_files: self.scm_state.comparison.files(),
             scm_comparison_summary: self.scm_state.comparison.summary(french),
             scm_branch,
             scm_ahead: scm_ahead as usize,
@@ -8330,6 +8338,14 @@ impl Tessel {
                     self.pending_scm_discard = Some((area, paths, copy));
                 }
             }
+            GpuiAction::ScmToggleBranch(generation) => {
+                self.scm_state.comparison.toggle_files(generation)
+            }
+            GpuiAction::ScmOpenBranchDiff {
+                generation,
+                path,
+                pinned,
+            } => self.open_branch_diff(generation, &path, pinned),
             GpuiAction::ScmOpenDiff {
                 area,
                 path,

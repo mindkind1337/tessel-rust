@@ -1814,7 +1814,109 @@ fn render_scm_changes_tab(
         changes_scroll = changes_scroll.child(sec);
     }
 
-    if sp.scm_entries.is_empty() && sp.scm_error.is_none() {
+    if let Some(section) = &sp.scm_comparison_files {
+        let generation = section.generation;
+        let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
+        let heading = format!(
+            "{} {} ({})",
+            if section.collapsed { "▸" } else { "▾" },
+            if french {
+                "Commités sur la branche"
+            } else {
+                "Committed on Branch"
+            },
+            section.files.len()
+        );
+        let mut committed = div().flex().flex_col().gap(px(2.0)).child(
+            div()
+                .id("scm-branch-toggle")
+                .debug_selector(|| "scm-branch-toggle".into())
+                .py(px(4.0))
+                .text_size(px(10.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tokens.text_dim)
+                .on_click(cx.listener(move |root, _, _, cx| {
+                    root.dispatch_action(GpuiAction::ScmToggleBranch(generation), cx)
+                }))
+                .child(SharedString::from(heading)),
+        );
+        if !section.collapsed {
+            for (index, file) in section.files.iter().enumerate() {
+                let path = file.path.clone();
+                let tooltip = file.description();
+                committed = committed.child(
+                    div()
+                        .id(SharedString::from(format!("scm-branch-file-{index}")))
+                        .debug_selector(move || format!("scm-branch-file-{index}"))
+                        .px(px(6.0))
+                        .py(px(3.5))
+                        .flex()
+                        .items_center()
+                        .gap(px(5.0))
+                        .rounded(px(tokens.radius_px - 1.0))
+                        .hover(|s| s.bg(tokens.surface_2))
+                        .tooltip(move |_, cx| {
+                            cx.new(|_| super::chrome::ToolbarTooltip {
+                                text: tooltip.clone().into(),
+                                bg,
+                                fg,
+                                border,
+                            })
+                            .into()
+                        })
+                        .on_click(cx.listener(move |root, event: &gpui::ClickEvent, _, cx| {
+                            root.dispatch_action(
+                                GpuiAction::ScmOpenBranchDiff {
+                                    generation,
+                                    path: path.clone(),
+                                    pinned: event.click_count() == 2,
+                                },
+                                cx,
+                            )
+                        }))
+                        .child(super::file_icons::render(
+                            &file.path,
+                            tokens,
+                            tokens.text_dim,
+                        ))
+                        .child(
+                            div()
+                                .text_size(px(10.5))
+                                .text_color(tokens.accent)
+                                .child(SharedString::from(file.status.clone())),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(11.0))
+                                .text_color(tokens.text_strong)
+                                .child(SharedString::from(file.path.clone())),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.0))
+                                .text_color(tokens.text_dim)
+                                .child(SharedString::from(file.stats(french))),
+                        ),
+                );
+            }
+        }
+        if section.truncated {
+            committed = committed.child(render_empty_note(
+                if french {
+                    "Liste limitée aux 5 000 premiers fichiers."
+                } else {
+                    "Only the first 5,000 files are listed."
+                },
+                tokens,
+            ));
+        }
+        changes_scroll = changes_scroll.child(committed);
+    }
+
+    if sp.scm_entries.is_empty() && sp.scm_error.is_none() && sp.scm_comparison_files.is_none() {
         changes_scroll = changes_scroll.child(render_empty_note(
             if sp.scm_busy {
                 if french {

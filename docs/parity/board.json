@@ -5,7 +5,7 @@
     "To do": 8,
     "Doing": 27,
     "Review": 17,
-    "Done": 281
+    "Done": 282
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-101-501290",
-      "title": "Afficher les fichiers commités sur la branche dans GPUI et Compatibility et ouvrir leur différence base–HEAD avec protection contre les clics périmés"
+      "id": "task-102-615960",
+      "title": "Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison"
     },
     {
       "state": "Doing",

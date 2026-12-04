@@ -4422,11 +4422,52 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
                 .is_some()
         );
     }
+    let generation = view
+        .update(cx, |root, _, _| {
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_comparison_files
+                .unwrap()
+                .generation
+        })
+        .unwrap();
+    std::fs::write(project.join("one.txt"), "uncommitted replacement").unwrap();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual.debug_bounds("scm-branch-file-0").unwrap().center();
+        visual.simulate_click(point, Default::default());
+    }
+    cx.run_until_parked();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let doc = view
+            .update(cx, |root, _, cx| {
+                root.poll_backend(cx);
+                root.app.gpui_snapshot(960., 640., 4.).active_document
+            })
+            .unwrap();
+        if let Some(doc) = doc {
+            assert!(doc.text.contains("+one"), "{}", doc.text);
+            assert!(!doc.text.contains("uncommitted replacement"));
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "branch diff did not open"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
     let other = temp.path().join("other");
     std::fs::create_dir(&other).unwrap();
     view.update(cx, |root, _, _| {
         root.app
             .apply_gpui_action(GpuiAction::AddProjectPath(other));
+        root.app.apply_gpui_action(GpuiAction::ScmOpenBranchDiff {
+            generation,
+            path: "one.txt".into(),
+            pinned: true,
+        });
         let summary = root
             .app
             .gpui_snapshot(960., 640., 4.)

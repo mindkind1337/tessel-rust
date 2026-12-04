@@ -178,3 +178,13 @@ The local Changes summary is now connected in GPUI and Compatibility. It shows l
 Only one comparison worker is active. Selection and refresh generations clear displayed data, discard late replies (including A→B→A), and coalesce queued requests to the latest project/path. Cancellation is cooperative between Git commands; an already-running command retains the existing subprocess deadline. No periodic fetch/status loop is added. Closing the app cancels further commands. The committed-file section and diff opening, SSH transport, worktree/untracked totals, review links and matched Vue presentation remain unfinished.
 
 Validation: two deterministic worker tests, the native GPUI comparison-render/Refresh-click/project-switch test and five existing SCM state tests passed (eight total). Strict all-target/all-feature Clippy and formatting passed. Compatibility consumes the same summary and compiles; matched visual acceptance remains open.
+
+### Local committed-file section and diff navigation (b669)
+
+Both renderers now list the read-only committed-on-branch files and can fold the section. Rows show path/status and known line counts or binary classification; hover preserves the rename source. Compatibility reuses its existing case-insensitive file filter. Empty/on-base results suppress the section; a capped result is identified. Single-click opens a preview, double-click pins it. The section has no staging, unstaging or discard action.
+
+A click carries the comparison generation and is resolved only against that snapshot's listed files. One patch worker and one latest queued click are permitted; a newer click supersedes the old result. Refresh/project changes invalidate queued actions and reject late responses, including A→B→A. Completion rechecks the active project and directory before installing a read-only Branch diff tab keyed by immutable merge-base/HEAD IDs. Existing tab preview, deduplication and 24-tab limits apply. A dirty working file is not used as the patch source.
+
+This does not certify all Changes behavior. Branch-section tree/list presentation, full keyboard navigation, GPUI filter controls, SSH comparison, total line counts, review links and matching Vue captures remain open.
+
+Validation: 11 distinct tests passed: four deterministic comparison/patch worker tests, the native GPUI flow including a real file-row click and dirty-worktree exclusion, and all six Compatibility SCM tests including branch filtering and capability enforcement. Strict all-target/all-feature Clippy and formatting passed. No full Changes parity certification is claimed.

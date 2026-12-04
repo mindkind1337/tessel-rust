@@ -9,14 +9,33 @@ use std::sync::{
     mpsc::{self, Receiver, TryRecvError},
 };
 
-type Result = std::result::Result<Option<Snapshot>, String>;
+type Result = std::result::Result<Option<Arc<Snapshot>>, String>;
 struct Pending {
     generation: u64,
     cancel: Arc<AtomicBool>,
     reply: Receiver<Result>,
 }
+#[derive(Clone)]
+pub struct Open {
+    pub owner: Owner,
+    pub generation: u64,
+    pub snapshot: Arc<Snapshot>,
+    pub file: branch_compare::File,
+    pub pinned: bool,
+}
+struct PatchPending {
+    request: Open,
+    reply: Receiver<std::result::Result<String, String>>,
+}
+pub struct Opened {
+    pub request: Open,
+    pub result: std::result::Result<String, String>,
+}
 #[derive(Default)]
 pub struct State {
+    files: Option<crate::scm_changes_panel::CommittedFiles>,
+    patch_pending: Option<PatchPending>,
+    patch_queued: Option<Open>,
     selection: Option<(Owner, u64)>,
     generation: u64,
     queued: bool,
@@ -40,6 +59,8 @@ impl State {
         self.generation = self.generation.wrapping_add(1);
         self.queued = self.selection.is_some();
         self.result = None;
+        self.files = None;
+        self.patch_queued = None;
         if let Some(pending) = &self.pending {
             pending.cancel.store(true, Ordering::Relaxed);
         }
@@ -49,7 +70,8 @@ impl State {
             let (sender, receiver) = mpsc::channel();
             std::thread::spawn(move || {
                 let result =
-                    branch_compare::load_while(&owner.root, || !cancel.load(Ordering::Relaxed));
+                    branch_compare::load_while(&owner.root, || !cancel.load(Ordering::Relaxed))
+                        .map(|s| s.map(Arc::new));
                 let _ = sender.send(result);
             });
             receiver
@@ -67,6 +89,29 @@ impl State {
                 Err(TryRecvError::Disconnected) => Err("Branch comparison worker stopped.".into()),
             };
             if pending.generation == self.generation {
+                self.files = result
+                    .as_ref()
+                    .ok()
+                    .and_then(|s| s.as_ref())
+                    .filter(|s| !s.on_base && !s.files.is_empty())
+                    .map(|s| crate::scm_changes_panel::CommittedFiles {
+                        generation: self.generation,
+                        files: Arc::new(
+                            s.files
+                                .iter()
+                                .map(|f| crate::scm_changes_panel::CommittedFile {
+                                    path: f.path.clone(),
+                                    old_path: f.old_path.clone(),
+                                    status: f.status.clone(),
+                                    added: f.added,
+                                    removed: f.removed,
+                                    binary: f.binary,
+                                })
+                                .collect(),
+                        ),
+                        truncated: s.files_truncated,
+                        collapsed: false,
+                    });
                 self.result = Some(result);
                 changed = true;
             }
@@ -85,6 +130,80 @@ impl State {
             }
         }
         changed
+    }
+    pub fn files(&self) -> Option<crate::scm_changes_panel::CommittedFiles> {
+        self.files.clone()
+    }
+    pub fn toggle_files(&mut self, generation: u64) {
+        if generation == self.generation
+            && let Some(files) = &mut self.files
+        {
+            files.collapsed = !files.collapsed;
+        }
+    }
+    pub fn open_file(&mut self, generation: u64, path: &str, pinned: bool) -> bool {
+        if generation != self.generation {
+            return false;
+        }
+        let Some((owner, _)) = &self.selection else {
+            return false;
+        };
+        let Some(Ok(Some(snapshot))) = &self.result else {
+            return false;
+        };
+        if snapshot.on_base {
+            return false;
+        }
+        let Some(file) = snapshot.files.iter().find(|f| f.path == path) else {
+            return false;
+        };
+        self.patch_queued = Some(Open {
+            owner: owner.clone(),
+            generation,
+            snapshot: snapshot.clone(),
+            file: file.clone(),
+            pinned,
+        });
+        true
+    }
+    pub fn poll_patch(&mut self) -> Option<Opened> {
+        self.poll_patch_with(|request| {
+            let (sender, receiver) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = sender.send(branch_compare::patch(&request.snapshot, &request.file));
+            });
+            receiver
+        })
+    }
+    fn poll_patch_with(
+        &mut self,
+        mut start: impl FnMut(Open) -> Receiver<std::result::Result<String, String>>,
+    ) -> Option<Opened> {
+        let mut opened = None;
+        if let Some(pending) = &self.patch_pending {
+            let result = match pending.reply.try_recv() {
+                Err(TryRecvError::Empty) => return None,
+                Err(TryRecvError::Disconnected) => Err("Branch difference worker stopped.".into()),
+                Ok(result) => result,
+            };
+            // A newer click supersedes even an otherwise valid result.
+            if self.patch_queued.is_none() && pending.request.generation == self.generation {
+                opened = Some(Opened {
+                    request: pending.request.clone(),
+                    result,
+                });
+            }
+            self.patch_pending = None;
+        }
+        if let Some(request) = self.patch_queued.take()
+            && request.generation == self.generation
+        {
+            self.patch_pending = Some(PatchPending {
+                reply: start(request.clone()),
+                request,
+            });
+        }
+        opened
     }
     pub fn summary(&self, french: bool) -> Option<String> {
         self.selection.as_ref()?;
@@ -180,5 +299,100 @@ mod tests {
         state.select(None, 1);
         state.poll_with(|_, _| panic!("deselected"));
         assert!(state.result.is_none() && state.summary(false).is_none());
+    }
+    fn comparison_fixture() -> Arc<Snapshot> {
+        Arc::new(Snapshot {
+            root: "first".into(),
+            base: "origin/main".into(),
+            base_ref: "refs/remotes/origin/main".into(),
+            base_oid: "a".repeat(40),
+            head: "b".repeat(40),
+            merge_base: "a".repeat(40),
+            ahead: 1,
+            behind: 0,
+            on_base: false,
+            files_truncated: false,
+            files: ["one", "two"]
+                .into_iter()
+                .map(|name| branch_compare::File {
+                    path: name.into(),
+                    old_path: None,
+                    status: "A".into(),
+                    added: Some(1),
+                    removed: Some(0),
+                    binary: false,
+                })
+                .collect(),
+        })
+    }
+    #[test]
+    fn branch_patch_rejects_forged_stale_clicks_and_superseded_or_late_replies() {
+        let mut state = State::default();
+        state.select(Some(owner(1, "first")), 0);
+        state.result = Some(Ok(Some(comparison_fixture())));
+        let generation = state.generation;
+        assert!(!state.open_file(generation, "../outside", false));
+        assert!(!state.open_file(generation + 1, "one", false));
+        assert!(state.open_file(generation, "one", false));
+        let (sender, receiver) = mpsc::channel();
+        let mut receiver = Some(receiver);
+        assert!(
+            state
+                .poll_patch_with(|request| {
+                    assert_eq!(request.file.path, "one");
+                    receiver.take().unwrap()
+                })
+                .is_none()
+        );
+        assert!(state.open_file(generation, "two", true));
+        assert!(
+            state
+                .poll_patch_with(|_| panic!("only one active patch worker"))
+                .is_none()
+        );
+        sender.send(Ok("old patch".into())).unwrap();
+        let (sender2, receiver2) = mpsc::channel();
+        let mut receiver2 = Some(receiver2);
+        assert!(
+            state
+                .poll_patch_with(|request| {
+                    assert_eq!(request.file.path, "two");
+                    assert!(request.pinned);
+                    receiver2.take().unwrap()
+                })
+                .is_none()
+        );
+        state.select(Some(owner(2, "second")), 0);
+        state.select(Some(owner(1, "first")), 0);
+        assert!(!state.open_file(generation, "one", false));
+        sender2.send(Ok("late patch".into())).unwrap();
+        assert!(
+            state
+                .poll_patch_with(|_| panic!("old queued work discarded"))
+                .is_none()
+        );
+    }
+    #[test]
+    fn branch_patch_failure_is_reported_once_and_keeps_snapshot_identity() {
+        let mut state = State::default();
+        state.select(Some(owner(1, "first")), 0);
+        state.result = Some(Ok(Some(comparison_fixture())));
+        assert!(state.open_file(state.generation, "two", true));
+        state.poll_patch_with(|_| {
+            let (_, receiver) = mpsc::channel();
+            receiver
+        });
+        let opened = state
+            .poll_patch_with(|_| panic!("no automatic retries"))
+            .unwrap();
+        assert!(opened.result.unwrap_err().contains("worker stopped"));
+        assert_eq!(opened.request.owner, owner(1, "first"));
+        assert_eq!(opened.request.snapshot.head, "b".repeat(40));
+        assert!(opened.request.pinned);
+        assert!(
+            state
+                .poll_patch_with(|_| panic!("one result only"))
+                .is_none()
+        );
     }
 }

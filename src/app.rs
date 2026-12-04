@@ -3012,6 +3012,38 @@ impl Tessel {
         let status_pending = self.scm_state.busy();
         self.scm_state.poll();
         native_changed |= self.scm_state.comparison.poll();
+        if let Some(opened) = self.scm_state.comparison.poll_patch() {
+            let request = opened.request;
+            if self.state.active_project == Some(request.owner.project)
+                && self
+                    .state
+                    .active()
+                    .is_some_and(|p| p.path == request.owner.root)
+            {
+                match opened.result {
+                    Ok(text) => {
+                        let area = DiffTabArea::Branch {
+                            base: request.snapshot.merge_base.clone(),
+                            commit: request.snapshot.head.clone(),
+                        };
+                        let path = request.snapshot.root.join(&request.file.path);
+                        let title = diff_label(&request.file.path, &area, self.tab_language());
+                        let mut doc = Document::from_diff(
+                            &request.owner.root,
+                            path,
+                            title,
+                            text,
+                            !request.pinned,
+                        );
+                        doc.project = Some(request.owner.project);
+                        doc.diff_area = Some(area);
+                        self.install_diff_document(doc, request.pinned, true);
+                    }
+                    Err(error) => self.error = error,
+                }
+                native_changed = true;
+            }
+        }
         native_changed |= status_pending && !self.scm_state.busy();
         self.poll_worktrees();
         native_changed |= self.poll_owner_task_launches();
@@ -14188,6 +14220,15 @@ impl Tessel {
             let _ = sender.send(work(root));
         });
     }
+    fn open_branch_diff(&mut self, generation: u64, path: &str, pinned: bool) {
+        self.sync_git_project();
+        self.scm_state.refresh_comparison();
+        if !self.git_result.busy() {
+            self.scm_state
+                .comparison
+                .open_file(generation, path, pinned);
+        }
+    }
     fn git_view(&mut self, ui: &mut egui::Ui) {
         self.sync_git_project();
         self.scm_state.refresh_comparison();
@@ -14208,6 +14249,8 @@ impl Tessel {
         {
             self.scm_panel.set_commit_message(text);
         }
+        self.scm_panel
+            .set_committed(self.scm_state.comparison.files());
         let status = self
             .scm_state
             .result
@@ -14290,6 +14333,14 @@ impl Tessel {
         }
         match action {
             Some(ScmChangesAction::Refresh) if !self.git_result.busy() => self.scm_state.refresh(),
+            Some(ScmChangesAction::ToggleCommitted(generation)) => {
+                self.scm_state.comparison.toggle_files(generation)
+            }
+            Some(ScmChangesAction::OpenCommitted {
+                generation,
+                path,
+                pinned,
+            }) => self.open_branch_diff(generation, &path, pinned),
             Some(ScmChangesAction::OpenDiff {
                 area,
                 path,

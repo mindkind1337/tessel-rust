@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 281/333 (84.4 %) |
+| Cartes clôturées dans le tableau de Hopper | 282/334 (84.4 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Résumé de comparaison locale raccordé à GPUI et Compatibility : chargement, base, avance/retard et nombre de fichiers commités. Un worker unique rejette les réponses périmées et regroupe les demandes vers le dernier projet choisi.
+Section locale Commités sur la branche dans GPUI et Compatibility : liste en lecture seule, repli, renommages, statistiques connues et différences base–HEAD. Les clics et réponses périmés sont refusés ; un worker de différence et une dernière demande en attente au maximum.
 
-8 tests réussis : 2 tests de concurrence/sélection, 1 parcours natif GPUI avec rendu, clic Actualiser après nouveau commit et changement de projet, 5 tests existants de l’état Git. Clippy strict toutes cibles/fonctionnalités et formatage validés.
+11 tests distincts réussis : 4 tests des workers et générations, 1 parcours GPUI avec clic réel et fichier modifié sur disque, 6 tests du panneau Compatibility (dont filtre/capacités de la nouvelle section). Clippy strict toutes cibles/fonctionnalités et formatage validés.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Résumé de comparaison locale raccordé à GPUI et Compatibility : chargement, 
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-101-501290 | Afficher les fichiers commités sur la branche dans GPUI et Compatibility et ouvrir leur différence base–HEAD avec protection contre les clics périmés | À faire |
+| task-102-615960 | Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

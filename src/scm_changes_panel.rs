@@ -999,8 +999,56 @@ pub struct ScmChangesInput<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommittedFile {
+    pub path: String,
+    pub old_path: Option<String>,
+    pub status: String,
+    pub added: Option<u64>,
+    pub removed: Option<u64>,
+    pub binary: bool,
+}
+impl CommittedFile {
+    pub fn stats(&self, french: bool) -> String {
+        if self.binary {
+            return if french { "Binaire" } else { "Binary" }.into();
+        }
+        match (self.added, self.removed) {
+            (Some(a), Some(r)) => format!("+{a} −{r}"),
+            _ => String::new(),
+        }
+    }
+    pub fn description(&self) -> String {
+        self.old_path
+            .as_ref()
+            .map_or_else(|| self.path.clone(), |old| format!("{old} → {}", self.path))
+    }
+}
+#[derive(Clone, Debug)]
+pub struct CommittedFiles {
+    pub generation: u64,
+    pub files: std::sync::Arc<Vec<CommittedFile>>,
+    pub truncated: bool,
+    pub collapsed: bool,
+}
+impl CommittedFiles {
+    pub fn filtered(&self, query: &str) -> Vec<&CommittedFile> {
+        let query = query.trim().to_lowercase();
+        self.files
+            .iter()
+            .filter(|f| f.path.to_lowercase().contains(&query))
+            .collect()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScmChangesAction {
     Refresh,
+    ToggleCommitted(u64),
+    OpenCommitted {
+        generation: u64,
+        path: String,
+        pinned: bool,
+    },
     OpenDiff {
         area: ScmArea,
         path: String,
@@ -2214,6 +2262,7 @@ fn key_held_after_events(events: &[egui::Event], target: Key) -> bool {
 
 #[derive(Clone, Debug, Default)]
 pub struct ScmChangesPanel {
+    committed: Option<CommittedFiles>,
     view_mode: ScmViewMode,
     group_order: ScmGroupOrder,
     filter_expanded: bool,
@@ -2237,6 +2286,7 @@ impl ScmChangesPanel {
     }
 
     pub fn reset(&mut self) {
+        self.committed = None;
         self.filter_expanded = false;
         self.focus_filter_next = false;
         self.filter_had_focus = false;
@@ -2272,6 +2322,10 @@ impl ScmChangesPanel {
     #[must_use]
     pub fn filter_query(&self) -> &str {
         &self.filter_query
+    }
+
+    pub fn set_committed(&mut self, files: Option<CommittedFiles>) {
+        self.committed = files;
     }
 
     pub fn set_filter_query(&mut self, query: &str) {
@@ -2701,7 +2755,9 @@ impl ScmChangesPanel {
                 let sections =
                     build_display_sections(status.entries, self.group_order, &filter_norm);
 
-                if status.entries.is_empty() && !has_filter {
+                let committed = self.committed.clone();
+                let branch_rows = committed.as_ref().map(|s| s.filtered(&filter_norm)).unwrap_or_default();
+                if status.entries.is_empty() && !has_filter && branch_rows.is_empty() {
                     let (heading, body) = if input.french {
                         (
                             "Aucune modification",
@@ -2717,7 +2773,7 @@ impl ScmChangesPanel {
                     return;
                 }
 
-                if has_filter && sections.is_empty() {
+                if has_filter && sections.is_empty() && branch_rows.is_empty() {
                     let q_trimmed = self.filter_query.trim();
                     let (heading, no_match) = if input.french {
                         (
@@ -2789,6 +2845,25 @@ impl ScmChangesPanel {
                     ) && action.is_none()
                     {
                         action = Some(sec_act);
+                    }
+                }
+                if let Some(section) = &committed && !branch_rows.is_empty() {
+                    ui.separator();
+                    let label = format!("{} {} ({})", if section.collapsed { "▸" } else { "▾" }, if input.french { "Commités sur la branche" } else { "Committed on Branch" }, branch_rows.len());
+                    if ui.add_enabled(!interaction_blocked, egui::Button::selectable(false, label)).clicked() {
+                        action = Some(ScmChangesAction::ToggleCommitted(section.generation));
+                    }
+                    if !section.collapsed {
+                        for file in branch_rows {
+                            let label = format!("{}  {}  {}", file.status, file.path, file.stats(input.french));
+                            let response = ui.add_enabled(!interaction_blocked && !input.busy && input.capabilities.can_open_diff, egui::Button::selectable(false, label)).on_hover_text(file.description());
+                            if response.clicked() || response.double_clicked() {
+                                action = Some(ScmChangesAction::OpenCommitted { generation: section.generation, path: file.path.clone(), pinned: response.double_clicked() });
+                            }
+                        }
+                    }
+                    if section.truncated {
+                        ui.label(if input.french { "Liste limitée aux 5 000 premiers fichiers." } else { "Only the first 5,000 files are listed." });
                     }
                 }
                 if !interaction_blocked {

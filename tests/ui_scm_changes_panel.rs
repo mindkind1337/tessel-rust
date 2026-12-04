@@ -2349,3 +2349,94 @@ fn commit_composer_ctrl_enter_anti_repeat_focus_isolation_popup_and_narrow_bound
     assert!(panel.filter_query().is_empty());
     assert!(!panel.is_section_collapsed(ScmSectionKind::Unstaged));
 }
+
+#[test]
+fn branch_comparison_section_filters_opens_read_only_diffs_and_respects_capabilities() {
+    use scm_changes_panel::{CommittedFile, CommittedFiles};
+    let ctx = egui::Context::default();
+    let mut panel = ScmChangesPanel::default();
+    let mut section = CommittedFiles {
+        generation: 42,
+        truncated: true,
+        collapsed: false,
+        files: std::sync::Arc::new(vec![
+            CommittedFile {
+                path: "src/new.rs".into(),
+                old_path: Some("src/old.rs".into()),
+                status: "R".into(),
+                added: Some(2),
+                removed: Some(1),
+                binary: false,
+            },
+            CommittedFile {
+                path: "asset.bin".into(),
+                old_path: None,
+                status: "A".into(),
+                added: None,
+                removed: None,
+                binary: true,
+            },
+        ]),
+    };
+    assert_eq!(section.files[0].description(), "src/old.rs → src/new.rs");
+    assert_eq!(section.files[1].stats(true), "Binaire");
+    panel.set_committed(Some(section.clone()));
+    let status = ParsedGitStatus::default();
+    let mut input = ScmChangesInput {
+        project_selected: true,
+        loaded: true,
+        busy: false,
+        read_only: true,
+        french: false,
+        error: None,
+        status: Some(ScmStatusSnapshot::from_parsed(true, &status)),
+        active_entry: None,
+        capabilities: ScmCapabilities {
+            can_open_diff: true,
+            ..Default::default()
+        },
+    };
+    let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
+    assert!(has_substring_text(&out.shapes, "Committed on Branch"));
+    assert!(has_substring_text(&out.shapes, "5,000"));
+    assert!(!has_exact_text(&out.shapes, "No changes"));
+    panel.set_filter_query("NEW");
+    let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
+    assert!(!has_substring_text(&out.shapes, "asset.bin"));
+    let position = find_text_rect(&out.shapes, "R  src/new.rs  +2 −1")
+        .unwrap()
+        .center();
+    let (action, _) = run_panel_frame(
+        &ctx,
+        &mut panel,
+        500.,
+        click_events(position),
+        true,
+        true,
+        input,
+    );
+    assert_eq!(
+        action,
+        Some(ScmChangesAction::OpenCommitted {
+            generation: 42,
+            path: "src/new.rs".into(),
+            pinned: false
+        })
+    );
+    input.capabilities.can_open_diff = false;
+    let (action, _) = run_panel_frame(
+        &ctx,
+        &mut panel,
+        500.,
+        click_events(position),
+        true,
+        true,
+        input,
+    );
+    assert!(action.is_none());
+    section.collapsed = true;
+    panel.set_committed(Some(section));
+    let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
+    assert!(!has_substring_text(&out.shapes, "src/new.rs"));
+    assert!(has_substring_text(&out.shapes, "Committed on Branch"));
+}
