@@ -220,7 +220,7 @@ mod tests {
         let result = run_authorized(
             &host.inner,
             "guest",
-            &json!({"op":"scm.status","projectId":1}),
+            &json!({"op":"scm.history","projectId":1}),
             |_, _| {
                 host.inner.lock().unwrap().guests[0].guest.projects.clear();
                 Ok(json!({"status":"hidden"}))

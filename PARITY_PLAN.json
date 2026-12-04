@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "66faab7",
+  "last_verified_rust_commit": "bf04e80",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Reprise après erreur des liens de commit validée. Live Share nécessite encore scm.history filtré, la navigation invitée et leur raccordement; terminal flottant, infobulles et comparaison visuelle ouverts."
+    "status": "Contrat hôte scm.history validé : pagination, références, confinement au sous-projet et nettoyage des métadonnées. Contrôleur invité, interface et liens Live Share restent à raccorder."
   },
   "reports": [
     {
@@ -623,6 +623,13 @@
       "completed": "Distinguer les échecs de résolution des réponses vides, avec délais de reprise de 10 et 60 secondes et cache de 2 000 résultats. Identifier le prérequis scm.history manquant pour les liens invités.",
       "validation": "Quinze tests ciblés réussis, dont les deux fenêtres de reprise et la déconnexion du worker; un test OpenSSH optionnel non rejoué. Clippy strict toutes cibles et fonctionnalités réussi, formatage et rapports vérifiés.",
       "remaining": "Historique global Live Share filtré et liens invités, terminal flottant, autres surfaces, infobulles, classification des refus Git, références partiellement visibles et comparaison visuelle. P11-14 reste ouvert."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b649",
+      "completed": "Porter le contrat hôte scm.history via le moteur Git durci : pagination, références et historique limité au projet partagé.",
+      "validation": "Neuf tests réussis : quatre tests du nouvel historique (dont deux dépôts Git réels) et cinq contrôles d’autorité. Pagination, branches distantes, tags, mode observateur, confinement au sous-dossier, nettoyage et refus après révocation vérifiés. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.",
+      "remaining": "Contrôleur et interface de l’historique invité, liens Live Share, fichiers et différences des commits invités, terminal flottant et comparaison complète. P11-14 reste ouvert."
     }
   ],
   "domains": [

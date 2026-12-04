@@ -416,3 +416,129 @@ fn guest_history_sticky_rename_boundary_discards_the_rename_record() {
         .unwrap();
     assert_eq!(retained, ["latest"]);
 }
+
+#[test]
+fn real_guest_project_history_pages_metadata_and_remote_refs_without_emails() {
+    let mut repo = Repo::new();
+    assert_eq!(
+        repo.request("scm.history", json!({})).unwrap()["items"],
+        json!([])
+    );
+    repo.write("visible.txt", "one");
+    repo.baseline();
+    let initial = String::from_utf8(repo.command(&["rev-parse", "HEAD"]))
+        .unwrap()
+        .trim()
+        .to_string();
+    repo.command(&["branch", "-M", "main"]);
+    repo.command(&["update-ref", "refs/remotes/origin/main", &initial]);
+    repo.command(&["update-ref", "refs/remotes/origin/base", &initial]);
+    repo.command(&[
+        "config",
+        "remote.origin.url",
+        "https://example.invalid/repo",
+    ]);
+    repo.command(&[
+        "config",
+        "remote.origin.fetch",
+        "+refs/heads/*:refs/remotes/origin/*",
+    ]);
+    repo.command(&["config", "branch.main.remote", "origin"]);
+    repo.command(&["config", "branch.main.merge", "refs/heads/main"]);
+    repo.write("visible.txt", "two");
+    repo.command(&["add", "visible.txt"]);
+    repo.command(&[
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "-m",
+        "Contact hidden@example.invalid",
+        "-m",
+        "Signed-off-by: Person <hidden@example.invalid>",
+    ]);
+    repo.command(&["tag", "v1"]);
+    let first = repo
+        .request("scm.history", json!({"limit":1,"base":"origin/base"}))
+        .unwrap();
+    assert_eq!(first["items"].as_array().unwrap().len(), 1);
+    assert_eq!(first["hasMore"], true);
+    assert_eq!(first["currentRef"]["id"], "refs/heads/main");
+    assert_eq!(first["remoteRef"]["revision"], initial);
+    assert_eq!(first["baseRef"]["id"], "refs/remotes/origin/base");
+    assert_eq!(first["mergeBase"], initial);
+    assert!(!first.to_string().contains("@example.invalid"));
+    assert!(first["items"][0]["authorEmail"].is_null());
+    assert_eq!(first["items"][0]["parentIds"][0], initial);
+    assert!(
+        first["items"][0]["references"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == "refs/tags/v1")
+    );
+    let full = repo.request("scm.history", json!({"limit":50})).unwrap();
+    assert_eq!(full["items"].as_array().unwrap().len(), 2);
+    assert_eq!(full["hasMore"], false);
+    let root = repo.git.root.clone();
+    let observer = dispatch_with(
+        &mut repo.git,
+        &root,
+        false,
+        true,
+        "scm.history",
+        &json!({}),
+        &repo.hooks,
+        &mut || Ok(()),
+    )
+    .unwrap();
+    assert_eq!(observer["items"], full["items"]);
+
+    for req in [
+        json!({"limit":0}),
+        json!({"limit":201}),
+        json!({"limit":1.5}),
+        json!({"base":"--output=x"}),
+        json!({"base":"HEAD~1"}),
+    ] {
+        assert!(repo.request("scm.history", req).is_err());
+    }
+    repo.command(&["checkout", "--detach", "-q"]);
+    assert_eq!(
+        repo.request("scm.history", json!({})).unwrap()["currentRef"]["category"],
+        "commits"
+    );
+}
+
+#[test]
+fn real_guest_project_history_confines_subfolder_and_disables_hooks() {
+    let mut repo = Repo::new();
+    repo.write("shared/visible.txt", "one");
+    repo.baseline();
+    repo.write("outside.txt", "private sibling");
+    repo.command(&["add", "outside.txt"]);
+    repo.command(&[
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "-m",
+        "OUTSIDE_ONLY",
+    ]);
+    repo.write(".git/hook", "#!/bin/sh\nprintf called > marker-history\n");
+    repo.command(&["config", "core.fsmonitor", ".git/hook"]);
+    repo.git.root = repo.git.root.join("shared");
+    let page = repo.request("scm.history", json!({})).unwrap();
+    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(page["items"][0]["subject"], "baseline");
+    assert!(!page.to_string().contains("OUTSIDE_ONLY"));
+    assert!(
+        !repo
+            .git
+            .root
+            .parent()
+            .unwrap()
+            .join("marker-history")
+            .exists()
+    );
+}

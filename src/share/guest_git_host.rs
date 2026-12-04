@@ -614,6 +614,7 @@ fn dispatch_with_roots(
     };
 
     match op {
+        "scm.history" => project_history::load(git, &prefix, root, shared_roots, req),
         "scm.status" => {
             // Porcelain paths are repository-relative; strip the project's own prefix so a
             // project under a larger repository reports its own paths.
@@ -947,3 +948,6 @@ mod tests;
 #[cfg(test)]
 #[path = "guest_git_real_tests.rs"]
 mod real_tests;
+
+#[path = "guest_project_history.rs"]
+mod project_history;

@@ -72,3 +72,9 @@ Validation de la résolution au survol : treize tests de liens et trois tests de
 Commit-link lookup failures now expire after 10 seconds, while successful empty replies expire after 60 seconds. The cache retains at most 2,000 outcomes and never retains transport error strings. Focused tests cover both retry windows and a disconnected worker. Nonzero Git exits currently use the failure window; classifying a definite missing commit separately remains open.
 
 Live Share inspection: Rust exposes `scm.fileHistory` with path visibility and sticky-ignore checks in `share/guest_git_host.rs`, but not the reference `scm.history` operation needed by global commit links. Port that filtered shared-history contract, session/project invalidation and guest history navigation before enabling guest commit links. No arbitrary host Git lookup has been added.
+
+### Shared project history host contract (b649)
+
+The Rust host now dispatches `scm.history` through its existing guest authorization, concurrency limit and hardened Git runner. The reference contract uses HEAD history, limit 1–200, optional remote base, current/upstream/base references and merge base. A shared subfolder uses a literal project pathspec; sibling-only commits are excluded. Author/message email addresses and known host root paths are masked. The shared history still exposes commit metadata as Vue does; this is not a promise to remove every private fact from free-form commit messages.
+
+The guest history controller, UI and link activation remain to be connected. Native wire interoperability with Electron is not certified by this host operation.

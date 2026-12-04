@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 258/307 (84.0 %) |
+| Cartes clôturées dans le tableau de Hopper | 259/308 (84.1 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Distinguer les échecs de résolution des réponses vides, avec délais de reprise de 10 et 60 secondes et cache de 2 000 résultats. Identifier le prérequis scm.history manquant pour les liens invités.
+Porter le contrat hôte scm.history via le moteur Git durci : pagination, références et historique limité au projet partagé.
 
-Quinze tests ciblés réussis, dont les deux fenêtres de reprise et la déconnexion du worker; un test OpenSSH optionnel non rejoué. Clippy strict toutes cibles et fonctionnalités réussi, formatage et rapports vérifiés.
+Neuf tests réussis : quatre tests du nouvel historique (dont deux dépôts Git réels) et cinq contrôles d’autorité. Pagination, branches distantes, tags, mode observateur, confinement au sous-dossier, nettoyage et refus après révocation vérifiés. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.
 
 ## Travail ouvert
 
