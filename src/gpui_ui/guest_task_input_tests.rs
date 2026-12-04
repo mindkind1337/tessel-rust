@@ -1169,7 +1169,11 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
         }
         assert!(command.output().unwrap().status.success());
     }
-    for selector in ["guest-tab-history", "guest-history-commit-0"] {
+    for selector in [
+        "guest-tab-history",
+        "guest-history-commit-0",
+        "guest-commit-file-0",
+    ] {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {
             view.update(cx, |root, _, cx| {
@@ -1199,12 +1203,15 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
         .unwrap();
         cx.refresh().unwrap();
         if gpui::VisualTestContext::from_window(view.into(), cx)
-            .debug_bounds("guest-commit-file-0")
+            .debug_bounds("guest-commit-diff")
             .is_some()
         {
             break;
         }
-        assert!(Instant::now() < deadline, "commit files did not render");
+        assert!(
+            Instant::now() < deadline,
+            "commit comparison did not render"
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
     cx.refresh().unwrap();
@@ -1237,6 +1244,7 @@ fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
             .share
             .guest_git;
         assert!(git.files.is_none());
+        assert!(git.comparison.result.is_none());
         assert!(git.history.is_none());
         assert!(git.selected_commit.is_none());
     })

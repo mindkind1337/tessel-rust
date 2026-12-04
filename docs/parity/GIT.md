@@ -98,3 +98,7 @@ Expanding a commit requests `scm.commitFiles` for that exact selection. Both ren
 ### Guest historical versions (b653)
 
 `scm.versions` supports the commit area: original first-parent blob and modified commit blob for a change admitted by the scoped file list. Rename origins come from Git and cannot be substituted by a request. Added/deleted sides alone become empty text. Reads use `cat-file` without filters, external diffs or text conversion, and privacy is checked again afterward. Binary blobs return an explicit flag without text; each side is capped at 2 MiB and invalid UTF-8 is refused. Bare metadata roots remain blocked. Other areas and the guest comparison UI are still pending.
+
+### Guest commit comparison preview (b654)
+
+Changed-file rows request the selected commit’s versions and render a read-only unified preview in both history panels. A bounded worker pool computes the patch off the UI thread. Selection and scope changes drop pending results and cancel waiting workers; replies must echo the exact commit and path, with bounded UTF-8 text. Binary and identical-content states are explicit, and failed comparisons offer retry. This is an inline preview; Vue-style editor tabs, side-by-side mode and full visual parity remain pending.

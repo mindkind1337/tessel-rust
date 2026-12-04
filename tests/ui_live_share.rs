@@ -1474,4 +1474,21 @@ fn compatibility_guest_project_history_displays_and_selects_a_commit() {
         panel.guest_git_snapshot().files.unwrap().entries[0].path,
         "a.txt"
     );
+    let label = panel.guest_git_snapshot().files.unwrap().entries[0].label();
+    let row = find_text_center(&out.shapes, &label).unwrap();
+    draw_guest_files(&ctx, &mut panel, click_events(row));
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while panel.guest_git_snapshot().comparison.result.is_none() {
+        panel.poll_guest_requests();
+        assert!(
+            Instant::now() < deadline,
+            "{:?}",
+            panel.guest_git_snapshot().comparison
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    for _ in 0..4 {
+        out = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    assert!(has_text_containing(&out.shapes, "Commit comparison"));
 }

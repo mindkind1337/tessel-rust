@@ -12,6 +12,8 @@ use std::{
 #[path = "guest_git_files.rs"]
 mod files;
 pub use files::CommitFiles;
+#[path = "guest_git_comparison.rs"]
+mod comparison;
 
 pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
@@ -64,6 +66,7 @@ pub struct Snapshot {
     pub files: Option<std::sync::Arc<CommitFiles>>,
     pub files_pending: bool,
     pub files_notice: Option<Notice>,
+    pub comparison: comparison::View,
     pub hidden: u64,
     pub limited: bool,
     pub pending: bool,
@@ -88,6 +91,7 @@ pub struct Controller {
     view: Snapshot,
     pending: Option<Pending>,
     file_pending: Option<files::Pending>,
+    comparison_pending: Option<comparison::Pending>,
     revision: u64,
     oversized: bool,
 }
@@ -238,7 +242,7 @@ impl Controller {
         true
     }
     pub fn poll(&mut self, now: Instant) -> bool {
-        let files_changed = self.poll_files(now);
+        let files_changed = self.poll_files(now) | self.poll_comparison(now);
         let Some(pending) = &self.pending else {
             return files_changed;
         };

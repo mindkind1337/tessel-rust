@@ -3480,6 +3480,7 @@ pub(crate) enum ShareGpuiAction {
     GuestGitHistory(crate::guest_task_board::Scope, u16),
     GuestGitSelect(crate::guest_task_board::Scope, String),
     GuestGitFiles(crate::guest_task_board::Scope),
+    GuestGitComparison(crate::guest_task_board::Scope, String),
     GuestFilesTab(crate::guest_task_board::Scope, bool),
     GuestDirectory(crate::guest_task_board::Scope, String),
     GuestPdfZoom(u64, f32),
@@ -3750,6 +3751,9 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestGitFiles(scope) => {
                 self.request_guest_commit_files(scope);
+            }
+            ShareGpuiAction::GuestGitComparison(scope, path) => {
+                self.request_guest_commit_comparison(scope, &path);
             }
             ShareGpuiAction::GuestGitSelect(scope, hash) => {
                 self.poll_guest_scope();

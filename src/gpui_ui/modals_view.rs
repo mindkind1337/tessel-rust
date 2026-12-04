@@ -1481,12 +1481,34 @@ fn render_share_modal(
                                     }
                                     for (index, file) in files.entries.iter().enumerate() {
                                         content = content.child(
-                                            div()
-                                                .debug_selector(move || {
-                                                    format!("guest-commit-file-{index}")
-                                                })
-                                                .child(file.label()),
+                                            modal_btn(format!("guest-commit-file-{index}"), file.label(), git.comparison.path.as_deref() == Some(&file.path), tokens,
+                                                GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, file.path.clone())), cx),
                                         );
+                                    }
+                                    if let Some(path) = &git.comparison.path {
+                                        content = content.child(path.clone());
+                                        if git.comparison.pending {
+                                            content = content.child(if french { "Chargement…" } else { "Loading…" });
+                                        }
+                                        if let Some(notice) = &git.comparison.notice {
+                                            content = content.child(notice.text(french)).child(modal_btn("guest-commit-diff-retry", if french { "Réessayer la comparaison" } else { "Retry comparison" }.into(), false, tokens,
+                                                GpuiAction::Share(ShareGpuiAction::GuestGitComparison(scope, path.clone())), cx));
+                                        }
+                                        if let Some(result) = &git.comparison.result {
+                                            let title = if result.binary {
+                                                if french { "Fichier binaire" } else { "Binary file" }
+                                            } else if result.patch.line_count() == 0 {
+                                                if french { "Contenu identique" } else { "Identical content" }
+                                            } else if french { "Comparaison du commit" } else { "Commit comparison" };
+                                            let mut section = div().debug_selector(|| "guest-commit-diff".into()).child(title);
+                                            if result.patch.line_count() > 0 {
+                                                let result = result.clone();
+                                                section = section.child(gpui::uniform_list("guest-commit-diff-lines", result.patch.line_count(), cx.processor(move |_, rows: std::ops::Range<usize>, _, _| {
+                                                    rows.map(|i| div().font_family(super::theme::mono_font_family()).child(result.patch.line(i).to_owned())).collect::<Vec<_>>()
+                                                })).h(px(240.)));
+                                            }
+                                            content = content.child(section);
+                                        }
                                     }
                                 }
                             }

@@ -1,6 +1,20 @@
 use super::*;
 use crate::guest_git::{Action, Snapshot};
 impl SharePanel {
+    pub fn request_guest_commit_comparison(
+        &mut self,
+        scope: crate::guest_task_board::Scope,
+        path: &str,
+    ) -> bool {
+        self.poll_guest_scope();
+        let Some(session) = &self.guest_session else {
+            return false;
+        };
+        self.guest_git
+            .start_comparison(scope, path, Instant::now(), |payload| {
+                session.request(payload)
+            })
+    }
     pub fn guest_git_snapshot(&self) -> Snapshot {
         self.guest_git.snapshot()
     }
@@ -136,7 +150,62 @@ impl SharePanel {
                                         });
                                     }
                                     for file in &files.entries {
-                                        ui.add(egui::Label::new(file.label()).selectable(true));
+                                        if ui.button(file.label()).clicked() {
+                                            self.request_guest_commit_comparison(scope, &file.path);
+                                        }
+                                    }
+                                    if let Some(path) = &view.comparison.path {
+                                        ui.label(path);
+                                        if view.comparison.pending {
+                                            ui.spinner();
+                                        }
+                                        if let Some(notice) = &view.comparison.notice {
+                                            ui.label(notice.text(french));
+                                            if ui
+                                                .button(if french {
+                                                    "Réessayer la comparaison"
+                                                } else {
+                                                    "Retry comparison"
+                                                })
+                                                .clicked()
+                                            {
+                                                self.request_guest_commit_comparison(scope, path);
+                                            }
+                                        }
+                                        if let Some(result) = &view.comparison.result {
+                                            ui.label(if result.binary {
+                                                if french {
+                                                    "Fichier binaire"
+                                                } else {
+                                                    "Binary file"
+                                                }
+                                            } else if result.patch.line_count() == 0 {
+                                                if french {
+                                                    "Contenu identique"
+                                                } else {
+                                                    "Identical content"
+                                                }
+                                            } else if french {
+                                                "Comparaison du commit"
+                                            } else {
+                                                "Commit comparison"
+                                            });
+                                            let height =
+                                                ui.text_style_height(&egui::TextStyle::Monospace);
+                                            ScrollArea::both()
+                                                .id_salt("guest-commit-diff")
+                                                .max_height(240.)
+                                                .show_rows(
+                                                    ui,
+                                                    height,
+                                                    result.patch.line_count(),
+                                                    |ui, rows| {
+                                                        for i in rows {
+                                                            ui.monospace(result.patch.line(i));
+                                                        }
+                                                    },
+                                                );
+                                        }
                                     }
                                 }
                             }

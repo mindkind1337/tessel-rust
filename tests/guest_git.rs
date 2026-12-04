@@ -11,6 +11,8 @@ mod share {
 mod guest_git;
 #[path = "../src/guest_task_board.rs"]
 mod guest_task_board;
+#[path = "../src/saved_version_diff.rs"]
+mod saved_version_diff;
 use guest_git::*;
 use guest_task_board::Scope;
 use serde_json::{Value, json};
@@ -391,4 +393,93 @@ fn guest_commit_files_reject_wrong_commit_and_unsafe_path_and_allow_retry() {
     assert!(!c.start_files(scope, Instant::now(), |_| panic!(
         "collapsed commit must not request files"
     )));
+}
+
+fn compared_controller() -> (Controller, Scope, String, String) {
+    let (mut c, scope, first, second) = selected_history();
+    start_files(&mut c, scope, &first)
+        .send(Ok(files_reply(&first)))
+        .unwrap();
+    c.poll(Instant::now());
+    (c, scope, first, second)
+}
+fn compare_reply(hash: &str) -> Value {
+    json!({"commit":hash,"rel":"new.txt","exists":true,"original":"before\n","modified":"after\n"})
+}
+fn compare(c: &mut Controller, scope: Scope) -> mpsc::Sender<Reply> {
+    let (tx, rx) = mpsc::channel();
+    assert!(c.start_comparison(scope, "new.txt", Instant::now(), |req| {
+        assert_eq!(req["op"], "scm.versions");
+        assert_eq!(req["area"], "commit");
+        assert_eq!(req["path"], "new.txt");
+        Ok(rx)
+    }));
+    tx
+}
+fn wait_comparison(c: &mut Controller) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while c.snapshot().comparison.pending {
+        c.poll(Instant::now());
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+#[test]
+fn guest_commit_comparison_validates_reply_and_supports_binary_retry() {
+    let (mut c, scope, first, second) = compared_controller();
+    for value in [
+        compare_reply(&second),
+        json!({"commit":first,"rel":"elsewhere","exists":true}),
+        json!({"commit":first,"rel":"new.txt","exists":true,"original":"","modified":"x\u{0}"}),
+    ] {
+        compare(&mut c, scope).send(Ok(value)).unwrap();
+        wait_comparison(&mut c);
+        assert_eq!(c.snapshot().comparison.notice, Some(Notice::Invalid));
+    }
+    compare(&mut c, scope)
+        .send(Ok(compare_reply(&first)))
+        .unwrap();
+    wait_comparison(&mut c);
+    let result = c.snapshot().comparison.result.unwrap();
+    assert!(!result.binary);
+    let lines: Vec<_> = (0..result.patch.line_count())
+        .map(|i| result.patch.line(i))
+        .collect();
+    assert!(lines.contains(&"-before"));
+    assert!(lines.contains(&"+after"));
+    compare(&mut c, scope)
+        .send(Ok(
+            json!({"commit":first,"rel":"new.txt","exists":true,"binary":true}),
+        ))
+        .unwrap();
+    wait_comparison(&mut c);
+    assert!(c.snapshot().comparison.result.unwrap().binary);
+    assert!(
+        !c.start_comparison(scope, "../private", Instant::now(), |_| panic!(
+            "unlisted path"
+        ))
+    );
+}
+#[test]
+fn guest_commit_comparison_discards_late_reply_after_selection_and_scope_changes() {
+    let (mut c, scope, first, second) = compared_controller();
+    let tx = compare(&mut c, scope);
+    c.select_commit(scope, &second);
+    let _ = tx.send(Ok(compare_reply(&first)));
+    std::thread::sleep(Duration::from_millis(120));
+    c.poll(Instant::now());
+    assert!(c.snapshot().comparison.result.is_none());
+    assert!(c.snapshot().comparison.path.is_none());
+    c.select_commit(scope, &first);
+    start_files(&mut c, scope, &first)
+        .send(Ok(files_reply(&first)))
+        .unwrap();
+    c.poll(Instant::now());
+    let tx = compare(&mut c, scope);
+    c.bind(None, false);
+    let _ = tx.send(Ok(compare_reply(&first)));
+    std::thread::sleep(Duration::from_millis(120));
+    c.poll(Instant::now());
+    assert!(c.snapshot().comparison.result.is_none());
+    assert!(!c.snapshot().comparison.pending);
 }

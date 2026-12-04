@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 263/312 (84.3 %) |
+| Cartes clôturées dans le tableau de Hopper | 264/313 (84.3 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Ajouter scm.versions pour les fichiers de commit invités : versions originales Git, ajouts/suppressions/renommages, contrôle du chemin original, refus des chemins privés et contrôle de confidentialité après lecture.
+Raccorder le clic sur un fichier de commit à un aperçu de comparaison invité dans GPUI et Compatibility. Calcul hors du fil UI, maximum deux workers, annulation des attentes, contrôle du commit/chemin et reprise après erreur.
 
-Douze tests distincts réussis : sept scénarios Git réels (réexécutés dans les deux cibles) et cinq contrôles d’autorité. Les trois nouveaux scénarios ont été rejoués après simplification du choix du parent. Clippy strict toutes cibles et fonctionnalités réussi.
+Vingt-trois tests distincts réussis : dix-sept tests du contrôleur, deux tests de clic GPUI/Compatibility et quatre régressions du contrat historique. Les tests du contrôleur ont été recompilés après correction des avertissements. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.
 
 ## Travail ouvert
 

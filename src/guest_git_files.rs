@@ -67,6 +67,7 @@ impl CommitFiles {
 }
 impl Controller {
     pub(super) fn clear_files(&mut self) {
+        self.clear_comparison();
         self.file_pending = None;
         self.view.files = None;
         self.view.files_notice = None;
