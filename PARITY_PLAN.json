@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "4502fe3",
+  "last_verified_rust_commit": "c3d96f2",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Navigation des lignes Git raccordée dans GPUI et Compatibility, y compris les fichiers commités, les flèches et aperçu/épinglage. Restent le clavier des barres et boutons de mutation, les captures comparables, le transport SSH de comparaison, les totaux et les liens de revue."
+    "status": "Navigation des lignes et contrôles Git natifs raccordée : Tab/Maj+Tab, Entrée/Espace, focus conservé et protection contre les répétitions. Restent le clavier de l’historique et la validation complète Compatibility, les captures comparables, le transport SSH de comparaison, les totaux et les liens de revue."
   },
   "reports": [
     {
@@ -826,6 +826,13 @@
       "completed": "Compatibility : les fichiers commités rejoignent le parcours clavier des fichiers de travail. Les flèches sautent les en-têtes, gauche/droite replient seulement les dossiers et Ctrl/Commande+Entrée épingle le diff sans soumettre le commit. Les identités de comparaison portent leur génération. Task-111-260004 terminée ; task-109-819103 reste ouverte pour les contrôles et la validation complète.",
       "validation": "9 tests du panneau Git réussis : navigation entre sections, répétition des flèches, aperçu/épinglage, repli, capacités, état occupé, nouvelle génération et isolation du focus. La suite conserve les contrôles du compositeur et l’oracle Vue tree/list. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.",
       "remaining": "Clavier des barres et boutons de mutation dans les deux interfaces, captures Vue comparables et filtre limité à 256 caractères. Transport SSH de comparaison, totaux et liens de revue toujours ouverts. Audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b678 (this publication)",
+      "completed": "Native Git controls now support Tab/Shift+Tab and Enter/Space, including scoped commit/filter fields and file/folder/group actions. Held activation is suppressed; keyboard mutations retain focus on Refresh. Discard precedes index controls as in Vue.",
+      "validation": "19 focused Rust tests and 3 report-accounting tests passed. Real Git stage/unstage/discard cancellation and hook refusal followed by one successful commit are exercised. Strict all-target/all-feature Clippy, formatting and diff checks pass.",
+      "remaining": "History-control traversal, full Compatibility keyboard acceptance, matched visual verification, SSH branch comparison, totals and review links. No global parity claim."
     }
   ],
   "domains": [

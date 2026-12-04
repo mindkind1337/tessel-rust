@@ -103,6 +103,33 @@ impl Inputs {
         tokens: &super::theme::GpuiThemeTokens,
         cx: &mut Context<TesselGpuiRoot>,
     ) -> gpui::AnyElement {
+        self.render_inner(target, french, hint, tokens, None, cx)
+    }
+    pub fn render_scm(
+        &self,
+        french: bool,
+        tokens: &super::theme::GpuiThemeTokens,
+        navigation: &std::cell::RefCell<super::scm_navigation::Navigation>,
+        cx: &mut Context<TesselGpuiRoot>,
+    ) -> gpui::AnyElement {
+        self.render_inner(
+            FocusInputTarget::ScmFilter,
+            french,
+            None,
+            tokens,
+            Some(navigation),
+            cx,
+        )
+    }
+    fn render_inner(
+        &self,
+        target: FocusInputTarget,
+        french: bool,
+        hint: Option<&'static str>,
+        tokens: &super::theme::GpuiThemeTokens,
+        navigation: Option<&std::cell::RefCell<super::scm_navigation::Navigation>>,
+        cx: &mut Context<TesselGpuiRoot>,
+    ) -> gpui::AnyElement {
         use gpui::{
             InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
             div, prelude::FluentBuilder, px,
@@ -117,6 +144,8 @@ impl Inputs {
         let expected = (b.scope, b.state.clone());
         let clicked = expected.clone();
         let button = expected.clone();
+        let keyboard_button = expected.clone();
+        let tab_token = expected.clone();
         let enter = expected.clone();
         let first = expected.clone();
         let add = expected.clone();
@@ -138,6 +167,25 @@ impl Inputs {
         };
         let field = gpui_ce_elements::editable_text::text_input("native-panel-query")
             .state(b.state.downgrade())
+            .when(target == FocusInputTarget::ScmFilter, |el| {
+                el.track_focus(&b.state.read(cx).focus_handle(cx).tab_stop(true))
+            })
+            .capture_key_down(cx.listener(move |root, event: &gpui::KeyDownEvent, w, cx| {
+                let k = &event.keystroke;
+                if target == FocusInputTarget::ScmFilter
+                    && k.key == "tab"
+                    && !k.modifiers.control
+                    && !k.modifiers.platform
+                    && !k.modifiers.alt
+                    && matches(root, &tab_token)
+                    && !tab_token
+                        .1
+                        .update(cx, |s, cx| s.marked_text_range(w, cx).is_some())
+                {
+                    super::scm_navigation::cycle_focus(root, k.modifiers.shift, w, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .key_context(if target != FocusInputTarget::OutlineQuery {
                 "EditableText TesselPanelQuery"
             } else if b.state.read(cx).as_str().is_empty() {
@@ -222,6 +270,27 @@ impl Inputs {
                             el.child(
                                 div()
                                     .id("native-panel-query-clear")
+                                    .when_some(navigation, |el, nav| {
+                                        super::scm_navigation::button(
+                                            el,
+                                            nav,
+                                            "native-panel-query-clear".into(),
+                                            move |root, w, cx| {
+                                                clear(root, &keyboard_button, w, cx, false);
+                                                if root.app.gpui_panel_query_input().is_none_or(
+                                                    |(scope, _)| {
+                                                        scope.target != FocusInputTarget::ScmFilter
+                                                    },
+                                                ) {
+                                                    super::scm_navigation::focus_refresh(
+                                                        root, w, cx,
+                                                    );
+                                                }
+                                            },
+                                            cx,
+                                        )
+                                    })
+                                    .focus(|style| style.bg(tokens.accent_soft))
                                     .px(px(6.))
                                     .cursor_pointer()
                                     .text_color(tokens.text_dim)

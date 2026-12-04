@@ -1,4 +1,4 @@
-//! Native focus for ChangesPanel rows. Section buttons are not arrow-key rows.
+//! Native focus for ChangesPanel rows and controls. Buttons are not arrow-key rows.
 use super::{FocusInputTarget, TesselGpuiRoot};
 use crate::app::gpui_bridge::GpuiAction;
 use gpui::{
@@ -63,7 +63,7 @@ pub(crate) fn row(
         let focus = nav
             .handles
             .entry(key.clone())
-            .or_insert_with(|| cx.focus_handle())
+            .or_insert_with(|| cx.focus_handle().tab_stop(header))
             .clone();
         (focus, nav.generation)
     };
@@ -110,11 +110,7 @@ pub(crate) fn row(
                     && !k.modifiers.platform
                     && !k.modifiers.alt
                 {
-                    if k.modifiers.shift {
-                        window.focus_prev(cx);
-                    } else {
-                        window.focus_next(cx);
-                    }
+                    cycle_focus(root, k.modifiers.shift, window, cx);
                     cx.stop_propagation();
                     return;
                 }
@@ -165,4 +161,164 @@ pub(crate) fn row(
                 }
             }),
         )
+}
+
+pub(crate) fn cycle_focus(
+    root: &mut TesselGpuiRoot,
+    backwards: bool,
+    window: &mut Window,
+    cx: &mut Context<TesselGpuiRoot>,
+) {
+    if backwards {
+        window.focus_prev(cx);
+    } else {
+        window.focus_next(cx);
+    }
+    root.focus_input = if let Some(target) = root.panel_query_inputs.focused(window, cx) {
+        target
+    } else if root.scm_input.focused(window, cx) {
+        FocusInputTarget::ScmCommitMessage
+    } else {
+        FocusInputTarget::ScmTree
+    };
+}
+
+pub(crate) fn focus_refresh(
+    root: &mut TesselGpuiRoot,
+    window: &mut Window,
+    cx: &mut Context<TesselGpuiRoot>,
+) {
+    root.focus_input = FocusInputTarget::ScmTree;
+    if let Some(focus) = root
+        .scm_input
+        .navigation
+        .borrow()
+        .handles
+        .get("gpui-scm-refresh")
+    {
+        focus.focus(window, cx);
+    }
+}
+
+/// Keyboard support for actual buttons, kept out of the list's arrow traversal.
+/// The mouse action stays with the caller, so attaching focus cannot invoke it twice.
+pub(crate) fn button(
+    element: Stateful<Div>,
+    navigation: &RefCell<Navigation>,
+    key: String,
+    activate: impl Fn(&mut TesselGpuiRoot, &mut Window, &mut Context<TesselGpuiRoot>) + 'static,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> Stateful<Div> {
+    let (focus, generation) = {
+        let mut nav = navigation.borrow_mut();
+        nav.visible.insert(key.clone());
+        let focus = nav
+            .handles
+            .entry(key.clone())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone();
+        (focus, nav.generation)
+    };
+    let was_focused = navigation
+        .borrow_mut()
+        .was_focused
+        .entry(key.clone())
+        .or_default()
+        .clone();
+    let reveal = focus.clone();
+    let clicked = focus.clone();
+    element
+        .child(
+            canvas(
+                move |bounds, window, _| {
+                    let focused = reveal.is_focused(window);
+                    if !was_focused.replace(focused) && focused {
+                        window.request_autoscroll(bounds);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+        .track_focus(&focus)
+        .tab_stop(true)
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(move |root, _, window, cx| {
+                root.focus_input = FocusInputTarget::ScmTree;
+                clicked.focus(window, cx);
+                cx.stop_propagation();
+            }),
+        )
+        .on_key_down(
+            cx.listener(move |root, event: &gpui::KeyDownEvent, window, cx| {
+                if !focus.is_focused(window) || !root.app.gpui_scm_navigation_current(generation) {
+                    return;
+                }
+                let k = &event.keystroke;
+                root.focus_input = FocusInputTarget::ScmTree;
+                if k.key == "tab"
+                    && !k.modifiers.control
+                    && !k.modifiers.platform
+                    && !k.modifiers.alt
+                {
+                    cycle_focus(root, k.modifiers.shift, window, cx);
+                    cx.stop_propagation();
+                    return;
+                }
+                if matches!(k.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                    let current = {
+                        let nav = root.scm_input.navigation.borrow();
+                        nav.generation == generation && nav.visible.contains(&key)
+                    };
+                    if current && !event.is_held {
+                        activate(root, window, cx);
+                    }
+                } else if !k.modifiers.control && !k.modifiers.platform && !k.modifiers.alt {
+                    cx.stop_propagation(); // A button is not a terminal or an arrow-navigation row.
+                }
+            }),
+        )
+}
+
+pub(crate) fn action_button(
+    element: Stateful<Div>,
+    navigation: &RefCell<Navigation>,
+    key: String,
+    action: GpuiAction,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> Stateful<Div> {
+    button(
+        element,
+        navigation,
+        key,
+        move |root, window, cx| {
+            if matches!(
+                action,
+                GpuiAction::ScmDirectory { .. }
+                    | GpuiAction::ScmChangeIndex { .. }
+                    | GpuiAction::ScmRequestDiscard { .. }
+            ) {
+                // Mutation controls can disappear as soon as work starts. Keep a stable
+                // focus target in Changes rather than falling back to the editor.
+                if let Some(focus) = root
+                    .scm_input
+                    .navigation
+                    .borrow()
+                    .handles
+                    .get("gpui-scm-refresh")
+                {
+                    focus.focus(window, cx);
+                }
+            }
+            let filter = matches!(action, GpuiAction::ScmExpandFilter);
+            root.dispatch_action(action.clone(), cx);
+            if filter {
+                root.focus_input = FocusInputTarget::ScmFilter;
+            }
+        },
+        cx,
+    )
 }

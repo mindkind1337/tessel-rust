@@ -24,7 +24,7 @@ pub(crate) struct Input {
     bindings: HashMap<Owner, Binding>,
     active: Option<NativeScmScope>,
 }
-gpui::actions!(tessel_scm, [Submit, Dismiss]);
+gpui::actions!(tessel_scm, [Submit, Dismiss, NextControl, PreviousControl]);
 impl Input {
     pub fn focused(&self, w: &Window, cx: &App) -> bool {
         self.bindings
@@ -101,10 +101,14 @@ impl Input {
         let dismiss_state = b.state.clone();
         let clicked = b.state.clone();
         let button = b.state.clone();
+        let keyboard_button = b.state.clone();
+        let next_state = b.state.clone();
+        let previous_state = b.state.clone();
         let disabled =
             busy || !can_submit || b.too_long || b.state.read(cx).as_str().trim().is_empty();
         let field = gpui_ce_elements::editable_text::text_area("native-scm-message")
             .state(b.state.downgrade())
+            .track_focus(&b.state.read(cx).focus_handle(cx).tab_stop(!busy))
             .accepts_input(!busy)
             .key_context("EditableText TesselScm")
             .placeholder(if french {
@@ -120,6 +124,12 @@ impl Input {
                     root.focus_input = FocusInputTarget::None;
                     w.focus(&root.focus_handle, cx);
                 }
+            }))
+            .on_action(cx.listener(move |root, _: &NextControl, w, cx| {
+                traverse(root, &next_state, false, w, cx);
+            }))
+            .on_action(cx.listener(move |root, _: &PreviousControl, w, cx| {
+                traverse(root, &previous_state, true, w, cx);
             }))
             .on_mouse_down(
                 gpui::MouseButton::Left,
@@ -179,10 +189,23 @@ impl Input {
                     } else {
                         tokens.accent_fg
                     })
+                    .debug_selector(|| "native-scm-commit".into())
+                    .focus(|style| style.border_1().border_color(tokens.text_strong))
                     .when(!disabled, |el| {
-                        el.cursor_pointer().on_click(
-                            cx.listener(move |root, _, w, cx| submit(root, &button, w, cx)),
+                        super::scm_navigation::button(
+                            el,
+                            &self.navigation,
+                            "native-scm-commit".into(),
+                            move |root, w, cx| {
+                                submit(root, &keyboard_button, w, cx);
+                                if root.app.gpui_scm_busy() {
+                                    super::scm_navigation::focus_refresh(root, w, cx);
+                                }
+                            },
+                            cx,
                         )
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |root, _, w, cx| submit(root, &button, w, cx)))
                     })
                     .child(if busy {
                         if french { "En cours…" } else { "Working…" }
@@ -256,6 +279,18 @@ fn matches(root: &TesselGpuiRoot, expected: &Entity<EditableTextState>) -> bool 
             .as_ref()
             .is_some_and(|scope| root.app.gpui_scm_input().map(|v| v.0) == Some(scope.clone()))
 }
+fn traverse(
+    root: &mut TesselGpuiRoot,
+    expected: &Entity<EditableTextState>,
+    backwards: bool,
+    w: &mut Window,
+    cx: &mut Context<TesselGpuiRoot>,
+) {
+    if matches(root, expected) && !expected.update(cx, |s, cx| s.marked_text_range(w, cx).is_some())
+    {
+        super::scm_navigation::cycle_focus(root, backwards, w, cx);
+    }
+}
 pub(crate) fn submit(
     root: &mut TesselGpuiRoot,
     expected: &Entity<EditableTextState>,
@@ -285,6 +320,10 @@ mod tests {
                 DEFAULT_INPUT_CONTEXT, default_bindings,
             };
             cx.bind_keys(default_bindings().as_keybindings(Some(DEFAULT_INPUT_CONTEXT)));
+            cx.bind_keys([
+                gpui::KeyBinding::new("tab", NextControl, Some("TesselScm")),
+                gpui::KeyBinding::new("shift-tab", PreviousControl, Some("TesselScm")),
+            ]);
         });
     }
     fn prepare(
@@ -336,6 +375,12 @@ mod tests {
             input.update(cx, |s, cx| {
                 s.replace_and_mark_text_in_range(None, "日", None, w, cx)
             });
+        })
+        .unwrap();
+        cx.simulate_keystrokes(view.into(), "tab shift-tab");
+        view.update(cx, |root, w, cx| {
+            assert!(root.scm_input.focused(w, cx));
+            assert!(input.update(cx, |s, cx| s.marked_text_range(w, cx).is_some()));
         })
         .unwrap();
         cx.simulate_keystrokes(view.into(), "ctrl-enter");
@@ -536,6 +581,7 @@ mod tests {
                     .update(cx, |root, _, cx| {
                         root.poll_backend(cx);
                         root.app.gpui_scm_can_submit()
+                            && !root.app.gpui_snapshot(960., 640., 4.).side_panels.scm_busy
                     })
                     .unwrap();
                 if ready {
@@ -545,9 +591,48 @@ mod tests {
             }
             cx.refresh().unwrap();
             view.update(cx, |root, w, cx| {
-                let input = root.scm_input.state().unwrap().clone();
-                submit(root, &input, w, cx);
+                root.focus_input = FocusInputTarget::ScmCommitMessage;
+                root.scm_input
+                    .state()
+                    .unwrap()
+                    .read(cx)
+                    .focus_handle(cx)
+                    .focus(w, cx);
+            })
+            .unwrap();
+            cx.refresh().unwrap();
+            view.update(cx, |root, w, cx| {
+                assert!(root.scm_input.focused(w, cx));
+                assert!(!root.app.gpui_snapshot(960., 640., 4.).side_panels.scm_busy);
+            })
+            .unwrap();
+            cx.simulate_keystrokes(view.into(), "tab");
+            view.update(cx, |root, w, _| {
+                assert_eq!(
+                    root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+                    Some("native-scm-commit")
+                )
+            })
+            .unwrap();
+            cx.simulate_keystrokes(view.into(), "shift-tab");
+            cx.refresh().unwrap();
+            view.update(cx, |root, w, cx| assert!(root.scm_input.focused(w, cx)))
+                .unwrap();
+            cx.simulate_keystrokes(view.into(), "tab");
+            {
+                let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+                visual.simulate_event(gpui::KeyDownEvent {
+                    keystroke: gpui::Keystroke::parse("enter").unwrap(),
+                    is_held: true,
+                    prefer_character_input: false,
+                });
+            }
+            view.update(cx, |root, _, _| assert!(!root.app.gpui_scm_busy()))
+                .unwrap();
+            cx.simulate_keystrokes(view.into(), "enter");
+            view.update(cx, |root, w, cx| {
                 assert!(root.app.gpui_scm_busy());
+                let input = root.scm_input.state().unwrap().clone();
                 submit(root, &input, w, cx);
             })
             .unwrap();

@@ -323,6 +323,8 @@ impl TesselGpuiRoot {
                 task_rename_input::Cancel,
                 Some("TesselTaskRename"),
             ),
+            gpui::KeyBinding::new("tab", scm_input::NextControl, Some("TesselScm")),
+            gpui::KeyBinding::new("shift-tab", scm_input::PreviousControl, Some("TesselScm")),
             gpui::KeyBinding::new("ctrl-enter", scm_input::Submit, Some("TesselScm")),
             gpui::KeyBinding::new("escape", scm_input::Dismiss, Some("TesselScm")),
             gpui::KeyBinding::new(

@@ -4355,6 +4355,18 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
         None,
         gpui_platform::current_platform(true).text_system(),
     );
+    cx.update(|cx| {
+        use gpui_ce_elements::editable_text::actions::{DEFAULT_INPUT_CONTEXT, default_bindings};
+        cx.bind_keys(default_bindings().as_keybindings(Some(DEFAULT_INPUT_CONTEXT)));
+        cx.bind_keys([
+            gpui::KeyBinding::new("tab", super::scm_input::NextControl, Some("TesselScm")),
+            gpui::KeyBinding::new(
+                "shift-tab",
+                super::scm_input::PreviousControl,
+                Some("TesselScm"),
+            ),
+        ]);
+    });
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("repo");
     std::fs::create_dir(&project).unwrap();
@@ -4423,12 +4435,37 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
                 .is_some()
         );
     }
-    // Real header activation and native text input filter the committed rows.
+    // Refresh retains focus across renders; Tab enters the native view control.
+    cx.simulate_keystrokes(view.into(), "tab");
+    view.update(cx, |root, w, _| {
+        assert_eq!(
+            root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+            Some("scm-view-toggle")
+        )
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "space");
+    cx.refresh().unwrap();
     {
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
-        let point = visual.debug_bounds("scm-filter-open").unwrap().center();
-        visual.simulate_click(point, Default::default());
+        visual.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse("space").unwrap(),
+            is_held: true,
+            prefer_character_input: false,
+        });
     }
+    view.update(cx, |root, _, _| {
+        assert_eq!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_view_mode,
+            crate::scm_changes_panel::ScmViewMode::List
+        )
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "space shift-tab tab tab enter");
+    // Open the filter with the keyboard, then use its native text input.
     cx.run_until_parked();
     cx.refresh().unwrap();
     let old_filter_scope = view
@@ -4475,16 +4512,33 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
             cx,
         );
         assert_eq!(root.app.gpui_panel_query_input().unwrap().1, " TWO.TXT ");
-        root.dispatch_action(
-            GpuiAction::ScmCloseFilter {
-                scope: new_scope,
-                clear: true,
-            },
-            cx,
-        );
     })
     .unwrap();
     cx.refresh().unwrap();
+    cx.simulate_keystrokes(view.into(), "tab");
+    view.update(cx, |root, w, _| {
+        assert_eq!(
+            root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+            Some("native-panel-query-clear")
+        )
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "enter");
+    cx.refresh().unwrap();
+    view.update(cx, |root, w, _| {
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_filter
+                .is_empty()
+        );
+        assert_eq!(
+            root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+            Some("gpui-scm-refresh")
+        );
+    })
+    .unwrap();
     for visible in [false, true] {
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
         let folder = visual
@@ -4723,9 +4777,33 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
         ("scm-dir-Stage-dir::untracked::work/a", true),
         ("scm-dir-Unstage-dir::staged::work/a", false),
     ] {
-        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
-        let point = visual.debug_bounds(selector).unwrap().center();
-        visual.simulate_click(point, Default::default());
+        for _ in 0..64 {
+            let focused = view
+                .update(cx, |root, w, _| {
+                    root.scm_input.navigation.borrow().focused_key(w)
+                })
+                .unwrap();
+            if focused.as_deref() == Some(selector) {
+                break;
+            }
+            cx.simulate_keystrokes(view.into(), "tab");
+            cx.refresh().unwrap();
+        }
+        view.update(cx, |root, w, _| {
+            assert_eq!(
+                root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+                Some(selector)
+            )
+        })
+        .unwrap();
+        cx.simulate_keystrokes(view.into(), "enter");
+        view.update(cx, |root, w, _| {
+            assert_eq!(
+                root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+                Some("gpui-scm-refresh")
+            )
+        })
+        .unwrap();
         cx.run_until_parked();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
         loop {
@@ -4761,14 +4839,27 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
         }
         cx.refresh().unwrap();
     }
-    {
-        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
-        let point = visual
-            .debug_bounds("scm-dir-Discard-dir::untracked::work/a")
-            .unwrap()
-            .center();
-        visual.simulate_click(point, Default::default());
+    let discard = "scm-dir-Discard-dir::untracked::work/a";
+    for _ in 0..64 {
+        let focused = view
+            .update(cx, |root, w, _| {
+                root.scm_input.navigation.borrow().focused_key(w)
+            })
+            .unwrap();
+        if focused.as_deref() == Some(discard) {
+            break;
+        }
+        cx.simulate_keystrokes(view.into(), "tab");
+        cx.refresh().unwrap();
     }
+    view.update(cx, |root, w, _| {
+        assert_eq!(
+            root.scm_input.navigation.borrow().focused_key(w).as_deref(),
+            Some(discard)
+        )
+    })
+    .unwrap();
+    cx.simulate_keystrokes(view.into(), "space");
     cx.run_until_parked();
     view.update(cx, |root, _, cx| {
         assert!(
