@@ -17,6 +17,9 @@ mod comparison;
 #[path = "guest_git_tabs.rs"]
 mod tabs;
 pub use tabs::{ComparisonTab, TabKey};
+#[path = "guest_git_refs.rs"]
+mod refs;
+pub use refs::HistoryRef;
 
 pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
@@ -350,6 +353,9 @@ pub struct History {
     pub items: Vec<HistoryCommit>,
     pub has_more: bool,
     pub limit: u16,
+    pub current_ref: Option<HistoryRef>,
+    pub remote_ref: Option<HistoryRef>,
+    pub base_ref: Option<HistoryRef>,
 }
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -359,11 +365,20 @@ pub struct HistoryCommit {
     pub author: String,
     pub message: String,
     pub timestamp: Option<i64>,
+    #[serde(default)]
+    pub references: Vec<HistoryRef>,
 }
 impl History {
     fn parse(value: Value, limit: u16) -> Option<Self> {
         let mut page: Self = serde_json::from_value(value).ok()?;
         if page.limit != limit || page.items.len() > usize::from(limit) {
+            return None;
+        }
+        if [&page.current_ref, &page.remote_ref, &page.base_ref]
+            .into_iter()
+            .flatten()
+            .any(|r| !r.valid())
+        {
             return None;
         }
         let mut seen = std::collections::HashSet::new();
@@ -374,6 +389,11 @@ impl History {
                 || commit.subject.len() > 4000
                 || commit.author.len() > 800
                 || commit.message.len() > 80000
+                || commit.references.len() > 50
+                || commit
+                    .references
+                    .iter()
+                    .any(|r| !r.valid() || r.revision != commit.id)
             {
                 return None;
             }

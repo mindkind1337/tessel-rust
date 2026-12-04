@@ -95,6 +95,9 @@ impl SharePanel {
                         );
                     }
                     if let Some(history) = &view.history {
+                        if let Some(current) = &history.current_ref {
+                            ui.label(format!("HEAD · {}", current.label(french)));
+                        }
                         if history.items.is_empty() {
                             ui.label(if french {
                                 "Aucun commit."
@@ -105,6 +108,26 @@ impl SharePanel {
                         for commit in &history.items {
                             let selected =
                                 view.selected_commit.as_deref() == Some(commit.id.as_str());
+                            let refs = history.display_refs(commit);
+                            if !refs.is_empty() {
+                                ui.horizontal_wrapped(|ui| {
+                                    for reference in refs.iter().take(if selected { 50 } else { 2 })
+                                    {
+                                        ui.label(
+                                            egui::RichText::new(reference.label(french)).small(),
+                                        );
+                                    }
+                                    if !selected && refs.len() > 2 {
+                                        ui.label(format!("+{}", refs.len() - 2)).on_hover_text(
+                                            refs.iter()
+                                                .skip(2)
+                                                .map(|r| r.label(french))
+                                                .collect::<Vec<_>>()
+                                                .join("\n"),
+                                        );
+                                    }
+                                });
+                            }
                             if ui
                                 .selectable_label(
                                     selected,

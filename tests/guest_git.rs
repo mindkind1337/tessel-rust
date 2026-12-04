@@ -248,6 +248,82 @@ fn hidden_and_partial_status_remain_explicit() {
 fn history_reply(id: &str, limit: u16) -> Value {
     json!({"items":[{"id":id,"subject":"Fixture","author":"Author","message":"Body","timestamp":1}],"hasMore":false,"limit":limit})
 }
+fn history_ref(id: &str, name: &str, category: &str) -> Value {
+    let prefix = match category {
+        "branches" => "refs/heads/",
+        "tags" => "refs/tags/",
+        _ => "refs/remotes/",
+    };
+    json!({"id":format!("{prefix}{name}"),"name":name,"category":category,"revision":id})
+}
+fn read_history(page: Value) -> Snapshot {
+    let mut c = Controller::default();
+    c.bind(Some(scope(1)), false);
+    start(&mut c, scope(1), Action::History(50))
+        .send(Ok(page))
+        .unwrap();
+    c.poll(Instant::now());
+    c.snapshot()
+}
+#[test]
+fn guest_history_refs_preserve_base_and_ambiguous_remotes_and_prioritize_current() {
+    let id = "ab".repeat(20);
+    let mut page = history_reply(&id, 50);
+    let branch = history_ref(&id, "main", "branches");
+    let remote = history_ref(&id, "origin/main", "remote branches");
+    let tag = history_ref(&id, "v1", "tags");
+    page["currentRef"] = branch.clone();
+    page["remoteRef"] = remote.clone();
+    page["items"][0]["references"] = json!([tag, remote, branch]);
+    let view = read_history(page.clone());
+    let history = view.history.unwrap();
+    let refs = history.display_refs(&history.items[0]);
+    assert_eq!(
+        refs.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+        ["main", "v1"]
+    );
+    assert_eq!(refs[0].label(true), "Branche: main");
+    page["baseRef"] = page["remoteRef"].clone();
+    let history = read_history(page.clone()).history.unwrap();
+    assert_eq!(history.display_refs(&history.items[0]).len(), 3);
+    page["baseRef"] = Value::Null;
+    page["items"][0]["references"]
+        .as_array_mut()
+        .unwrap()
+        .push(history_ref(&id, "other/main", "remote branches"));
+    let history = read_history(page.clone()).history.unwrap();
+    assert_eq!(history.display_refs(&history.items[0]).len(), 4);
+    page["items"][0]["references"] = json!([
+        history_ref(&id, "feature/test", "branches"),
+        history_ref(&id, "origin/feature/test", "remote branches")
+    ]);
+    let history = read_history(page).history.unwrap();
+    assert_eq!(history.display_refs(&history.items[0]).len(), 2);
+}
+#[test]
+fn guest_history_refs_reject_spoofed_revision_category_and_unbounded_lists() {
+    let id = "ab".repeat(20);
+    let valid = history_ref(&id, "main", "branches");
+    for (key, value) in [
+        ("revision", json!("cd".repeat(20))),
+        ("category", json!("unknown")),
+        ("name", json!("spoof")),
+        ("id", json!("refs/heads/a\nb")),
+    ] {
+        let mut reference = valid.clone();
+        reference[key] = value;
+        let mut page = history_reply(&id, 50);
+        page["items"][0]["references"] = json!([reference]);
+        assert_eq!(read_history(page).notice, Some(Notice::Invalid));
+    }
+    let mut page = history_reply(&id, 50);
+    page["items"][0]["references"] = json!(vec![valid; 51]);
+    assert_eq!(read_history(page).notice, Some(Notice::Invalid));
+    let mut page = history_reply(&id, 50);
+    page["currentRef"] = json!({"id":id,"revision":id,"name":&id[..7],"category":"commits"});
+    assert!(read_history(page).history.is_some());
+    assert!(read_history(history_reply(&id, 50)).history.is_some());
+}
 #[test]
 fn guest_history_keeps_selection_and_rejects_malformed_refresh() {
     let mut c = Controller::default();

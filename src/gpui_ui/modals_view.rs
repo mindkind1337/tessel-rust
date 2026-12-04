@@ -1376,6 +1376,10 @@ fn render_share_modal(
                             content.child(div().text_color(tokens.warn).child(notice.text(french)));
                     }
                     if let Some(history) = &git.history {
+                        if let Some(current) = &history.current_ref {
+                            content = content.child(div().text_color(tokens.text_dim)
+                                .child(format!("HEAD · {}", current.label(french))));
+                        }
                         if history.items.is_empty() {
                             content = content.child(if french {
                                 "Aucun commit."
@@ -1386,6 +1390,19 @@ fn render_share_modal(
                         for (index, commit) in history.items.iter().enumerate() {
                             let selected =
                                 git.selected_commit.as_deref() == Some(commit.id.as_str());
+                            let refs = history.display_refs(commit);
+                            if !refs.is_empty() {
+                                let mut badges = div().flex().flex_wrap().gap_1();
+                                for reference in refs.iter().take(if selected { 50 } else { 2 }) {
+                                    badges = badges.child(div().rounded_sm().px_1()
+                                        .bg(tokens.panel).text_color(tokens.text_dim)
+                                        .child(reference.label(french)));
+                                }
+                                if !selected && refs.len() > 2 {
+                                    badges = badges.child(format!("+{}", refs.len() - 2));
+                                }
+                                content = content.child(badges);
+                            }
                             content = content.child(modal_btn(
                                 format!("guest-history-commit-{index}"),
                                 format!("{}  {}", &commit.id[..7], commit.subject),

@@ -416,3 +416,5 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 The GPUI SessionHistory icon follows the Tabler category glyph in Tessel’s AgentSessionHistoryIcon.vue, adapted from Orca (MIT, Copyright 2026 Lovecast Inc.).
+
+Guest history reference ordering and remote-tracking deduplication in `src/guest_git_refs.rs` adapt `src/shared/gitHistoryGraph.js` from Tessel, derived from Orca (MIT, Copyright (c) 2026 Lovecast Inc.), under the existing license above.

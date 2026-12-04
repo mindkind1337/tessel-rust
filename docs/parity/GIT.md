@@ -114,3 +114,7 @@ A file click opens its loaded comparison directly in the workspace. Navigation i
 ### Guest split comparison (b657)
 
 Both renderers can switch a guest comparison workspace tab between unified and side-by-side layouts. One bounded diff calculation produces the patch and aligned operation spans; source text is indexed using the same CR/LF tokenization as the diff engine. Only visible rows are rendered. The split layout includes line numbers, blank counterpart rows, changed-line colors and common vertical scrolling. Identical text remains readable on both sides. Layout choice is saved with local editor preferences and restored on startup; exact Monaco visual/interaction parity remains pending.
+
+### Guest history references (b658)
+
+Both guest renderers now consume host reference metadata: current HEAD identity, per-commit branch/remote/tag labels, two collapsed labels and all labels on selection. The client validates category, namespace, revision and bounded counts. Vue reference priority and conservative remote-tracking deduplication are preserved, including ambiguous remote names and an explicit base. Graph lanes, exact badge styling/tooltips and full runtime visual comparison remain open.
