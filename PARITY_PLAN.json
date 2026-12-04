@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "6e7bcd6",
+  "last_verified_rust_commit": "fad08e9",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Les conversations locales et les terminaux des projets locaux ou SSH ouvrent les commits vérifiés. Live Share, terminal flottant, infobulles et comparaison visuelle restent ouverts."
+    "status": "Les liens locaux et SSH se résolvent au survol ou au clic. Live Share, terminal flottant, infobulles et comparaison visuelle restent ouverts."
   },
   "reports": [
     {
@@ -609,6 +609,13 @@
       "completed": "Raccorder les liens de commit des terminaux de projet SSH à leur connexion et dossier distant. Conserver la sélection lors de l’arrivée du journal et révéler le commit si sa position change.",
       "validation": "Dix-sept tests Rust réussis : onze tests des liens, cinq régressions de l’historique et un test OpenSSH authentifié réel avec clé d’hôte vérifiée et deux dépôts temporaires. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.",
       "remaining": "Conversations natives SSH, liens Live Share et du terminal flottant, infobulles, résolution au survol, références partiellement visibles et comparaison visuelle complète. P11-14 reste en cours."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b647",
+      "completed": "Résoudre les liens de commit au survol ou au clic dans les deux interfaces, sans requête Git au simple affichage. Regrouper les demandes et conserver les clics différés avec contrôle du volet et de sa connexion.",
+      "validation": "Seize tests ciblés réussis : treize tests des liens et trois tests de citations de fichiers. Rendu sans requête, file bornée et dédupliquée, survol natif, clic et copie différés, refus après changement de connexion. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.",
+      "remaining": "Liens Live Share, terminal flottant et autres surfaces, infobulles, délai distinct après une erreur de transport, références partiellement visibles et comparaison visuelle complète. P11-14 reste en cours."
     }
   ],
   "domains": [

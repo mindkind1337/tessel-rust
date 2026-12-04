@@ -601,37 +601,50 @@ fn render_vt_surface(
                 .enumerate()
                 .filter(|(_, p)| usize::from(p.row) == row_idx)
             {
-                let Some(full) = snap.commit_links.hashes.get(&part.hash) else {
-                    continue;
-                };
-                let (repo, short, full) = (repo.clone(), part.hash.clone(), full.clone());
+                let known = snap.commit_links.hashes.contains_key(&part.hash);
+                let (hover_repo, hover_short) = (repo.clone(), part.hash.clone());
+                let (repo, short) = (repo.clone(), part.hash.clone());
                 row = row.child(
                     div()
                         .id(("terminal-commit", index))
-                        .debug_selector(move || format!("terminal-commit-{index}"))
+                        .debug_selector(move || {
+                            format!(
+                                "terminal-{}-{index}",
+                                if known { "commit" } else { "candidate" }
+                            )
+                        })
                         .absolute()
                         .left(px(f32::from(part.start) * cell.width))
                         .top(px(0.0))
                         .w(px(f32::from(part.end - part.start) * cell.width))
                         .h(px(cell.height))
-                        .border_b_1()
-                        .border_color(tokens.accent)
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |root, _, window, cx| {
-                            cx.stop_propagation();
-                            if window.modifiers().control {
-                                cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
-                            } else {
+                        .when(known, |el| {
+                            el.border_b_1().border_color(tokens.accent).cursor_pointer()
+                        })
+                        .on_hover(cx.listener(move |root, hovered: &bool, _, cx| {
+                            if *hovered && !known {
                                 root.dispatch(
-                                    GpuiAction::FocusChatCommit(
+                                    GpuiAction::ResolvePaneCommit(
                                         sid,
-                                        repo.clone(),
-                                        short.clone(),
-                                        full.clone(),
+                                        hover_repo.clone(),
+                                        hover_short.clone(),
+                                        None,
                                     ),
                                     cx,
                                 );
                             }
+                        }))
+                        .on_click(cx.listener(move |root, _, window, cx| {
+                            cx.stop_propagation();
+                            root.dispatch(
+                                GpuiAction::ResolvePaneCommit(
+                                    sid,
+                                    repo.clone(),
+                                    short.clone(),
+                                    Some(window.modifiers().control),
+                                ),
+                                cx,
+                            );
                         })),
                 );
             }

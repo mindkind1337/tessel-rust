@@ -20,6 +20,11 @@ pub(crate) struct Citations {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Target {
     File(FileLink),
+    ResolveCommit {
+        root: crate::commit_links::Root,
+        short: String,
+        activate: Option<bool>,
+    },
     Commit {
         root: crate::commit_links::Root,
         short: String,
@@ -46,24 +51,28 @@ pub(crate) fn prose_links(
         );
     }
     if let Some(root) = root
-        && !hashes.is_empty()
         && copyable(role, source)
     {
         for span in crate::commit_links::candidates(text) {
             let hash = &text[span.clone()];
-            if let Some(full) = hashes.get(hash)
-                && !actions
-                    .iter()
-                    .any(|(r, _)| r.start < span.end && span.start < r.end)
+            if !actions
+                .iter()
+                .any(|(r, _)| r.start < span.end && span.start < r.end)
             {
-                actions.push((
-                    span,
+                let target = if let Some(full) = hashes.get(hash) {
                     Target::Commit {
-                        root: root.to_owned(),
+                        root: root.clone(),
                         short: hash.into(),
                         full: full.clone(),
-                    },
-                ));
+                    }
+                } else {
+                    Target::ResolveCommit {
+                        root: root.clone(),
+                        short: hash.into(),
+                        activate: None,
+                    }
+                };
+                actions.push((span, target));
             }
         }
         actions.sort_by_key(|(r, _)| r.start);
@@ -195,14 +204,27 @@ fn show_prose(
                 if end < range.start {
                     ui.label(&text[end..range.start]);
                 }
-                if ui.link(&text[range.clone()]).clicked() {
-                    if let Target::Commit { full, .. } = &target
-                        && ui.input(|i| i.modifiers.ctrl)
-                    {
-                        ui.ctx().copy_text(full.clone());
-                    } else {
-                        *clicked = Some(target);
+                if let Target::ResolveCommit { root, short, .. } = &target {
+                    let response = ui.add(
+                        eframe::egui::Label::new(&text[range.clone()])
+                            .sense(eframe::egui::Sense::click()),
+                    );
+                    if response.hovered() || response.clicked() {
+                        *clicked = Some(Target::ResolveCommit {
+                            root: root.clone(),
+                            short: short.clone(),
+                            activate: response.clicked().then(|| ui.input(|i| i.modifiers.ctrl)),
+                        });
                     }
+                } else if ui.link(&text[range.clone()]).clicked() {
+                    *clicked = Some(match target {
+                        Target::Commit { root, short, .. } => Target::ResolveCommit {
+                            root,
+                            short,
+                            activate: Some(ui.input(|i| i.modifiers.ctrl)),
+                        },
+                        target => target,
+                    });
                 }
                 end = range.end;
             }

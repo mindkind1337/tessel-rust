@@ -1,6 +1,6 @@
 use crate::side_panels_model::CommitNode;
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, VecDeque},
     ops::Range,
     path::{Path, PathBuf},
     sync::{LazyLock, mpsc},
@@ -160,9 +160,18 @@ pub(crate) fn parse_commit(text: &str, hash: &str) -> Option<CommitNode> {
     })
 }
 
+pub struct Activation {
+    pub pane: u64,
+    pub root: Root,
+    pub hash: String,
+    pub copy: bool,
+    pub started: Instant,
+}
+
 type Key = (Root, String);
 #[derive(Default)]
 pub struct Cache {
+    queue: VecDeque<Key>,
     pending: HashMap<Key, mpsc::Receiver<Option<CommitNode>>>,
     entries: HashMap<Key, (Instant, Option<CommitNode>)>,
 }
@@ -195,24 +204,53 @@ impl Cache {
             changed = true;
             false
         });
+        self.start_requests();
         changed
     }
 
-    pub fn scan(&mut self, root: &Root, text: &str, out: &mut BTreeMap<String, String>) {
+    /// Reading a snapshot must never initiate a Git or SSH operation.
+    pub fn scan(&self, root: &Root, text: &str, out: &mut BTreeMap<String, String>) {
         for range in candidates(text) {
             let hash = &text[range];
-            let key = (root.to_owned(), hash.to_owned());
-            if let Some((at, node)) = self.entries.get(&key)
-                && (node.is_some() || at.elapsed() < Duration::from_secs(60))
-            {
-                if let Some(node) = node {
-                    out.insert(hash.into(), node.hash.clone());
-                }
-                continue;
+            if let Some(node) = self.resolved(root, hash) {
+                out.insert(hash.into(), node.hash.clone());
             }
-            if self.pending.len() >= 4 || self.pending.contains_key(&key) {
-                continue;
-            }
+        }
+    }
+
+    pub fn resolved(&self, root: &Root, hash: &str) -> Option<&CommitNode> {
+        self.entries.get(&(root.clone(), hash.into()))?.1.as_ref()
+    }
+
+    pub fn settled(&self, root: &Root, hash: &str) -> bool {
+        self.entries
+            .get(&(root.clone(), hash.into()))
+            .is_some_and(|(at, node)| node.is_some() || at.elapsed() < Duration::from_secs(60))
+    }
+
+    pub fn request(&mut self, root: &Root, hash: &str) -> bool {
+        let spans = candidates(hash);
+        if !matches!(spans.as_slice(), [range] if range.start == 0 && range.end == hash.len()) {
+            return false;
+        }
+        let key = (root.clone(), hash.into());
+        if self.settled(root, hash) || self.pending.contains_key(&key) || self.queue.contains(&key)
+        {
+            return true;
+        }
+        if self.queue.len() >= 64 {
+            return false;
+        }
+        self.queue.push_back(key);
+        self.start_requests();
+        true
+    }
+
+    fn start_requests(&mut self) {
+        while self.pending.len() < 4 {
+            let Some(key) = self.queue.pop_front() else {
+                break;
+            };
             let (tx, rx) = mpsc::channel();
             self.pending.insert(key.clone(), rx);
             std::thread::spawn(move || {
@@ -241,6 +279,50 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn commit_links_hover_queue_coalesces_and_stays_bounded() {
+        let root = Root::Local(std::env::temp_dir());
+        let mut cache = Cache::default();
+        let mut senders = Vec::new();
+        for n in 0..4 {
+            let (tx, rx) = mpsc::channel();
+            senders.push(tx);
+            cache
+                .pending
+                .insert((root.clone(), format!("def{n:04x}")), rx);
+        }
+        for n in 0..64 {
+            let hash = format!("abc{n:04x}");
+            assert!(cache.request(&root, &hash));
+            assert!(cache.request(&root, &hash));
+        }
+        assert_eq!(cache.queue.len(), 64);
+        assert_eq!(cache.pending.len(), 4);
+        assert!(!cache.request(&root, "abc1234"));
+        assert!(!cache.request(&root, "HEAD;id"));
+    }
+
+    #[test]
+    fn commit_links_snapshot_scans_never_start_git_or_ssh() {
+        let cache = Cache::default();
+        for root in [
+            Root::Local(std::env::temp_dir()),
+            Root::Ssh {
+                host: Box::new(crate::workspace::Host {
+                    alias: "fixture.invalid".into(),
+                    ..Default::default()
+                }),
+                path: "/repo".into(),
+            },
+        ] {
+            let mut found = BTreeMap::new();
+            cache.scan(&root, "abc1234 def5678", &mut found);
+            assert!(found.is_empty());
+            assert!(cache.pending.is_empty());
+            assert!(cache.queue.is_empty());
+        }
+    }
+
     #[test]
     fn git_commit_links_match_reference_words_ranges_and_unicode_offsets() {
         for text in [

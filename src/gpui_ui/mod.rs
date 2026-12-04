@@ -525,6 +525,9 @@ impl TesselGpuiRoot {
         explorer_input::flush(self, cx);
         scm_input::flush(self, cx);
         let changed = self.app.poll_for_gpui();
+        if let Some(text) = self.app.gpui_take_copied_clipboard() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
         #[cfg(windows)]
         let changed = self.app.poll_html_page() || changed;
         changed

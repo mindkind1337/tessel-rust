@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Raccorder les liens de commit des terminaux de projet SSH à leur connexion et dossier distant. Conserver la sélection lors de l’arrivée du journal et révéler le commit si sa position change.
+Résoudre les liens de commit au survol ou au clic dans les deux interfaces, sans requête Git au simple affichage. Regrouper les demandes et conserver les clics différés avec contrôle du volet et de sa connexion.
 
-Dix-sept tests Rust réussis : onze tests des liens, cinq régressions de l’historique et un test OpenSSH authentifié réel avec clé d’hôte vérifiée et deux dépôts temporaires. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.
+Seize tests ciblés réussis : treize tests des liens et trois tests de citations de fichiers. Rendu sans requête, file bornée et dédupliquée, survol natif, clic et copie différés, refus après changement de connexion. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.
 
 ## Travail ouvert
 

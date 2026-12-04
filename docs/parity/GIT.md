@@ -61,6 +61,8 @@ Validation : huit tests Rust ciblés, dont les clics GPUI et Compatibility, Ctrl
 
 Les terminaux appartenant à un projet SSH enregistré résolvent les hashes via la connexion de ce projet. Le cache sépare la connexion et le dossier distant des chemins locaux. La sélection d’un commit hors liste reste présente après réception du journal ; si sa position change, les deux interfaces le révèlent à nouveau. Un profil modifié ou supprimé ne peut pas réutiliser le lien de l’ancienne connexion. Les conversations natives SSH, les terminaux SSH sans projet distant, Live Share et le terminal flottant restent hors de cette livraison.
 
-La référence Vue déclenche la résolution au survol ou au clic. Rust interroge encore les références visibles en arrière-plan, avec quatre requêtes simultanées au maximum ; cet écart reste à fermer avant la certification P11-14.
+Comme dans Vue, les interfaces Rust déclenchent maintenant la résolution au survol ou au clic. La lecture du cache pendant le rendu reste sans requête Git. Les demandes identiques sont regroupées ; quatre requêtes peuvent être actives et la file est bornée à 64 références. Un clic en attente est appliqué après résolution, sauf si le volet ou sa connexion ne correspondent plus.
 
 Validation du lot SSH : onze tests de liens, cinq régressions de l’historique et un test OpenSSH réel passent. Ce dernier utilise une clé d’hôte vérifiée et deux dépôts temporaires, résout un commit hors HEAD, puis relit ses fichiers et son patch. Le clic GPUI et la conservation de la sélection après arrivée du journal sont également testés.
+
+Validation de la résolution au survol : treize tests de liens et trois tests de citations de fichiers passent. Les contrôles couvrent le rendu sans requête, la file bornée et dédupliquée, le survol du terminal, le clic différé du chat, la copie différée et le refus après changement de connexion.

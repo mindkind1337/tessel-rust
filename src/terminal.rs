@@ -1965,9 +1965,7 @@ impl Terminal {
             && let Some(root) = &self.commit_links.root
         {
             for part in &current_commit_segments {
-                let Some(full) = self.commit_links.hashes.get(&part.hash) else {
-                    continue;
-                };
+                let full = self.commit_links.hashes.get(&part.hash);
                 let hit = egui::Rect::from_min_max(
                     rect.min
                         + egui::vec2(
@@ -1983,10 +1981,23 @@ impl Terminal {
                 if response.hovered()
                     && ui.input(|i| i.pointer.hover_pos().is_some_and(|p| hit.contains(p)))
                 {
+                    let Some(full) = full else {
+                        self.clicked_commit = Some(crate::chat::citations::Target::ResolveCommit {
+                            root: root.clone(),
+                            short: part.hash.clone(),
+                            activate: response.clicked().then(|| ui.input(|i| i.modifiers.ctrl)),
+                        });
+                        continue;
+                    };
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     if response.clicked() {
                         if ui.input(|i| i.modifiers.ctrl) {
-                            ui.ctx().copy_text(full.clone());
+                            self.clicked_commit =
+                                Some(crate::chat::citations::Target::ResolveCommit {
+                                    root: root.clone(),
+                                    short: part.hash.clone(),
+                                    activate: Some(true),
+                                });
                         } else {
                             self.clicked_commit = Some(crate::chat::citations::Target::Commit {
                                 root: root.clone(),
@@ -2899,17 +2910,40 @@ mod tests {
         assert!(
             matches!(terminal.take_commit_click(), Some(crate::chat::citations::Target::Commit { short, .. }) if short == "abc1234")
         );
-        let output = render(
+        let _output = render(
             &mut terminal,
             click(egui::Modifiers::CTRL),
             egui::Modifiers::CTRL,
         );
-        assert!(terminal.take_commit_click().is_none());
-        assert!(
-            output.platform_output.commands.iter().any(
-                |c| matches!(c, egui::OutputCommand::CopyText(t) if t.starts_with("abc1234f"))
-            )
+        assert!(matches!(
+            terminal.take_commit_click(),
+            Some(crate::chat::citations::Target::ResolveCommit {
+                activate: Some(true),
+                ..
+            })
+        ));
+        terminal.commit_links.hashes.clear();
+        let _ = render(
+            &mut terminal,
+            vec![egui::Event::PointerMoved(pos)],
+            egui::Modifiers::NONE,
         );
+        assert!(matches!(
+            terminal.take_commit_click(),
+            Some(crate::chat::citations::Target::ResolveCommit { activate: None, .. })
+        ));
+        let _ = render(
+            &mut terminal,
+            click(egui::Modifiers::NONE),
+            egui::Modifiers::NONE,
+        );
+        assert!(matches!(
+            terminal.take_commit_click(),
+            Some(crate::chat::citations::Target::ResolveCommit {
+                activate: Some(false),
+                ..
+            })
+        ));
         assert!(input.try_recv().is_err());
     }
 

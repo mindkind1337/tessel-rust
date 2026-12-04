@@ -137,41 +137,62 @@ fn render_reply_prose(
         .text_color(tokens.text)
         .child(if let Some((text, actions)) = links {
             let (ranges, targets): (Vec<_>, Vec<_>) = actions.into_iter().unzip();
-            let styled =
-                gpui::StyledText::new(text).with_highlights(ranges.iter().cloned().map(|range| {
-                    (
-                        range,
-                        gpui::HighlightStyle {
-                            color: Some(gpui::rgb_to_hsla(tokens.accent)),
-                            ..Default::default()
-                        },
-                    )
-                }));
+            let styled = gpui::StyledText::new(text).with_highlights(
+                ranges
+                    .iter()
+                    .cloned()
+                    .zip(&targets)
+                    .filter(|(_, t)| {
+                        !matches!(t, crate::chat::citations::Target::ResolveCommit { .. })
+                    })
+                    .map(|(range, _)| {
+                        (
+                            range,
+                            gpui::HighlightStyle {
+                                color: Some(gpui::rgb_to_hsla(tokens.accent)),
+                                ..Default::default()
+                            },
+                        )
+                    }),
+            );
             let owner = cx.weak_entity();
+            let hover_owner = owner.clone();
+            let hover_ranges = ranges.clone();
+            let hover_targets = targets.clone();
             gpui::InteractiveText::new(("chat-citation", idx), styled)
+                .on_hover(move |index, _, _, cx| {
+                    if let Some(index) = index
+                        && let Some(n) = hover_ranges.iter().position(|r| r.contains(&index))
+                        && let crate::chat::citations::Target::ResolveCommit { root, short, .. } =
+                            &hover_targets[n]
+                    {
+                        let action = GpuiAction::ResolvePaneCommit(
+                            pane_id,
+                            root.clone(),
+                            short.clone(),
+                            None,
+                        );
+                        let _ = hover_owner.update(cx, |root, cx| root.dispatch(action, cx));
+                    }
+                })
                 .on_click(ranges, move |index, window, cx| {
                     cx.stop_propagation();
                     let target = &targets[index];
-                    if let crate::chat::citations::Target::Commit { full, .. } = target
-                        && window.modifiers().control
-                    {
-                        cx.write_to_clipboard(ClipboardItem::new_string(full.clone()));
-                    } else {
-                        let action = match target {
-                            crate::chat::citations::Target::File(path) => {
-                                GpuiAction::OpenChatCitation(pane_id, path.clone())
-                            }
-                            crate::chat::citations::Target::Commit { root, short, full } => {
-                                GpuiAction::FocusChatCommit(
-                                    pane_id,
-                                    root.clone(),
-                                    short.clone(),
-                                    full.clone(),
-                                )
-                            }
-                        };
-                        let _ = owner.update(cx, |root, cx| root.dispatch(action, cx));
-                    }
+                    let action = match target {
+                        crate::chat::citations::Target::File(path) => {
+                            GpuiAction::OpenChatCitation(pane_id, path.clone())
+                        }
+                        crate::chat::citations::Target::Commit { root, short, .. }
+                        | crate::chat::citations::Target::ResolveCommit { root, short, .. } => {
+                            GpuiAction::ResolvePaneCommit(
+                                pane_id,
+                                root.clone(),
+                                short.clone(),
+                                Some(window.modifiers().control),
+                            )
+                        }
+                    };
+                    let _ = owner.update(cx, |root, cx| root.dispatch(action, cx));
                 })
                 .into_any_element()
         } else {

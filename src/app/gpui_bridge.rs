@@ -1072,6 +1072,7 @@ pub(crate) enum GpuiAction {
     },
     // Document / Diff / Rich Preview actions
     FocusChatCommit(u64, crate::commit_links::Root, String, String),
+    ResolvePaneCommit(u64, crate::commit_links::Root, String, Option<bool>),
     OpenChatCitation(u64, crate::chat::citations::FileLink),
     OpenDocumentPath(PathBuf),
     ResolveDiskConflict(u64, std::sync::Arc<str>, crate::files::ConflictAction),
@@ -2099,6 +2100,7 @@ impl Tessel {
             past_sessions_cache: Vec::new(),
             scm_commits_cache: Default::default(),
             commit_links: Default::default(),
+            commit_activation: None,
             history_checkout: None,
             scm_commits_project: None,
             remote_history: Default::default(),
@@ -7007,6 +7009,9 @@ impl Tessel {
                 }) {
                     c.gpui_submit_questions(skip);
                 }
+            }
+            GpuiAction::ResolvePaneCommit(pane, root, short, activate) => {
+                self.request_commit(pane, root, short, activate)
             }
             GpuiAction::FocusChatCommit(pane, root, short, full) => {
                 self.focus_chat_commit(pane, root, short, full)

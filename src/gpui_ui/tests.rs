@@ -2684,6 +2684,28 @@ fn git_commit_links_click_in_claude_chat_opens_history(test: &mut gpui::TestAppC
     visual.simulate_mouse_move(point, None, Default::default());
     visual.simulate_click(point, Default::default());
     cx.run_until_parked();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    loop {
+        let done = view
+            .update(cx, |root, _, cx| {
+                root.poll_backend(cx);
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .commits
+                    .selected
+                    .is_some()
+            })
+            .unwrap();
+        if done {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "deferred commit click never completed"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
     view.update(cx, |root, _, _| {
         let panel = root.app.gpui_snapshot(960., 640., 4.).side_panels;
         assert_eq!(panel.commits.selected.as_deref(), Some(hash.as_str()));
@@ -2761,6 +2783,9 @@ fn check_terminal_commit_click(test: &mut gpui::TestAppContext, remote: bool) {
         .unwrap();
         cx.refresh().unwrap();
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        if let Some(bounds) = visual.debug_bounds("terminal-candidate-0") {
+            visual.simulate_mouse_move(bounds.center(), None, Default::default());
+        }
         if let Some(bounds) = visual.debug_bounds("terminal-commit-0") {
             break gpui::point(bounds.origin.x + gpui::px(5.), bounds.center().y);
         }

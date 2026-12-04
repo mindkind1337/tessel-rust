@@ -940,6 +940,7 @@ pub struct Tessel {
     past_sessions_cache: Vec<crate::side_panels_model::SessionHistoryEntry>,
     scm_commits_cache: crate::side_panels_model::CommitHistoryPage,
     commit_links: crate::commit_links::Cache,
+    commit_activation: Option<crate::commit_links::Activation>,
     history_checkout: Option<PathBuf>,
     scm_commits_project: Option<u64>,
     remote_history: crate::remote::project_history::Worker,
@@ -1225,6 +1226,7 @@ impl Tessel {
             past_sessions_cache: Vec::new(),
             scm_commits_cache: Default::default(),
             commit_links: Default::default(),
+            commit_activation: None,
             history_checkout: None,
             scm_commits_project: None,
             remote_history: Default::default(),
@@ -2791,6 +2793,7 @@ impl Tessel {
     fn poll(&mut self) -> bool {
         let mut native_changed = self.share.poll_guest_requests();
         native_changed |= self.commit_links.poll();
+        native_changed |= self.poll_commit_activation();
         native_changed |= self.dialogs_toolbar_ui.poll_ssh_listing();
         if self.view == View::GuestFiles
             && (self.share.workspace_tabs().is_empty()
@@ -8531,9 +8534,14 @@ impl Tessel {
         }
         if let Some((pane, path)) = chat_citation {
             match path {
+                crate::chat::citations::Target::ResolveCommit {
+                    root,
+                    short,
+                    activate,
+                } => self.request_commit(pane, root, short, activate),
                 crate::chat::citations::Target::File(link) => self.open_chat_citation(pane, &link),
-                crate::chat::citations::Target::Commit { root, short, full } => {
-                    self.focus_chat_commit(pane, root, short, full)
+                crate::chat::citations::Target::Commit { root, short, .. } => {
+                    self.request_commit(pane, root, short, Some(false));
                 }
             }
         }
@@ -14329,6 +14337,67 @@ impl Tessel {
         }
     }
 
+    fn request_commit(
+        &mut self,
+        pane: u64,
+        root: crate::commit_links::Root,
+        hash: String,
+        activate: Option<bool>,
+    ) {
+        if self
+            .sessions
+            .iter()
+            .find(|s| s.id == pane)
+            .and_then(|s| s.commit_root(&self.state))
+            .as_ref()
+            != Some(&root)
+        {
+            return;
+        }
+        if self.commit_links.request(&root, &hash)
+            && let Some(copy) = activate
+        {
+            self.commit_activation = Some(crate::commit_links::Activation {
+                pane,
+                root,
+                hash,
+                copy,
+                started: std::time::Instant::now(),
+            });
+            self.poll_commit_activation();
+        }
+    }
+
+    fn poll_commit_activation(&mut self) -> bool {
+        let Some(action) = self.commit_activation.take() else {
+            return false;
+        };
+        if action.started.elapsed() > std::time::Duration::from_secs(30)
+            || self
+                .sessions
+                .iter()
+                .find(|s| s.id == action.pane)
+                .and_then(|s| s.commit_root(&self.state))
+                .as_ref()
+                != Some(&action.root)
+        {
+            return false;
+        }
+        if let Some(node) = self.commit_links.resolved(&action.root, &action.hash) {
+            let full = node.hash.clone();
+            if action.copy {
+                self.gpui_extra.copied_clipboard = Some(full);
+            } else {
+                self.focus_chat_commit(action.pane, action.root, action.hash, full);
+            }
+            return true;
+        }
+        if !self.commit_links.settled(&action.root, &action.hash) {
+            self.commit_activation = Some(action);
+        }
+        false
+    }
+
     fn focus_chat_commit(
         &mut self,
         pane: u64,
@@ -15960,6 +16029,9 @@ impl eframe::App for Tessel {
 
         self.native_hosts.poll();
         self.poll();
+        if let Some(text) = self.gpui_extra.copied_clipboard.take() {
+            ctx.copy_text(text);
+        }
         self.poll_floating(ctx);
         self.sync_live_share();
         #[cfg(windows)]
@@ -17941,7 +18013,17 @@ mod tests {
         app.scm_commits_cache
             .update_probe(vec![earlier, app.scm_commits_cache.rows[0].clone()]);
         assert_eq!(app.scm_commits_cache.focus_generation, generation + 1);
+        app.commit_activation = Some(crate::commit_links::Activation {
+            pane,
+            root: root.clone(),
+            hash: hash.clone(),
+            copy: true,
+            started: std::time::Instant::now(),
+        });
         app.state.hosts[0].alias = "different-server".into();
+        assert!(!app.poll_commit_activation());
+        assert!(app.commit_activation.is_none());
+        assert!(app.gpui_extra.copied_clipboard.is_none());
         app.scm_commits_cache.selected = None;
         app.focus_chat_commit(pane, root, hash.clone(), hash);
         assert!(app.scm_commits_cache.selected.is_none());
@@ -17993,8 +18075,20 @@ mod tests {
         chat.gpui_set_composer(text.clone());
         chat.gpui_send_message();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        app.request_commit(
+            pane,
+            app.sessions
+                .iter()
+                .find(|s| s.id == pane)
+                .unwrap()
+                .commit_root(&app.state)
+                .unwrap(),
+            short.into(),
+            Some(true),
+        );
         let confirmed = loop {
             app.commit_links.poll();
+            app.poll_commit_activation();
             let snapshot = app.gpui_snapshot(960., 640., 1.);
             let chat = snapshot
                 .tiles
@@ -18011,6 +18105,8 @@ mod tests {
             );
             std::thread::sleep(std::time::Duration::from_millis(15));
         };
+        assert_eq!(app.gpui_extra.copied_clipboard.take(), Some(id.clone()));
+        assert!(app.scm_commits_cache.selected.is_none());
         let (display, targets) = crate::chat::citations::prose_links(
             "You",
             &text,
@@ -18018,6 +18114,10 @@ mod tests {
             &confirmed.commit_hashes,
         )
         .unwrap();
+        let targets: Vec<_> = targets
+            .into_iter()
+            .filter(|(_, t)| matches!(t, crate::chat::citations::Target::Commit { .. }))
+            .collect();
         assert_eq!(targets.len(), 1);
         assert_eq!(&display[targets[0].0.clone()], short);
         let crate::chat::citations::Target::Commit {
