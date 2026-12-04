@@ -1171,14 +1171,26 @@ pub fn show_scm_history_section(
                         crate::git_history_graph::draw(ui, &row.graph);
                     }
 
-                    for r in row.node.refs.iter().take(2) {
-                        ui.label(
-                            RichText::new(format!("[{r}]"))
-                                .size(10.5_f32)
-                                .color(pal.accent),
-                        );
-                    }
-                    let subject_btn = ui.add(
+                    let badges_width: f32 = row
+                        .badges
+                        .iter()
+                        .take(2)
+                        .map(|badge| {
+                            ui.painter()
+                                .layout_no_wrap(
+                                    badge.name.clone(),
+                                    egui::FontId::proportional(10.0),
+                                    pal.text_dim,
+                                )
+                                .size()
+                                .x
+                                .min(114.0)
+                                + 18.0
+                        })
+                        .sum::<f32>()
+                        + if row.badges.len() > 2 { 32.0 } else { 0.0 };
+                    let subject_btn = ui.add_sized(
+                        egui::vec2((ui.available_width() - badges_width).max(16.0), 24.0),
                         egui::Button::new(RichText::new(&row.node.subject).size(12.0_f32).color(
                             if commits.selected.as_ref() == Some(&row.node.hash) {
                                 pal.accent
@@ -1198,14 +1210,63 @@ pub fn show_scm_history_section(
                     if subject_btn.on_hover_text(&row.node.message).clicked() {
                         out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
                     }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(
-                            RichText::new(&row.node.short_hash)
-                                .monospace()
-                                .size(10.5_f32)
-                                .color(pal.text_dim),
-                        );
-                    });
+                    for badge in row.badges.iter().take(2) {
+                        let color = badge
+                            .color
+                            .map(|c| {
+                                let n = c.rgb();
+                                egui::Color32::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
+                            })
+                            .unwrap_or(pal.text_dim);
+                        let border = if badge.color.is_some() {
+                            color
+                        } else {
+                            pal.border
+                        };
+                        egui::Frame::new()
+                            .stroke(egui::Stroke::new(1.0_f32, border))
+                            .corner_radius(egui::CornerRadius::same(255))
+                            .inner_margin(egui::Margin::symmetric(6, 2))
+                            .show(ui, |ui| {
+                                ui.set_max_width(114.0);
+                                if ui
+                                    .add(
+                                        egui::Label::new(
+                                            RichText::new(&badge.name).size(10.0).color(color),
+                                        )
+                                        .truncate()
+                                        .sense(Sense::click()),
+                                    )
+                                    .on_hover_text(badge.tooltip())
+                                    .clicked()
+                                {
+                                    out = Some(SidePanelsAction::ToggleExpandCommit(
+                                        row.node.hash.clone(),
+                                    ));
+                                }
+                            });
+                    }
+                    if row.badges.len() > 2 {
+                        let tip = row.badges[2..]
+                            .iter()
+                            .map(|b| b.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        if ui
+                            .add(
+                                egui::Label::new(
+                                    RichText::new(format!("+{}", row.badges.len() - 2))
+                                        .size(10.0)
+                                        .color(pal.text_dim),
+                                )
+                                .sense(Sense::click()),
+                            )
+                            .on_hover_text(tip)
+                            .clicked()
+                        {
+                            out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
+                        }
+                    }
                 });
 
                 if expanded {

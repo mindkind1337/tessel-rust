@@ -24,6 +24,11 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     std::fs::write(project.join("file.txt"), "second\n").unwrap();
     git(&["commit", "-am", "second"]);
     let head = git(&["rev-parse", "HEAD"]).trim().to_owned();
+    git(&[
+        "tag",
+        "release-with-a-very-long-name-to-check-badge-truncation",
+    ]);
+    git(&["branch", "other"]);
     std::fs::create_dir(project.join("subdir")).unwrap();
     // GPUI test selectors require static strings; these two allocations live only for this test process.
     let commit_id: &'static str = Box::leak(format!("scm-history-commit-{head}").into_boxed_str());
@@ -98,6 +103,17 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     };
     click(cx, "scm-history-toggle", 1);
     settle_history(cx);
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        for i in 0..2 {
+            let id: &'static str =
+                Box::leak(format!("scm-history-ref-{head}-{i}").into_boxed_str());
+            let bounds = visual.debug_bounds(id).unwrap();
+            assert!(f32::from(bounds.size.width) <= 128.5);
+        }
+        let more: &'static str = Box::leak(format!("scm-history-ref-more-{head}").into_boxed_str());
+        assert!(visual.debug_bounds(more).is_some());
+    }
     focus_is(cx, "gpui-scm-commits-toggle");
     click(cx, "scm-history-resize", 1);
     focus_is(cx, "scm-history-resize");

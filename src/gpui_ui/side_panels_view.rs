@@ -2692,12 +2692,9 @@ fn render_scm_commits_dock(
                         .text_size(px(11.0))
                         .text_color(tokens.text_strong)
                         .truncate()
-                        .child(SharedString::from(if row.node.refs.is_empty() {
-                            row.node.subject.clone()
-                        } else {
-                            format!("[{}] {}", row.node.refs.join(", "), row.node.subject)
-                        })),
-                ),
+                        .child(SharedString::from(row.node.subject.clone())),
+                )
+                .child(history_ref_badges(&row.badges, &hash, tokens)),
         );
 
         if expanded {
@@ -4452,4 +4449,84 @@ impl gpui::Render for TaskTimingTooltip {
             .whitespace_normal()
             .child(self.text.clone())
     }
+}
+
+fn history_ref_badges(
+    badges: &[crate::side_panels_model::history_refs::Badge],
+    hash: &str,
+    tokens: &GpuiThemeTokens,
+) -> AnyElement {
+    let mut refs = div().flex().flex_shrink_0().items_center().gap(px(4.0));
+    for (index, badge) in badges.iter().take(2).enumerate() {
+        let color = badge
+            .color
+            .map(|c| gpui::rgb(c.rgb()))
+            .unwrap_or(tokens.text_dim);
+        let border = badge
+            .color
+            .map(|c| gpui::rgb(c.rgb()))
+            .unwrap_or(tokens.border);
+        let tip = badge.tooltip();
+        let (bg, fg, tooltip_border) = (tokens.surface, tokens.text, tokens.border);
+        refs = refs.child(
+            div()
+                .id(SharedString::from(format!(
+                    "scm-history-ref-{hash}-{index}"
+                )))
+                .debug_selector({
+                    let id = format!("scm-history-ref-{hash}-{index}");
+                    move || id.clone()
+                })
+                .max_w(px(128.0))
+                .px(px(6.0))
+                .py(px(2.0))
+                .rounded(px(999.0))
+                .border_1()
+                .border_color(border)
+                .bg(tokens.surface)
+                .text_size(px(10.0))
+                .text_color(color)
+                .truncate()
+                .tooltip(move |_, cx| {
+                    cx.new(|_| super::chrome::ToolbarTooltip {
+                        text: tip.clone().into(),
+                        bg,
+                        fg,
+                        border: tooltip_border,
+                    })
+                    .into()
+                })
+                .child(SharedString::from(badge.name.clone())),
+        );
+    }
+    if badges.len() > 2 {
+        let tip = badges[2..]
+            .iter()
+            .map(|b| b.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
+        refs = refs.child(
+            div()
+                .id(SharedString::from(format!("scm-history-ref-more-{hash}")))
+                .debug_selector({
+                    let id = format!("scm-history-ref-more-{hash}");
+                    move || id.clone()
+                })
+                .flex_shrink_0()
+                .text_size(px(10.0))
+                .text_color(tokens.text_dim)
+                .tooltip(move |_, cx| {
+                    cx.new(|_| super::chrome::ToolbarTooltip {
+                        text: tip.clone().into(),
+                        bg,
+                        fg,
+                        border,
+                    })
+                    .into()
+                })
+                .child(format!("+{}", badges.len() - 2)),
+        );
+    }
+    refs.into_any_element()
 }

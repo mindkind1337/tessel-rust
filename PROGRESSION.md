@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Local history files now preserve literal NUL-framed names, rename sources and line counts, use first-parent ranges for merges and handle initial/empty commits. Local diffs use both rename paths with external diff/textconv disabled; project subfolders open documents at their real repository paths. Partial/inconsistent records fail explicitly.
+Local/SSH history retains typed branch/tag identities and renders two bounded colored badges with full-name/category tooltips and a +N overflow indicator. Vue tracking-alias deduplication preserves comparison bases, ambiguous nested names and multiple remotes.
 
-15 focused Rust tests passed: real-Git file/diff cases and malformed NUL records; native subfolder history flow with document-path/statistics assertions; local/remote/guest routing and commit-link regressions. Two dedicated real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.
+70 selected history tests pass (59 native/application tests, 11 integration/UI tests), including badge bounds, hidden counts, click expansion and native history navigation. One real-SSH case remains ignored. Vue deduplication outputs were checked directly from the pinned source. Formatting, diff checks and three report-accounting tests pass. Strict all-target/all-feature Clippy passes after an equivalent question-mark simplification.
 
 ## Travail ouvert
 
@@ -42,7 +42,6 @@ Local history files now preserve literal NUL-framed names, rename sources and li
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-120-214160 | Aligner les badges de références Git, leur troncature et leurs survols détaillés sur ScmHistoryPanel Vue, puis comparer le rendu | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -89,6 +88,7 @@ Local history files now preserve literal NUL-framed names, rename sources and li
 | task-18-961268 | Aligner les icônes et accents des agents sur les cartes, puis vérifier la présentation native et les métadonnées invitées | En revue |
 | task-39-835876 | Nouvelle tâche : traiter TASK_COMPLETE et envoyer la demande de revue à l’agent choisi | En revue |
 | task-1-140526 | Rust : filtrer les variables privées de la session parente avant les lancements natifs et terminaux | En revue |
+| task-120-214160 | Aligner les badges de références Git, leur troncature et leurs survols détaillés sur ScmHistoryPanel Vue, puis comparer le rendu | En revue |
 
 ## Scénarios et critères restants
 

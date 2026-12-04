@@ -1661,6 +1661,7 @@ pub struct CommitNode {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommitHistoryRow {
+    pub badges: Vec<history_refs::Badge>,
     pub node: CommitNode,
     pub graph: crate::git_history_graph::Row,
 }
@@ -1770,7 +1771,11 @@ pub fn build_git_history_lanes(nodes: &[CommitNode]) -> Vec<CommitHistoryRow> {
         .iter()
         .cloned()
         .zip(crate::git_history_graph::build(&items))
-        .map(|(node, graph)| CommitHistoryRow { node, graph })
+        .map(|(node, graph)| CommitHistoryRow {
+            badges: history_refs::badges(&node.refs, &history_refs::Context::default()),
+            node,
+            graph,
+        })
         .collect()
 }
 

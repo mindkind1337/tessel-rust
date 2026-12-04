@@ -308,3 +308,11 @@ Opening a local history file now uses that same range, both rename paths and lit
 Validation: 15 focused Rust tests passed. Real Git fixtures cover leading-space/literal-bracket names, rename source/destination and zero counts, binary counts, root and empty commits, first-parent merges, literal diff selection from a subfolder and external-diff suppression. Parser tests preserve tab/newline names and reject incomplete, duplicate, traversal and inconsistent records. The native event flow opens the project as a subfolder and checks the real diff-document path and line counts; keyboard, error/retry, preview/pin, chat/terminal links and synthetic remote/guest routing remain green. Two dedicated real-SSH integration cases remain ignored.
 
 Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests passed.
+
+### Named-reference badges (b683)
+
+History rows retain typed full reference identities before shortening the legacy text fields. Badges carry their category and current/upstream/base color independently of the commit lane. The Vue deduplication rule removes a single matching remote alias only when its name is unambiguous; multiple remotes, nested names and the comparison base remain. Tags sharing a branch name keep a distinct identity. Both renderers show the first two badges, cap each label at 128 px and reveal the full name/category on hover; further refs appear as +N with their names on hover. Native badges follow the subject instead of prefixing it with bracketed text.
+
+Validation: 70 selected history tests pass (59 native/application and 11 integration/UI); one real-SSH case remains ignored. The new Compatibility event test checks bounded labels, the hidden counter and badge clicks; the native history event test checks two badges and overflow at the real rendered bounds while retaining navigation, retry and preview/pin coverage. Identity/category/color and ambiguity/base preservation cases pass, and the pinned Vue deduplication function gives matching outputs. Detailed commit-hover content and complete visual parity remain separate acceptance gaps.
+
+Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass. Clippy requested an equivalent early-return simplification after the functional test run.

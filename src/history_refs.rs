@@ -53,6 +53,83 @@ fn short(reference: &str) -> String {
     }
 }
 
+/// A named ref retains its identity independently of its abbreviated label.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Badge {
+    pub id: String,
+    pub name: String,
+    pub category: &'static str,
+    pub color: Option<Color>,
+}
+impl Badge {
+    pub fn tooltip(&self) -> String {
+        format!("{} ({})", self.name, self.category)
+    }
+}
+
+pub fn badges(refs: &[String], context: &Context) -> Vec<Badge> {
+    let all: Vec<_> = refs
+        .iter()
+        .filter_map(|reference| {
+            let id = identity(reference);
+            let (name, category) = if let Some(name) = id.strip_prefix("refs/heads/") {
+                (name, "branches")
+            } else if let Some(name) = id.strip_prefix("refs/remotes/") {
+                (name, "remote branches")
+            } else {
+                let name = id.strip_prefix("refs/tags/")?;
+                (name, "tags")
+            };
+            let color = if id == context.current {
+                Some(Color::Current)
+            } else if id == context.upstream {
+                Some(Color::Remote)
+            } else if context.base.as_deref() == Some(id) {
+                Some(Color::Base)
+            } else {
+                None
+            };
+            Some(Badge {
+                id: id.into(),
+                name: name.into(),
+                category,
+                color,
+            })
+        })
+        .collect();
+    // Vue keeps ambiguous nested remote names, multiple remote matches and the
+    // comparison base. Only one unambiguous tracking alias is redundant.
+    all.iter()
+        .filter(|badge| {
+            if badge.category != "remote branches" || context.base.as_deref() == Some(&badge.id) {
+                return true;
+            }
+            let parts: Vec<_> = badge.name.split('/').collect();
+            if parts.len() != 2 || parts.iter().any(|p| p.is_empty()) {
+                return true;
+            }
+            if !all
+                .iter()
+                .any(|local| local.category == "branches" && local.name == parts[1])
+            {
+                return true;
+            }
+            all.iter()
+                .filter(|remote| {
+                    remote.category == "remote branches"
+                        && remote.name.split('/').count() == 2
+                        && remote
+                            .name
+                            .split_once('/')
+                            .is_some_and(|(r, branch)| !r.is_empty() && branch == parts[1])
+                })
+                .count()
+                != 1
+        })
+        .cloned()
+        .collect()
+}
+
 pub fn build(nodes: &[CommitNode], context: &Context) -> Vec<CommitHistoryRow> {
     let mut colors = std::collections::HashMap::new();
     if valid_ref(&context.current) {
@@ -85,8 +162,13 @@ pub fn build(nodes: &[CommitNode], context: &Context) -> Vec<CommitHistoryRow> {
         .cloned()
         .zip(git_history_graph::build(&items))
         .map(|(mut node, graph)| {
+            let badges = badges(&node.refs, context);
             node.refs = node.refs.iter().map(|r| short(r)).collect();
-            CommitHistoryRow { node, graph }
+            CommitHistoryRow {
+                node,
+                graph,
+                badges,
+            }
         })
         .collect()
 }

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "6942e3a",
+  "last_verified_rust_commit": "839a2bf",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Lecteur local des fichiers de commit porté : noms NUL littéraux, renommages, statistiques, commits initiaux et premier parent des fusions. Les diffs et onglets utilisent la vraie racine Git même depuis un sous-dossier. Restent les badges/survols de références, la comparaison visuelle complète et les autres écarts de comparaison Git (SSH, totaux et liens de revue)."
+    "status": "Badges de références Git portés dans les deux rendus : identité complète, catégories, couleurs, dédoublonnage Vue, deux badges et compteur, troncature et survol. 70 tests sélectionnés réussis ; comparaison visuelle complète et survol détaillé des commits encore ouverts. Restent les autres écarts de comparaison Git (SSH, totaux et liens de revue)."
   },
   "reports": [
     {
@@ -861,6 +861,13 @@
       "completed": "Local history files now preserve literal NUL-framed names, rename sources and line counts, use first-parent ranges for merges and handle initial/empty commits. Local diffs use both rename paths with external diff/textconv disabled; project subfolders open documents at their real repository paths. Partial/inconsistent records fail explicitly.",
       "validation": "15 focused Rust tests passed: real-Git file/diff cases and malformed NUL records; native subfolder history flow with document-path/statistics assertions; local/remote/guest routing and commit-link regressions. Two dedicated real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
       "remaining": "Detailed reference chips/hover, complete history visual acceptance and broader Git comparison gaps. No global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b683 (this publication)",
+      "completed": "Local/SSH history retains typed branch/tag identities and renders two bounded colored badges with full-name/category tooltips and a +N overflow indicator. Vue tracking-alias deduplication preserves comparison bases, ambiguous nested names and multiple remotes.",
+      "validation": "70 selected history tests pass (59 native/application tests, 11 integration/UI tests), including badge bounds, hidden counts, click expansion and native history navigation. One real-SSH case remains ignored. Vue deduplication outputs were checked directly from the pinned source. Formatting, diff checks and three report-accounting tests pass. Strict all-target/all-feature Clippy passes after an equivalent question-mark simplification.",
+      "remaining": "Detailed commit hover, complete visual comparison and wider Git comparison gaps remain. No global parity claim."
     }
   ],
   "domains": [

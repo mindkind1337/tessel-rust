@@ -1171,3 +1171,136 @@ fn branch_comparison_distinguishes_missing_base_from_unrelated_histories() {
     let error = load(repo.path()).unwrap_err();
     assert!(error.contains("no common base"));
 }
+
+#[test]
+fn history_ref_badges_preserve_identity_categories_colors_and_vue_deduplication() {
+    use git_history_graph::Color;
+    use side_panels_model::history_refs::{Context, badges};
+    let mut context = Context {
+        current: "refs/heads/main".into(),
+        upstream: "refs/remotes/origin/main".into(),
+        ..Default::default()
+    };
+    let refs = [
+        "HEAD -> refs/heads/main",
+        "refs/remotes/origin/main",
+        "tag: refs/tags/main",
+        "refs/heads/feature/topic",
+        "refs/remotes/origin/feature/topic",
+        "HEAD",
+    ]
+    .map(str::to_owned);
+    let got = badges(&refs, &context);
+    assert_eq!(
+        got.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(),
+        ["main", "main", "feature/topic", "origin/feature/topic"]
+    );
+    assert_eq!(got[0].tooltip(), "main (branches)");
+    assert_eq!(got[0].color, Some(Color::Current));
+    assert_eq!(got[1].tooltip(), "main (tags)");
+    assert_eq!(got[1].color, None);
+    assert_eq!(got[3].category, "remote branches");
+    context.base = Some("refs/remotes/origin/main".into());
+    let got = badges(&refs, &context);
+    assert_eq!(got.len(), 5);
+    assert_eq!(got[1].color, Some(Color::Remote));
+    context.upstream.clear();
+    assert_eq!(badges(&refs, &context)[1].color, Some(Color::Base));
+    context.base = None;
+    let multiple = [
+        "refs/heads/main",
+        "refs/remotes/origin/main",
+        "refs/remotes/upstream/main",
+    ]
+    .map(str::to_owned);
+    assert_eq!(badges(&multiple, &context).len(), 3);
+    let tag_only = ["tag: refs/tags/main", "refs/remotes/origin/main"].map(str::to_owned);
+    assert_eq!(badges(&tag_only, &context).len(), 2);
+}
+
+#[test]
+fn history_ref_badges_compatibility_bounds_overflow_and_click() {
+    use eframe::egui::{self, Event, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
+    fn texts(shape: &Shape, result: &mut Vec<(String, Rect)>) {
+        match shape {
+            Shape::Text(t) => result.push((
+                t.galley.job.text.clone(),
+                Rect::from_min_size(t.pos, t.galley.size()),
+            )),
+            Shape::Vec(shapes) => {
+                for shape in shapes {
+                    texts(shape, result);
+                }
+            }
+            _ => {}
+        }
+    }
+    let name = "feature/very-long-name-that-must-not-push-the-history-outside-its-panel";
+    let node = CommitNode {
+        message: "Subject".into(),
+        hash: "a".repeat(40),
+        short_hash: "aaaaaaa".into(),
+        parents: vec![],
+        author: "Fixture".into(),
+        date_short: "Today".into(),
+        refs: vec![
+            format!("refs/heads/{name}"),
+            "tag: refs/tags/v1".into(),
+            "refs/heads/hidden".into(),
+        ],
+        subject: "Subject".into(),
+    };
+    let page = side_panels_model::CommitHistoryPage::from_probe(
+        side_panels_model::history_refs::build(&[node], &Default::default()),
+    );
+    let ctx = egui::Context::default();
+    let mut state = SidePanelsUiState::default();
+    state.commits_open = true;
+    let mut frame = |events| {
+        let mut action = None;
+        let output = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(600., 500.))),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    action = show_scm_history_section(ui, &mut state, &page, false);
+                });
+            },
+        );
+        let mut labels = Vec::new();
+        for shape in output.shapes {
+            texts(&shape.shape, &mut labels);
+        }
+        (labels, action)
+    };
+    frame(vec![]);
+    let (labels, _) = frame(vec![]);
+    let badge = labels.iter().find(|(text, _)| text == name).unwrap().1;
+    assert!(badge.width() <= 114.5);
+    assert!(labels.iter().any(|(text, _)| text == "v1"));
+    assert!(labels.iter().any(|(text, _)| text == "+1"));
+    assert!(!labels.iter().any(|(text, _)| text == "hidden"));
+    let pos = badge.center();
+    let (_, action) = frame(vec![
+        Event::PointerMoved(pos),
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        },
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        },
+    ]);
+    assert!(matches!(
+        action,
+        Some(side_panels_ui::SidePanelsAction::ToggleExpandCommit(_))
+    ));
+}
