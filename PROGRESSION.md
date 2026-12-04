@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 288/341 (84.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 289/342 (84.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Navigation clavier native des lignes Git : flèches entre dossiers/fichiers, repli gauche/droite, Entrée/Espace pour ouvrir et Ctrl/Commande+Entrée pour épingler. Focus isolé de l’éditeur/terminal, défilement demandé vers la ligne active et simple clic en aperçu. Task-108-189903 terminée ; accès clavier complet suivi séparément dans task-109-819103.
+Compatibility : les fichiers commités rejoignent le parcours clavier des fichiers de travail. Les flèches sautent les en-têtes, gauche/droite replient seulement les dossiers et Ctrl/Commande+Entrée épingle le diff sans soumettre le commit. Les identités de comparaison portent leur génération. Task-111-260004 terminée ; task-109-819103 reste ouverte pour les contrôles et la validation complète.
 
-15 tests distincts réussis : 6 tests de comparaison dont le parcours GPUI avec événements clavier, aperçu puis épinglage, 7 tests de champs natifs, refus des demandes de dossier invalides et confirmation d’abandon isolée sur deux dépôts. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.
+9 tests du panneau Git réussis : navigation entre sections, répétition des flèches, aperçu/épinglage, repli, capacités, état occupé, nouvelle génération et isolation du focus. La suite conserve les contrôles du compositeur et l’oracle Vue tree/list. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.
 
 ## Travail ouvert
 
@@ -42,7 +42,6 @@ Navigation clavier native des lignes Git : flèches entre dossiers/fichiers, rep
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-109-819103 | Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -71,6 +70,7 @@ Navigation clavier native des lignes Git : flèches entre dossiers/fichiers, rep
 | task-273-443515 | Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche | En cours |
 | task-98-298064 | Porter le résumé de comparaison Vue et la section des fichiers déjà commités sur la branche, avec ouverture des différences | En cours |
 | task-102-615960 | Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison | En cours |
+| task-109-819103 | Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

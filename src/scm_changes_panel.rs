@@ -1416,7 +1416,6 @@ fn collect_dir_entries<'a>(children: &[TreeNode<'a>], out: &mut Vec<&'a ScmEntry
 pub(crate) enum FlatRow<'a> {
     Directory {
         key: String,
-        parent_key: Option<String>,
         name: String,
         path: String,
         area: ScmArea,
@@ -1429,7 +1428,6 @@ pub(crate) enum FlatRow<'a> {
     },
     File {
         key: String,
-        parent_key: Option<String>,
         name: String,
         dir_hint: Option<String>,
         entry: &'a ScmEntry,
@@ -1440,7 +1438,6 @@ pub(crate) enum FlatRow<'a> {
 fn flatten_tree_nodes<'a>(
     nodes: &[TreeNode<'a>],
     collapsed_dirs: &HashSet<String>,
-    parent_key: Option<&str>,
     out: &mut Vec<FlatRow<'a>>,
 ) {
     for node in nodes {
@@ -1480,7 +1477,6 @@ fn flatten_tree_nodes<'a>(
 
                 out.push(FlatRow::Directory {
                     key: key.clone(),
-                    parent_key: parent_key.map(str::to_string),
                     name: name.clone(),
                     path: path.clone(),
                     area: *area,
@@ -1492,7 +1488,7 @@ fn flatten_tree_nodes<'a>(
                     discard_paths,
                 });
                 if expanded {
-                    flatten_tree_nodes(children, collapsed_dirs, Some(key.as_str()), out);
+                    flatten_tree_nodes(children, collapsed_dirs, out);
                 }
             }
             TreeNode::File {
@@ -1503,7 +1499,6 @@ fn flatten_tree_nodes<'a>(
             } => {
                 out.push(FlatRow::File {
                     key: key.clone(),
-                    parent_key: parent_key.map(str::to_string),
                     name: name.clone(),
                     dir_hint: None,
                     entry,
@@ -1534,7 +1529,6 @@ pub(crate) fn build_section_rows<'a>(
                 let (fname, dir_hint) = file_and_dir_name(&entry.path);
                 FlatRow::File {
                     key: format!("file::{namespace}::{}::{}", entry.area.as_str(), entry.path),
-                    parent_key: None,
                     name: fname.to_string(),
                     dir_hint,
                     entry,
@@ -1572,7 +1566,7 @@ pub(crate) fn build_section_rows<'a>(
         .map(|n| compact_tree_node(n, 0))
         .collect();
     let mut rows = Vec::new();
-    flatten_tree_nodes(&compacted, collapsed_dirs, None, &mut rows);
+    flatten_tree_nodes(&compacted, collapsed_dirs, &mut rows);
     rows
 }
 
@@ -2268,29 +2262,48 @@ enum NavItem {
     Section {
         id: Id,
         kind: ScmSectionKind,
-        expanded: bool,
     },
     Directory {
         id: Id,
         key: String,
-        parent_id: Id,
         expanded: bool,
     },
     File {
         id: Id,
-        parent_id: Id,
         area: ScmArea,
         path: String,
         old_path: Option<String>,
         deleted: bool,
     },
+    CommittedSection {
+        id: Id,
+        generation: u64,
+    },
+    CommittedDirectory {
+        id: Id,
+        generation: u64,
+        key: String,
+        expanded: bool,
+    },
+    CommittedFile {
+        id: Id,
+        generation: u64,
+        path: String,
+    },
 }
-
 impl NavItem {
     const fn id(&self) -> Id {
         match self {
-            Self::Section { id, .. } | Self::Directory { id, .. } | Self::File { id, .. } => *id,
+            Self::Section { id, .. }
+            | Self::Directory { id, .. }
+            | Self::File { id, .. }
+            | Self::CommittedSection { id, .. }
+            | Self::CommittedDirectory { id, .. }
+            | Self::CommittedFile { id, .. } => *id,
         }
+    }
+    const fn is_row(&self) -> bool {
+        !matches!(self, Self::Section { .. } | Self::CommittedSection { .. })
     }
 }
 
@@ -2863,13 +2876,13 @@ impl ScmChangesPanel {
                     })
                     .collect();
 
-                // Single focusable list container (`Tab` stops once for the tree, matching `ChangesPanel.vue`)
+                // Compatibility uses one list focus owner; arrow rows follow ChangesPanel.vue.
                 let list_id = panel_id.with("list");
                 let list_viewport = ui.available_rect_before_wrap();
                 let _ = ui.interact(list_viewport, list_id, Sense::focusable_noninteractive());
 
                 // Build deterministic focus navigation map across visible sections & rows
-                let nav_items = Self::collect_nav_items(panel_id, &section_rows, &self.collapsed_sections);
+                let nav_items = Self::collect_nav_items(panel_id, &section_rows, committed.as_ref(), self.view_mode, &filter_norm);
                 if let Some(cur) = self.focused_nav_id
                     && !nav_items.iter().any(|it| it.id() == cur)
                 {
@@ -2883,7 +2896,7 @@ impl ScmChangesPanel {
                     && !interaction_blocked
                     && list_has_focus
                     && let Some(nav_act) =
-                        self.handle_list_keyboard_nav(ui, list_id, &nav_items, input.capabilities)
+                        self.handle_list_keyboard_nav(ui, list_id, &nav_items, input.capabilities, input.busy)
                     && action.is_none()
                 {
                     action = Some(nav_act);
@@ -2910,7 +2923,11 @@ impl ScmChangesPanel {
                 if let Some(section) = &committed && !branch_rows.is_empty() {
                     ui.separator();
                     let label = format!("{} {} ({})", if section.collapsed { "▸" } else { "▾" }, if input.french { "Commités sur la branche" } else { "Committed on Branch" }, branch_rows.len());
-                    if ui.add_enabled(!interaction_blocked, egui::Button::selectable(false, label)).clicked() {
+                    let id = panel_id.with(("branch-section", section.generation));
+                    let response = ui.add_enabled(!interaction_blocked, egui::Button::selectable(list_has_focus && self.focused_nav_id == Some(id), label));
+                    if response.clicked() {
+                        self.focused_nav_id = Some(id);
+                        ui.ctx().memory_mut(|m| m.request_focus(list_id));
                         action = Some(ScmChangesAction::ToggleCommitted(section.generation));
                     }
                     if !section.collapsed {
@@ -2920,7 +2937,13 @@ impl ScmChangesPanel {
                                     CommittedRow::Directory { key, name, depth, count, expanded } => {
                                         ui.add_space(depth as f32 * 14.0);
                                         let label = format!("{} {name} ({count})", if expanded { "▾" } else { "▸" });
-                                        if ui.add_enabled(!interaction_blocked, egui::Button::selectable(false, label)).clicked() {
+                                        let id = panel_id.with(("branch-dir", section.generation, key.as_str()));
+                                        let selected = list_has_focus && self.focused_nav_id == Some(id);
+                                        let response = ui.add_enabled(!interaction_blocked, egui::Button::selectable(selected, label));
+                                        if selected { response.scroll_to_me(None); }
+                                        if response.clicked() {
+                                            self.focused_nav_id = Some(id);
+                                            ui.ctx().memory_mut(|m| m.request_focus(list_id));
                                             action = Some(ScmChangesAction::ToggleCommittedDir { generation: section.generation, key });
                                         }
                                     }
@@ -2928,9 +2951,14 @@ impl ScmChangesPanel {
                                         let file = &section.files[index];
                                         ui.add_space(depth as f32 * 14.0);
                                         let label = format!("{}  {}  {}", file.status, name, file.stats(input.french));
-                                        let response = ui.add_enabled(!interaction_blocked && !input.busy && input.capabilities.can_open_diff, egui::Button::selectable(false, label)).on_hover_text(file.description());
+                                        let id = panel_id.with(("branch-file", section.generation, file.path.as_str()));
+                                        let selected = list_has_focus && self.focused_nav_id == Some(id);
+                                        let response = ui.add_enabled(!interaction_blocked && !input.busy && input.capabilities.can_open_diff, egui::Button::selectable(selected, label)).on_hover_text(file.description());
+                                        if selected { response.scroll_to_me(None); }
                                         if let Some(hint) = hint { ui.weak(hint); }
                                         if response.clicked() || response.double_clicked() {
+                                            self.focused_nav_id = Some(id);
+                                            ui.ctx().memory_mut(|m| m.request_focus(list_id));
                                             action = Some(ScmChangesAction::OpenCommitted { generation: section.generation, path: file.path.clone(), pinned: response.double_clicked() });
                                         }
                                     }
@@ -4051,56 +4079,58 @@ impl ScmChangesPanel {
     fn collect_nav_items(
         panel_id: Id,
         section_rows: &[(DisplaySection<'_>, Vec<FlatRow<'_>>)],
-        collapsed_sections: &HashSet<String>,
+        committed: Option<&CommittedFiles>,
+        mode: ScmViewMode,
+        query: &str,
     ) -> Vec<NavItem> {
         let mut items = Vec::new();
         for (sec, rows) in section_rows {
-            let sec_key = Self::section_key(sec.kind);
-            let sec_id = panel_id.with(("sec", sec_key));
-            let sec_expanded = !collapsed_sections.contains(sec_key);
             items.push(NavItem::Section {
-                id: sec_id,
+                id: panel_id.with(("sec", Self::section_key(sec.kind))),
                 kind: sec.kind,
-                expanded: sec_expanded,
             });
-            if !sec_expanded {
-                continue;
-            }
             for row in rows {
                 match row {
-                    FlatRow::Directory {
-                        key,
-                        parent_key,
-                        expanded,
-                        ..
-                    } => {
-                        let parent_id = parent_key
-                            .as_deref()
-                            .map_or(sec_id, |pk| panel_id.with(("row", pk)));
-                        items.push(NavItem::Directory {
-                            id: panel_id.with(("row", key.as_str())),
-                            key: key.clone(),
-                            parent_id,
-                            expanded: *expanded,
-                        });
-                    }
-                    FlatRow::File {
-                        key,
-                        parent_key,
-                        entry,
-                        ..
-                    } => {
-                        let parent_id = parent_key
-                            .as_deref()
-                            .map_or(sec_id, |pk| panel_id.with(("row", pk)));
-                        items.push(NavItem::File {
-                            id: panel_id.with(("row", key.as_str())),
-                            parent_id,
-                            area: entry.area,
-                            path: entry.path.clone(),
-                            old_path: entry.old_path.clone(),
-                            deleted: entry.status == ScmFileStatus::Deleted,
-                        });
+                    FlatRow::Directory { key, expanded, .. } => items.push(NavItem::Directory {
+                        id: panel_id.with(("row", key.as_str())),
+                        key: key.clone(),
+                        expanded: *expanded,
+                    }),
+                    FlatRow::File { key, entry, .. } => items.push(NavItem::File {
+                        id: panel_id.with(("row", key.as_str())),
+                        area: entry.area,
+                        path: entry.path.clone(),
+                        old_path: entry.old_path.clone(),
+                        deleted: entry.status == ScmFileStatus::Deleted,
+                    }),
+                }
+            }
+        }
+        if let Some(section) = committed.filter(|s| !s.filtered(query).is_empty()) {
+            let generation = section.generation;
+            items.push(NavItem::CommittedSection {
+                id: panel_id.with(("branch-section", generation)),
+                generation,
+            });
+            if !section.collapsed {
+                for row in section.rows(mode, query) {
+                    match row {
+                        CommittedRow::Directory { key, expanded, .. } => {
+                            items.push(NavItem::CommittedDirectory {
+                                id: panel_id.with(("branch-dir", generation, key.as_str())),
+                                generation,
+                                key,
+                                expanded,
+                            })
+                        }
+                        CommittedRow::File { index, .. } => {
+                            let path = section.files[index].path.clone();
+                            items.push(NavItem::CommittedFile {
+                                id: panel_id.with(("branch-file", generation, path.as_str())),
+                                generation,
+                                path,
+                            });
+                        }
                     }
                 }
             }
@@ -4114,14 +4144,14 @@ impl ScmChangesPanel {
         list_id: Id,
         nav_items: &[NavItem],
         caps: ScmCapabilities,
+        busy: bool,
     ) -> Option<ScmChangesAction> {
         let focused_id = self
             .focused_nav_id
             .or_else(|| nav_items.first().map(NavItem::id))?;
         let idx = nav_items.iter().position(|it| it.id() == focused_id)?;
-
         let held_before = self.held_nav_key;
-        let mut pressed_key: Option<Key> = None;
+        let mut pressed = None;
         let mut still_held = false;
         ui.input_mut(|i| {
             for ev in &i.events {
@@ -4134,111 +4164,68 @@ impl ScmChangesPanel {
                         | Key::Enter
                         | Key::Space),
                     pressed: true,
-                    repeat: false,
+                    repeat,
                     modifiers,
                     ..
                 } = ev
-                    && modifiers.matches_logically(Modifiers::NONE)
-                    && held_before != Some(*k)
                 {
-                    pressed_key = Some(*k);
-                    break;
+                    let arrow = matches!(
+                        k,
+                        Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight
+                    );
+                    if arrow || (!repeat && held_before != Some(*k)) {
+                        pressed = Some((*k, *modifiers));
+                        break;
+                    }
                 }
             }
-            if let Some(k) = pressed_key {
-                still_held = key_held_after_events(&i.events, k);
-            }
-            for k in [
-                Key::ArrowUp,
-                Key::ArrowDown,
-                Key::ArrowLeft,
-                Key::ArrowRight,
-                Key::Enter,
-                Key::Space,
-            ] {
-                let _ = i.consume_key(Modifiers::NONE, k);
+            if let Some((key, modifiers)) = pressed {
+                still_held = key_held_after_events(&i.events, key);
+                let _ = i.consume_key(modifiers, key);
             }
         });
-
-        let key = pressed_key?;
+        let (key, modifiers) = pressed?;
         self.held_nav_key = still_held.then_some(key);
         ui.ctx().memory_mut(|m| m.request_focus(list_id));
-
+        let item = &nav_items[idx];
+        let pinned = key == Key::Enter && (modifiers.ctrl || modifiers.command);
         match key {
-            Key::ArrowDown => {
-                if idx + 1 < nav_items.len() {
-                    self.focused_nav_id = Some(nav_items[idx + 1].id());
+            Key::ArrowDown | Key::ArrowUp => {
+                // Vue queries only data-scm-row; headers enter at the first row.
+                let next = if !item.is_row() {
+                    nav_items.iter().find(|it| it.is_row())
+                } else if key == Key::ArrowDown {
+                    nav_items[idx + 1..].iter().find(|it| it.is_row())
+                } else {
+                    nav_items[..idx].iter().rev().find(|it| it.is_row())
+                };
+                if let Some(next) = next {
+                    self.focused_nav_id = Some(next.id());
                 }
                 None
             }
-            Key::ArrowUp => {
-                if idx > 0 {
-                    self.focused_nav_id = Some(nav_items[idx - 1].id());
-                }
-                None
-            }
-            Key::ArrowLeft => {
-                match &nav_items[idx] {
-                    NavItem::Section { kind, expanded, .. } => {
-                        if *expanded {
-                            self.toggle_section(*kind);
-                        }
+            Key::ArrowLeft | Key::ArrowRight => {
+                let desired_expanded = key == Key::ArrowRight;
+                match item {
+                    NavItem::Directory { key, expanded, .. } if *expanded != desired_expanded => {
+                        self.toggle_dir(key);
+                        None
                     }
-                    NavItem::Directory {
+                    NavItem::CommittedDirectory {
+                        generation,
                         key,
-                        parent_id,
                         expanded,
                         ..
-                    } => {
-                        if *expanded {
-                            self.toggle_dir(key);
-                        } else {
-                            self.focused_nav_id = Some(*parent_id);
-                        }
+                    } if *expanded != desired_expanded => {
+                        Some(ScmChangesAction::ToggleCommittedDir {
+                            generation: *generation,
+                            key: key.clone(),
+                        })
                     }
-                    NavItem::File { parent_id, .. } => {
-                        self.focused_nav_id = Some(*parent_id);
-                    }
+                    _ => None,
                 }
-                None
             }
-            Key::ArrowRight => {
-                match &nav_items[idx] {
-                    NavItem::Section {
-                        id, kind, expanded, ..
-                    } => {
-                        if !*expanded {
-                            self.toggle_section(*kind);
-                        } else if let Some(child) = nav_items.get(idx + 1)
-                            && matches!(
-                                child,
-                                NavItem::Directory { parent_id, .. } | NavItem::File { parent_id, .. }
-                                if *parent_id == *id
-                            )
-                        {
-                            self.focused_nav_id = Some(child.id());
-                        }
-                    }
-                    NavItem::Directory {
-                        id, key, expanded, ..
-                    } => {
-                        if !*expanded {
-                            self.toggle_dir(key);
-                        } else if let Some(child) = nav_items.get(idx + 1)
-                            && matches!(
-                                child,
-                                NavItem::Directory { parent_id, .. } | NavItem::File { parent_id, .. }
-                                if *parent_id == *id
-                            )
-                        {
-                            self.focused_nav_id = Some(child.id());
-                        }
-                    }
-                    NavItem::File { .. } => {}
-                }
-                None
-            }
-            Key::Enter | Key::Space => match &nav_items[idx] {
+            Key::Enter | Key::Space => match item {
                 NavItem::Section { kind, .. } => {
                     self.toggle_section(*kind);
                     None
@@ -4247,6 +4234,23 @@ impl ScmChangesPanel {
                     self.toggle_dir(key);
                     None
                 }
+                NavItem::CommittedSection { generation, .. } => {
+                    Some(ScmChangesAction::ToggleCommitted(*generation))
+                }
+                NavItem::CommittedDirectory {
+                    generation, key, ..
+                } => Some(ScmChangesAction::ToggleCommittedDir {
+                    generation: *generation,
+                    key: key.clone(),
+                }),
+                NavItem::CommittedFile {
+                    generation, path, ..
+                } if caps.can_open_diff && !busy => Some(ScmChangesAction::OpenCommitted {
+                    generation: *generation,
+                    path: path.clone(),
+                    pinned,
+                }),
+                NavItem::CommittedFile { .. } => None,
                 NavItem::File {
                     area,
                     path,
@@ -4259,9 +4263,9 @@ impl ScmChangesPanel {
                             area: *area,
                             path: path.clone(),
                             old_path: old_path.clone(),
-                            pinned: false,
+                            pinned,
                         })
-                    } else if caps.can_open_file && !*deleted {
+                    } else if caps.can_open_file && !deleted {
                         Some(ScmChangesAction::OpenFile(path.clone()))
                     } else {
                         None

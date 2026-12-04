@@ -2130,7 +2130,7 @@ fn commit_composer_ctrl_enter_anti_repeat_focus_isolation_popup_and_narrow_bound
     );
     assert!(panel.is_section_collapsed(ScmSectionKind::Unstaged));
 
-    // Disabled (`enabled = false`) and unfocused (`focused = false`) ignore `ArrowRight` expand
+    // Disabled (`enabled = false`) and unfocused (`focused = false`) ignore `Enter` expand
     for (focused_flag, enabled_flag) in [(false, true), (true, false)] {
         let _ = run_panel_frame(
             &ctx,
@@ -2138,14 +2138,14 @@ fn commit_composer_ctrl_enter_anti_repeat_focus_isolation_popup_and_narrow_bound
             340.0,
             vec![
                 egui::Event::Key {
-                    key: Key::ArrowRight,
+                    key: Key::Enter,
                     physical_key: None,
                     pressed: true,
                     repeat: false,
                     modifiers: Modifiers::NONE,
                 },
                 egui::Event::Key {
-                    key: Key::ArrowRight,
+                    key: Key::Enter,
                     physical_key: None,
                     pressed: false,
                     repeat: false,
@@ -2169,7 +2169,7 @@ fn commit_composer_ctrl_enter_anti_repeat_focus_isolation_popup_and_narrow_bound
         assert!(panel.is_section_collapsed(ScmSectionKind::Unstaged));
     }
 
-    // Open `egui::Popup` blocks `ArrowRight` expand as well
+    // Open `egui::Popup` blocks `Enter` expand as well
     let popup_id = egui::Id::new("test-open-popup");
     egui::Popup::open_id(&ctx, popup_id);
     let raw_pop = egui::RawInput {
@@ -2177,14 +2177,14 @@ fn commit_composer_ctrl_enter_anti_repeat_focus_isolation_popup_and_narrow_bound
         focused: true,
         events: vec![
             egui::Event::Key {
-                key: Key::ArrowRight,
+                key: Key::Enter,
                 physical_key: None,
                 pressed: true,
                 repeat: false,
                 modifiers: Modifiers::NONE,
             },
             egui::Event::Key {
-                key: Key::ArrowRight,
+                key: Key::Enter,
                 physical_key: None,
                 pressed: false,
                 repeat: false,
@@ -2218,7 +2218,7 @@ fn commit_composer_ctrl_enter_anti_repeat_focus_isolation_popup_and_narrow_bound
     assert!(panel.is_section_collapsed(ScmSectionKind::Unstaged));
     egui::Popup::close_all(&ctx);
 
-    // Re-focus `Changes` header and use `ArrowRight` -> expands section, `ArrowDown` -> directory `src`, `ArrowDown` -> `second.rs`, `Enter` -> `OpenDiff`!
+    // A header enters the first visible row; Up/Down skip all section headers.
     let (_, out_collapsed) = run_panel_frame(
         &ctx,
         &mut panel,
@@ -2524,4 +2524,195 @@ fn branch_comparison_pending_does_not_report_no_changes() {
     panel.reset();
     let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
     assert!(has_exact_text(&out.shapes, "No changes"));
+}
+
+#[test]
+fn branch_keyboard_navigation_crosses_sections_and_preserves_file_intent() {
+    use scm_changes_panel::{CommittedFile, CommittedFiles};
+    fn keys(key: Key, modifiers: Modifiers) -> Vec<egui::Event> {
+        [true, false]
+            .into_iter()
+            .map(|pressed| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            })
+            .collect()
+    }
+    let ctx = egui::Context::default();
+    let mut panel = ScmChangesPanel::default();
+    panel.set_commit_message("Do not commit from file navigation");
+    let entries = vec![ScmEntry {
+        path: "working.txt".into(),
+        old_path: None,
+        area: ScmArea::Staged,
+        status: ScmFileStatus::Modified,
+        conflict: None,
+        added: None,
+        removed: None,
+    }];
+    let mut input = ScmChangesInput {
+        project_selected: true,
+        loaded: true,
+        busy: false,
+        read_only: false,
+        french: false,
+        error: None,
+        active_entry: None,
+        capabilities: full_caps(),
+        status: Some(ScmStatusSnapshot {
+            is_repo: true,
+            branch: Some("feature"),
+            upstream: None,
+            ahead: 0,
+            behind: 0,
+            entries: &entries,
+            truncated: false,
+            parse_incomplete: false,
+            total_entries: 1,
+        }),
+    };
+    let mut section = CommittedFiles {
+        generation: 42,
+        truncated: false,
+        collapsed: false,
+        collapsed_dirs: Default::default(),
+        files: std::sync::Arc::new(
+            ["folder/a.txt", "z.txt"]
+                .into_iter()
+                .map(|path| CommittedFile {
+                    path: path.into(),
+                    old_path: None,
+                    status: "M".into(),
+                    added: None,
+                    removed: None,
+                    binary: false,
+                })
+                .collect(),
+        ),
+    };
+    panel.set_committed(Some(section.clone()));
+    let frame = |panel: &mut ScmChangesPanel, events, input| {
+        run_panel_frame(&ctx, panel, 500., events, true, true, input)
+    };
+    let (_, out) = frame(&mut panel, vec![], input);
+    let position = find_text_rect(&out.shapes, "working.txt").unwrap().center();
+    frame(&mut panel, click_events(position), input);
+    let mut held_down = keys(Key::ArrowDown, Modifiers::NONE);
+    held_down.pop();
+    frame(&mut panel, held_down, input);
+    let mut repeat_down = keys(Key::ArrowDown, Modifiers::NONE);
+    if let egui::Event::Key { repeat, .. } = &mut repeat_down[0] {
+        *repeat = true;
+    }
+    frame(&mut panel, repeat_down, input);
+    frame(&mut panel, keys(Key::ArrowUp, Modifiers::NONE), input);
+    // Right on an expanded directory stays there; it must not move to its child.
+    assert!(
+        frame(&mut panel, keys(Key::ArrowRight, Modifiers::NONE), input)
+            .0
+            .is_none()
+    );
+    assert_eq!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::NONE), input).0,
+        Some(ScmChangesAction::ToggleCommittedDir {
+            generation: 42,
+            key: "dir::branch::folder".into()
+        })
+    );
+    // The controller has not applied that toggle yet, so the next row is still a.txt.
+    frame(&mut panel, keys(Key::ArrowDown, Modifiers::NONE), input);
+    for (key, modifiers, pinned) in [
+        (Key::Enter, Modifiers::CTRL, true),
+        (Key::Space, Modifiers::CTRL, false),
+        (Key::Enter, Modifiers::COMMAND, true),
+    ] {
+        assert_eq!(
+            frame(&mut panel, keys(key, modifiers), input).0,
+            Some(ScmChangesAction::OpenCommitted {
+                generation: 42,
+                path: "folder/a.txt".into(),
+                pinned
+            })
+        );
+    }
+    assert_eq!(panel.commit_message(), "Do not commit from file navigation");
+    // Left on a file does not navigate to its parent in Vue.
+    frame(&mut panel, keys(Key::ArrowLeft, Modifiers::NONE), input);
+    assert_eq!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::NONE), input).0,
+        Some(ScmChangesAction::OpenCommitted {
+            generation: 42,
+            path: "folder/a.txt".into(),
+            pinned: false
+        })
+    );
+    frame(&mut panel, keys(Key::ArrowDown, Modifiers::NONE), input);
+    assert_eq!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::NONE), input).0,
+        Some(ScmChangesAction::OpenCommitted {
+            generation: 42,
+            path: "z.txt".into(),
+            pinned: false
+        })
+    );
+    input.capabilities.can_open_diff = false;
+    assert!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::CTRL), input)
+            .0
+            .is_none()
+    );
+    input.capabilities.can_open_diff = true;
+    input.busy = true;
+    assert!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::NONE), input)
+            .0
+            .is_none()
+    );
+    input.busy = false;
+    frame(&mut panel, keys(Key::ArrowUp, Modifiers::NONE), input);
+    frame(&mut panel, keys(Key::ArrowUp, Modifiers::NONE), input);
+    assert_eq!(
+        frame(&mut panel, keys(Key::ArrowLeft, Modifiers::NONE), input).0,
+        Some(ScmChangesAction::ToggleCommittedDir {
+            generation: 42,
+            key: "dir::branch::folder".into()
+        })
+    );
+    std::sync::Arc::make_mut(&mut section.collapsed_dirs).insert("dir::branch::folder".into());
+    panel.set_committed(Some(section.clone()));
+    frame(&mut panel, vec![], input);
+    assert!(
+        frame(&mut panel, keys(Key::ArrowLeft, Modifiers::NONE), input)
+            .0
+            .is_none()
+    );
+    assert_eq!(
+        frame(&mut panel, keys(Key::ArrowRight, Modifiers::NONE), input).0,
+        Some(ScmChangesAction::ToggleCommittedDir {
+            generation: 42,
+            key: "dir::branch::folder".into()
+        })
+    );
+    section.generation = 43;
+    panel.set_committed(Some(section));
+    frame(&mut panel, vec![], input);
+    frame(&mut panel, keys(Key::ArrowDown, Modifiers::NONE), input);
+    frame(&mut panel, keys(Key::ArrowDown, Modifiers::NONE), input);
+    assert_eq!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::NONE), input).0,
+        Some(ScmChangesAction::ToggleCommittedDir {
+            generation: 43,
+            key: "dir::branch::folder".into()
+        })
+    );
+    let external = egui::Id::new("external-input");
+    ctx.memory_mut(|m| m.request_focus(external));
+    assert!(
+        frame(&mut panel, keys(Key::Enter, Modifiers::CTRL), input)
+            .0
+            .is_none()
+    );
 }
