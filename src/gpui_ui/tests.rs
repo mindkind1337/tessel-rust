@@ -4613,6 +4613,24 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
             visible
         );
     }
+    for visible in [false, true] {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual
+            .debug_bounds("scm-section-Untracked")
+            .unwrap()
+            .center();
+        visual.simulate_click(point, Default::default());
+        cx.run_until_parked();
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert_eq!(
+            visual
+                .debug_bounds("scm-worktree-dir-dir::untracked::work/a")
+                .is_some(),
+            visible
+        );
+        assert!(visual.debug_bounds("scm-section-Untracked").is_some());
+    }
     let directory_generation = view
         .update(cx, |root, _, _| {
             let generation = root
@@ -4640,6 +4658,17 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
     view.update(cx, |root, _, _| {
         root.app
             .apply_gpui_action(GpuiAction::AddProjectPath(other));
+        root.app.apply_gpui_action(GpuiAction::ScmToggleSection {
+            generation: directory_generation,
+            kind: crate::explorer_scm_model::ScmSectionKind::Untracked,
+        });
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_collapsed_sections
+                .is_empty()
+        );
         root.app.apply_gpui_action(GpuiAction::ScmToggleDirectory {
             generation: directory_generation,
             key: "dir::untracked::work/a".into(),

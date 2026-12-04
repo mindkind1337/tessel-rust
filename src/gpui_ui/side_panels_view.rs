@@ -1673,6 +1673,9 @@ fn render_scm_changes_tab(
             "Stage all"
         };
 
+        let kind = section.kind;
+        let collapsed = sp.scm_collapsed_sections.contains(&kind);
+        let selector = format!("scm-section-{kind:?}");
         let mut sec = div().flex().flex_col().gap(px(2.0)).child(
             div()
                 .flex()
@@ -1680,11 +1683,21 @@ fn render_scm_changes_tab(
                 .justify_between()
                 .child(
                     div()
+                        .id(SharedString::from(selector.clone()))
+                        .debug_selector(move || selector.clone())
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |root, _, _, cx| {
+                            root.dispatch_action(
+                                GpuiAction::ScmToggleSection { generation, kind },
+                                cx,
+                            )
+                        }))
                         .text_size(px(10.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(tokens.text_dim)
                         .child(SharedString::from(format!(
-                            "{} ({})",
+                            "{} {} ({})",
+                            if collapsed { "▸" } else { "▾" },
                             if french { heading_fr } else { heading_en },
                             entries.len()
                         ))),
@@ -1701,6 +1714,10 @@ fn render_scm_changes_tab(
                 }),
         );
 
+        if collapsed {
+            changes_scroll = changes_scroll.child(sec);
+            continue;
+        }
         for row in crate::scm_changes_panel::build_section_rows(
             &section,
             sp.scm_view_mode,

@@ -603,6 +603,7 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_view_mode: crate::scm_changes_panel::ScmViewMode,
     pub scm_group_order: crate::scm_changes_panel::ScmGroupOrder,
     pub scm_collapsed_dirs: std::collections::HashSet<String>,
+    pub scm_collapsed_sections: Vec<crate::explorer_scm_model::ScmSectionKind>,
     pub scm_comparison_files: Option<crate::scm_changes_panel::CommittedFiles>,
     pub scm_comparison_summary: Option<String>,
     pub scm_branch: Option<String>,
@@ -1291,6 +1292,10 @@ pub(crate) enum GpuiAction {
     ScmRequestDiscard {
         area: crate::scm_changes_panel::ScmArea,
         paths: Vec<String>,
+    },
+    ScmToggleSection {
+        generation: u64,
+        kind: crate::explorer_scm_model::ScmSectionKind,
     },
     ScmToggleView,
     ScmToggleDirectory {
@@ -5681,6 +5686,13 @@ impl Tessel {
             scm_view_mode: self.state.git_prefs.scm_view_mode.into_panel(),
             scm_group_order: self.state.git_prefs.scm_group_order.into_panel(),
             scm_collapsed_dirs: self.scm_panel.collapsed_dirs.clone(),
+            scm_collapsed_sections: {
+                use crate::explorer_scm_model::ScmSectionKind::*;
+                [Conflicts, Staged, Unstaged, Untracked]
+                    .into_iter()
+                    .filter(|kind| self.scm_panel.is_section_collapsed(*kind))
+                    .collect()
+            },
             scm_comparison_files: self.scm_state.comparison.files(),
             scm_comparison_summary: self.scm_state.comparison.summary(french),
             scm_branch,
@@ -8366,6 +8378,23 @@ impl Tessel {
                         french,
                     );
                     self.pending_scm_discard = Some((area, paths, copy));
+                }
+            }
+            GpuiAction::ScmToggleSection { generation, kind } => {
+                self.sync_git_project();
+                if !self.gpui_has_open_modal()
+                    && self.right_tool_visible(SideTab::Changes)
+                    && self.scm_state.selection_generation() == generation
+                    && let Some(Ok(status)) = &self.scm_state.result
+                    && crate::scm_changes_panel::build_display_sections(
+                        &status.entries,
+                        self.scm_panel.group_order(),
+                        "",
+                    )
+                    .iter()
+                    .any(|s| s.kind == kind)
+                {
+                    self.scm_panel.toggle_section(kind);
                 }
             }
             GpuiAction::ScmToggleView => {

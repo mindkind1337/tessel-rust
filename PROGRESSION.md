@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 284/336 (84.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 285/338 (84.3 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Commande arbre/liste GPUI et arborescence des fichiers de travail raccordées au modèle partagé : dossiers compactés, tri numérique Unicode, ordre de sections configuré, section des conflits et identités de lignes fondées sur les chemins. Les replis refusent les dossiers inconnus et les générations périmées. Task-104-105255 terminée.
+Repli indépendant des sections Git GPUI, avec maintien des en-têtes et commandes de groupe. Le clic vérifie la génération du projet et l’existence de la section dans le statut courant. Task-105-439293 terminée.
 
-14 tests distincts réussis : 6 tests de comparaison de branche dont parcours GPUI avec clics arbre/liste et dossiers du répertoire de travail, plus 8 tests du panneau Compatibility et de l’oracle Vue. Clippy strict toutes cibles/fonctionnalités, formatage et diff vérifiés.
+6 tests ciblés réussis, dont le parcours GPUI avec clics réels de repli/dépli et refus du clic d’un ancien projet. Clippy strict toutes cibles/fonctionnalités, formatage et diff vérifiés.
 
 ## Travail ouvert
 
-52 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+53 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,6 +42,7 @@ Commande arbre/liste GPUI et arborescence des fichiers de travail raccordées au
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
+| task-106-966813 | Scoper les demandes d’abandon Git GPUI par projet/génération avant de raccorder les actions de dossier | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

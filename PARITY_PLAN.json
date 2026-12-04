@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "8759642",
+  "last_verified_rust_commit": "71d1a19",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Filtre et commande arbre/liste GPUI raccordés aux fichiers de travail et commités. Les fichiers de travail partagent les sections, le tri et les dossiers compactés de Compatibility. Restent les actions de dossiers, les sections repliables, le clavier, le transport SSH, les totaux, les liens de revue et les captures comparables."
+    "status": "Sections Git GPUI repliables et actions de repli validées contre le projet courant. Restent le contrôle de génération des demandes d’abandon, les actions de dossiers, le clavier, le transport SSH, les totaux, les liens de revue et les captures comparables."
   },
   "reports": [
     {
@@ -791,6 +791,13 @@
       "completed": "Commande arbre/liste GPUI et arborescence des fichiers de travail raccordées au modèle partagé : dossiers compactés, tri numérique Unicode, ordre de sections configuré, section des conflits et identités de lignes fondées sur les chemins. Les replis refusent les dossiers inconnus et les générations périmées. Task-104-105255 terminée.",
       "validation": "14 tests distincts réussis : 6 tests de comparaison de branche dont parcours GPUI avec clics arbre/liste et dossiers du répertoire de travail, plus 8 tests du panneau Compatibility et de l’oracle Vue. Clippy strict toutes cibles/fonctionnalités, formatage et diff vérifiés.",
       "remaining": "Actions de dossiers, sections repliables et navigation clavier GPUI ; captures comparables et écarts de filtre. SSH, totaux et liens de revue restent sous task-98-298064. Audit 25/204 inchangé ; pas de certification globale du panneau Git."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b673 (this publication)",
+      "completed": "Repli indépendant des sections Git GPUI, avec maintien des en-têtes et commandes de groupe. Le clic vérifie la génération du projet et l’existence de la section dans le statut courant. Task-105-439293 terminée.",
+      "validation": "6 tests ciblés réussis, dont le parcours GPUI avec clics réels de repli/dépli et refus du clic d’un ancien projet. Clippy strict toutes cibles/fonctionnalités, formatage et diff vérifiés.",
+      "remaining": "Task-106-966813 : contrôler la portée des demandes d’abandon avant les actions de dossier. Navigation clavier, captures comparables, SSH, totaux et liens de revue restent ouverts. Audit 25/204 inchangé."
     }
   ],
   "domains": [

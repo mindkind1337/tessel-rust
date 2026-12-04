@@ -214,3 +214,9 @@ GPUI Changes now uses the same section and row builders as Compatibility for the
 Folder toggles carry the SCM selection generation, re-synchronize the selected project, and require a directory present in the current unfiltered tree. Folding does not touch files or the index. Existing reset-on-owner-change behavior clears working-folder folds. Directory bulk actions, section folding, tree keyboard navigation and matched geometry still remain; this is not full Changes parity.
 
 Validation: 14 distinct tests passed: six branch-comparison tests including the native flow with real view-toggle and working-folder clicks, and all eight Compatibility SCM tests, including the Vue tree/list oracle. The native test also checks that unknown directory keys and a previous project's generation cannot alter the active fold state. Strict all-target/all-feature Clippy, formatting and diff checks passed.
+
+### Native section folding (b673)
+
+The native working-file section headings now toggle their contents using the existing SCM fold state. Counts and section actions remain available while folded. The conflict, staged, unstaged and untracked sections have distinct identities. A toggle re-synchronizes the project and requires both the current selection generation and a section present in the current status. Owner changes clear the shared fold state; hidden panels and open modals reject the action. Directory actions, keyboard navigation and matched visual acceptance remain open.
+
+Validation: six focused comparison tests passed, including the native GPUI flow with real section-heading clicks, hidden/restored contents and rejection of a previous project's section toggle. Strict all-target/all-feature Clippy, formatting and diff checks passed. This does not certify keyboard or visual parity.

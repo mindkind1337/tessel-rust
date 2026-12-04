@@ -2432,7 +2432,7 @@ impl ScmChangesPanel {
         }
     }
 
-    fn toggle_section(&mut self, kind: ScmSectionKind) {
+    pub(crate) fn toggle_section(&mut self, kind: ScmSectionKind) {
         let key = Self::section_key(kind);
         if !self.collapsed_sections.remove(key) {
             self.collapsed_sections.insert(key.to_string());
