@@ -2992,24 +2992,7 @@ impl Tessel {
             }
             native_changed = true;
         }
-        if let Some(reply) = self.remote_history.poll(
-            self.scm_state
-                .remote_source()
-                .map(|(_, project, host)| (host, project.root.as_str())),
-        ) {
-            match reply {
-                Ok(crate::remote::project_history::Reply::Log(rows)) => {
-                    self.scm_commits_cache.update_probe(rows);
-                    self.side_panels_ui.focus_generation = self.scm_commits_cache.focus_generation;
-                }
-                Ok(crate::remote::project_history::Reply::Files(hash, files)) => {
-                    self.side_panels_ui.commit_files_cache.insert(hash, files);
-                }
-                Err(error) => self.error = error,
-            }
-            native_changed = true;
-        }
-        self.side_panels_ui.history_loading = self.remote_history.loading();
+        native_changed |= self.poll_scm_history();
         let status_pending = self.scm_state.busy();
         self.scm_state.poll();
         native_changed |= self.scm_state.comparison.poll();
@@ -14144,6 +14127,10 @@ impl Tessel {
             self.history_checkout = None;
             self.scm_commits_project = None;
             self.scm_commits_cache = Default::default();
+            self.side_panels_ui.history_loading = false;
+            self.side_panels_ui.history_error = None;
+            self.side_panels_ui.commit_files_loading.clear();
+            self.side_panels_ui.commit_files_errors.clear();
             self.side_panels_ui.expanded_commits.clear();
             self.side_panels_ui.commit_files_cache.clear();
             self.scm_panel.reset();
@@ -14441,23 +14428,17 @@ impl Tessel {
         {
             return;
         }
-        if self.scm_state.remote_source().is_some()
-            && !self.side_panels_ui.expanded_commits.contains(&hash)
-            && !self.side_panels_ui.commit_files_cache.contains_key(&hash)
-        {
-            self.remote_history
-                .request(crate::remote::project_history::Request::Files(hash.clone()));
+        if self.side_panels_ui.expanded_commits.remove(&hash) {
+            return;
         }
-        if !self.side_panels_ui.expanded_commits.remove(&hash) {
-            if !self.side_panels_ui.commit_files_cache.contains_key(&hash)
-                && let Some(root) = self.history_local_root()
-                && let Ok(files) = crate::side_panels_model::load_commit_files(&root, &hash)
-            {
-                self.side_panels_ui
-                    .commit_files_cache
-                    .insert(hash.clone(), files);
-            }
-            self.side_panels_ui.expanded_commits.insert(hash);
+        self.side_panels_ui.expanded_commits.insert(hash.clone());
+        if !self.side_panels_ui.commit_files_cache.contains_key(&hash) {
+            self.side_panels_ui.commit_files_errors.remove(&hash);
+            self.side_panels_ui
+                .commit_files_loading
+                .insert(hash.clone());
+            self.remote_history
+                .request(crate::remote::project_history::Request::Files(hash));
         }
     }
 
@@ -14566,6 +14547,61 @@ impl Tessel {
         self.save();
     }
 
+    fn history_source(&self) -> Option<crate::remote::project_history::Source> {
+        if self
+            .state
+            .active_project
+            .and_then(|id| self.state.remote_project(id))
+            .is_some()
+        {
+            self.scm_state.remote_source().map(|(_, project, host)| {
+                crate::remote::project_history::Source::Ssh(
+                    Box::new(host.clone()),
+                    project.root.clone(),
+                )
+            })
+        } else {
+            self.history_local_root()
+                .map(crate::remote::project_history::Source::Local)
+        }
+    }
+
+    fn poll_scm_history(&mut self) -> bool {
+        use crate::remote::project_history::{Reply, Request};
+        self.sync_git_project();
+        let source = self.history_source();
+        let reply = self.remote_history.poll_source(source);
+        self.side_panels_ui.history_loading = self.remote_history.loading();
+        let Some((request, result)) = reply else {
+            return false;
+        };
+        match (request, result) {
+            (Request::Log { .. }, Ok(Reply::Log(rows))) => {
+                self.scm_commits_cache.update_probe(rows);
+                self.side_panels_ui.focus_generation = self.scm_commits_cache.focus_generation;
+                self.side_panels_ui.history_error = None;
+            }
+            (Request::Files(requested), Ok(Reply::Files(hash, files))) if requested == hash => {
+                self.side_panels_ui.commit_files_loading.remove(&hash);
+                self.side_panels_ui.commit_files_errors.remove(&hash);
+                self.side_panels_ui.commit_files_cache.insert(hash, files);
+            }
+            (request, result) => {
+                let error = result
+                    .err()
+                    .unwrap_or_else(|| "Invalid history reply.".into());
+                match request {
+                    Request::Log { .. } => self.side_panels_ui.history_error = Some(error),
+                    Request::Files(hash) => {
+                        self.side_panels_ui.commit_files_loading.remove(&hash);
+                        self.side_panels_ui.commit_files_errors.insert(hash, error);
+                    }
+                }
+            }
+        }
+        true
+    }
+
     fn refresh_scm_commits(&mut self) {
         if !self.side_panels_ui.commits_open {
             return;
@@ -14573,23 +14609,18 @@ impl Tessel {
         self.sync_git_project();
         self.scm_commits_project = self.state.active_project;
         self.remote_history.reset();
-        if self.scm_state.remote_source().is_some() {
-            self.remote_history
-                .request(crate::remote::project_history::Request::Log { base: None });
-        }
-        self.side_panels_ui.history_loading = self.remote_history.loading();
+        self.side_panels_ui.history_error = None;
         self.side_panels_ui.expanded_commits.clear();
         self.side_panels_ui.commit_files_cache.clear();
-        if let Some(root) = self.history_local_root() {
-            let rows = crate::side_panels_model::load_git_commit_history(
-                &root,
-                crate::side_panels_model::COMMIT_PROBE_LIMIT,
-            )
-            .unwrap_or_default();
-            self.scm_commits_cache = crate::side_panels_model::CommitHistoryPage::from_probe(rows);
-        } else if self.scm_state.remote_source().is_none() {
-            self.scm_commits_cache = Default::default();
+        self.side_panels_ui.commit_files_errors.clear();
+        self.side_panels_ui.commit_files_loading.clear();
+        if self.history_source().is_some() {
+            self.remote_history
+                .request(crate::remote::project_history::Request::Log { base: None });
+        } else {
+            self.side_panels_ui.history_error = Some("History source is unavailable.".into());
         }
+        self.side_panels_ui.history_loading = self.remote_history.loading();
     }
 
     fn build_dashboard_items(&self) -> Vec<crate::side_panels_model::DashboardItem> {
@@ -18264,6 +18295,14 @@ mod tests {
         ));
         assert_ne!(app.state.active_project, project);
         app.apply_gpui_action(GpuiAction::FocusChatCommit(pane, bound, prefix, full));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while app.remote_history.loading()
+            || !app.side_panels_ui.commit_files_cache.contains_key(&id)
+        {
+            app.poll_scm_history();
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
         let state = app.gpui_snapshot(960., 640., 1.).side_panels;
         assert_eq!(app.state.active_project, project);
         assert!(state.commits_open);

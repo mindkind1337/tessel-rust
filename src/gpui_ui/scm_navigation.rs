@@ -335,8 +335,18 @@ pub(crate) fn history_control(
 ) -> Stateful<Div> {
     let generation = navigation.borrow().generation;
     let mouse_action = action.clone();
-    action_button(element, navigation, key, action, cx).on_click(cx.listener(
-        move |root, event: &gpui::ClickEvent, _, cx| {
+    button(
+        element,
+        navigation,
+        key,
+        move |root, window, cx| {
+            history_refresh_focus(root, &action, window, cx);
+            root.dispatch_action(action.clone(), cx);
+        },
+        cx,
+    )
+    .on_click(
+        cx.listener(move |root, event: &gpui::ClickEvent, window, cx| {
             cx.stop_propagation();
             if !root.app.gpui_scm_navigation_current(generation) {
                 return;
@@ -348,7 +358,28 @@ pub(crate) fn history_control(
             {
                 *pinned = event.click_count() == 2;
             }
+            history_refresh_focus(root, &action, window, cx);
             root.dispatch_action(action, cx);
-        },
-    ))
+        }),
+    )
+}
+
+fn history_refresh_focus(
+    root: &mut TesselGpuiRoot,
+    action: &GpuiAction,
+    window: &mut Window,
+    cx: &mut Context<TesselGpuiRoot>,
+) {
+    if matches!(
+        action,
+        GpuiAction::SidePanels(crate::side_panels_ui::SidePanelsAction::RefreshCommits)
+    ) && let Some(handle) = root
+        .scm_input
+        .navigation
+        .borrow()
+        .handles
+        .get("gpui-scm-history-refresh")
+    {
+        handle.focus(window, cx);
+    }
 }

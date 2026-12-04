@@ -365,6 +365,28 @@ mod tests {
                 .center();
             visual.simulate_click(point, Default::default());
             cx.run_until_parked();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            loop {
+                let ready = view
+                    .update(cx, |root, _, cx| {
+                        root.poll_backend(cx);
+                        cx.notify();
+                        !root
+                            .app
+                            .gpui_snapshot(960., 640., 1.)
+                            .side_panels
+                            .history_loading
+                    })
+                    .unwrap();
+                if ready {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "history did not settle"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
             view.update(cx, |root, _, _| {
                 let state = root.app.gpui_snapshot(960., 640., 1.).side_panels;
                 assert_eq!(state.commits_open, open);

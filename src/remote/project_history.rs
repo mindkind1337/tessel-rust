@@ -1,4 +1,4 @@
-//! Read project history using the selected saved SSH connection.
+//! Project history transport: serialized local reads or the selected saved SSH connection.
 use super::{
     Host,
     project_status::{capture, setup},
@@ -229,6 +229,37 @@ pub(crate) fn patch(
         &tree_script(root, hash, Some(file))?,
     )
 }
+/// A source captured only when queued work starts. Project/checkout changes reset
+/// the worker epoch before polling, so an old reply cannot enter a new panel.
+#[derive(Clone)]
+pub(crate) enum Source {
+    Local(std::path::PathBuf),
+    Ssh(Box<Host>, String),
+}
+impl Source {
+    fn load(self, request: &Request) -> Result<Reply, String> {
+        match self {
+            Self::Ssh(host, root) => {
+                request.load(tokio::process::Command::new("ssh"), *host, &root)
+            }
+            Self::Local(root) => match request {
+                Request::Log { base } => {
+                    crate::side_panels_model::load_git_commit_history_with_base(
+                        &root,
+                        COMMIT_PROBE_LIMIT,
+                        base.as_deref(),
+                    )
+                    .map(Reply::Log)
+                }
+                Request::Files(hash) if valid_hash(hash) => {
+                    crate::side_panels_model::load_commit_files(&root, hash)
+                        .map(|files| Reply::Files(hash.clone(), files))
+                }
+                Request::Files(_) => Err("Invalid Git commit.".into()),
+            },
+        }
+    }
+}
 struct Pending {
     epoch: u64,
     request: Request,
@@ -256,31 +287,38 @@ impl Worker {
         }
         self.queue.push_back(request);
     }
+    #[cfg(test)]
     pub fn poll(&mut self, source: Option<(&Host, &str)>) -> Option<Result<Reply, String>> {
+        self.poll_source(source.map(|(h, r)| Source::Ssh(Box::new(h.clone()), r.into())))
+            .map(|(_, result)| result)
+    }
+    pub fn poll_source(
+        &mut self,
+        source: Option<Source>,
+    ) -> Option<(Request, Result<Reply, String>)> {
         let mut result = None;
         if let Some(p) = &self.pending {
             let value = match p.reply.try_recv() {
                 Err(TryRecvError::Empty) => return None,
-                Err(TryRecvError::Disconnected) => Err("Remote history worker stopped.".into()),
+                Err(TryRecvError::Disconnected) => Err("History worker stopped.".into()),
                 Ok(value) => value,
             };
             if p.epoch == self.epoch {
-                result = Some(value);
+                result = Some((p.request.clone(), value));
             }
             self.pending = None;
         }
-        if let Some((host, root)) = source
+        if let Some(source) = source
             && let Some(request) = self.queue.pop_front()
         {
             let (tx, rx) = mpsc::channel();
-            let (host, root) = (host.clone(), root.to_owned());
             self.pending = Some(Pending {
                 epoch: self.epoch,
                 request: request.clone(),
                 reply: rx,
             });
             std::thread::spawn(move || {
-                let _ = tx.send(request.load(tokio::process::Command::new("ssh"), host, &root));
+                let _ = tx.send(source.load(&request));
             });
         }
         result
@@ -297,6 +335,97 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_history_local_requests_report_empty_files_and_failures() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("repo");
+        std::fs::create_dir(&root).unwrap();
+        let source = Source::Local(root.clone());
+        let mut worker = Worker::default();
+        let wait = |worker: &mut Worker| {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            loop {
+                if let Some(reply) = worker.poll_source(Some(source.clone())) {
+                    break reply;
+                }
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        worker.request(Request::Log { base: None });
+        assert!(worker.loading());
+        let (request, result) = wait(&mut worker);
+        assert_eq!(request, Request::Log { base: None });
+        assert!(result.is_err());
+        assert!(!worker.loading());
+        crate::git::run(&root, &["init", "-q"], None).unwrap();
+        worker.request(Request::Log { base: None });
+        assert!(matches!(wait(&mut worker).1, Ok(Reply::Log(rows)) if rows.is_empty()));
+        std::fs::write(root.join("file.txt"), "synthetic\n").unwrap();
+        crate::git::run(&root, &["add", "file.txt"], None).unwrap();
+        crate::git::run(
+            &root,
+            &[
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/nonexistent",
+                "commit",
+                "-qm",
+                "fixture",
+            ],
+            None,
+        )
+        .unwrap();
+        let hash = crate::git::run(&root, &["rev-parse", "HEAD"], None)
+            .unwrap()
+            .trim()
+            .to_owned();
+        worker.request(Request::Files(hash.clone()));
+        let (request, result) = wait(&mut worker);
+        assert_eq!(request, Request::Files(hash.clone()));
+        assert!(
+            matches!(result, Ok(Reply::Files(id, files)) if id == hash && files[0].path == "file.txt")
+        );
+        let missing = "f".repeat(40);
+        worker.request(Request::Files(missing.clone()));
+        let (request, result) = wait(&mut worker);
+        assert_eq!(request, Request::Files(missing));
+        assert!(result.is_err());
+        assert!(source.load(&Request::Files("--all".into())).is_err());
+    }
+
+    #[test]
+    fn project_history_errors_keep_request_identity_and_drop_old_epochs() {
+        let mut worker = Worker::default();
+        let request = Request::Files("a".repeat(40));
+        let (tx, rx) = mpsc::channel();
+        worker.pending = Some(Pending {
+            epoch: worker.epoch,
+            request: request.clone(),
+            reply: rx,
+        });
+        tx.send(Err("file failure".into())).ok().unwrap();
+        let (tag, result) = worker.poll_source(None).unwrap();
+        assert_eq!(tag, request);
+        assert!(matches!(result, Err(error) if error == "file failure"));
+        let (tx, rx) = mpsc::channel();
+        worker.pending = Some(Pending {
+            epoch: worker.epoch,
+            request,
+            reply: rx,
+        });
+        worker.reset();
+        worker.request(Request::Log { base: None });
+        tx.send(Err("previous project".into())).ok().unwrap();
+        assert!(worker.poll_source(None).is_none());
+        assert!(worker.loading());
+    }
 
     #[test]
     fn remote_history_context_is_framed_and_uses_full_ref_identities() {

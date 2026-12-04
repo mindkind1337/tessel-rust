@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 291/345 (84.3 %) |
+| Cartes clôturées dans le tableau de Hopper | 292/347 (84.1 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Native history toggle, refresh, commit rows and changed files support Tab/Shift+Tab and Enter/Space with stable hash/path identities and project-generation checks. History files now preview on keyboard/single-click and pin on double-click, matching Vue.
+Local and SSH history/file reads share a background worker. Both renderers expose loading, empty and request-scoped errors; Retry retains the previous page and file retries stay scoped to their commit. Unborn repositories remain valid empty histories; stale project replies are rejected.
 
-Five native event tests pass, covering the real two-commit keyboard/pointer flow, Changes navigation and chat/local/synthetic-remote commit links. Strict all-target/all-feature Clippy, formatting and diff checks pass.
+15 focused Rust tests passed, including native keyboard/pointer retry, actual missing Git metadata/object recovery, chat/terminal links and Compatibility Retry in both languages after initial and empty-page failures. Two real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.
 
 ## Travail ouvert
 
-54 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+55 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,7 +42,7 @@ Five native event tests pass, covering the real two-commit keyboard/pointer flow
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-114-539095 | Porter les états chargement/erreur/reprise et le redimensionnement 96–520 px (clavier et souris) de l’historique Git Vue, avec aide sur les refs | À faire |
+| task-116-939955 | Aligner les fichiers de commit locaux sur Vue/SSH : noms littéraux encadrés NUL, renommages, premier parent des merges et statistiques de lignes | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -72,6 +72,7 @@ Five native event tests pass, covering the real two-commit keyboard/pointer flow
 | task-98-298064 | Porter le résumé de comparaison Vue et la section des fichiers déjà commités sur la branche, avec ouverture des différences | En cours |
 | task-102-615960 | Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison | En cours |
 | task-109-819103 | Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust | En cours |
+| task-114-539095 | Porter les états chargement/erreur/reprise et le redimensionnement 96–520 px (clavier et souris) de l’historique Git Vue, avec aide sur les refs | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

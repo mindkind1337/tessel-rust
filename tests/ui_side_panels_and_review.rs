@@ -90,6 +90,81 @@ fn unique_temp_dir(prefix: &str) -> PathBuf {
 }
 
 #[test]
+fn history_error_retry_remains_visible_after_an_empty_page() {
+    use eframe::egui::{self, Event, Modifiers, PointerButton, Rect, Shape, pos2, vec2};
+    fn texts(shape: &Shape, result: &mut Vec<(String, Rect)>) {
+        match shape {
+            Shape::Text(text) => result.push((
+                text.galley.job.text.clone(),
+                Rect::from_min_size(text.pos, text.galley.size()),
+            )),
+            Shape::Vec(shapes) => {
+                for shape in shapes {
+                    texts(shape, result);
+                }
+            }
+            _ => {}
+        }
+    }
+    for french in [false, true] {
+        for loaded in [false, true] {
+            let ctx = egui::Context::default();
+            let mut state = SidePanelsUiState::default();
+            state.commits_open = true;
+            state.history_error = Some("Synthetic history failure".into());
+            let page = side_panels_model::CommitHistoryPage {
+                loaded,
+                ..Default::default()
+            };
+            let mut frame = |events| {
+                let mut action = None;
+                let output = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(600., 500.))),
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            action = show_scm_history_section(ui, &mut state, &page, french);
+                        });
+                    },
+                );
+                (output, action)
+            };
+            frame(vec![]);
+            let (output, _) = frame(vec![]);
+            let mut labels = Vec::new();
+            for shape in output.shapes {
+                texts(&shape.shape, &mut labels);
+            }
+            assert!(labels.iter().any(|(s, _)| s == "Synthetic history failure"));
+            let retry = if french { "Réessayer" } else { "Retry" };
+            let pos = labels.iter().find(|(s, _)| s == retry).unwrap().1.center();
+            let (_, action) = frame(vec![
+                Event::PointerMoved(pos),
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+                Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed: false,
+                    modifiers: Modifiers::NONE,
+                },
+            ]);
+            assert!(matches!(
+                action,
+                Some(side_panels_ui::SidePanelsAction::RefreshCommits)
+            ));
+        }
+    }
+}
+
+#[test]
 fn local_commit_history_shows_overflow_only_after_fifty_commits() {
     use side_panels_model::{COMMIT_PROBE_LIMIT, CommitHistoryPage};
     let temp = tempfile::tempdir().unwrap();

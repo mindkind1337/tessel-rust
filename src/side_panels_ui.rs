@@ -109,6 +109,9 @@ pub struct SidePanelsUiState {
     pub focus_generation: u64,
     last_commit_reveal: u64,
     pub history_loading: bool,
+    pub history_error: Option<String>,
+    pub commit_files_loading: BTreeSet<String>,
+    pub commit_files_errors: BTreeMap<String, String>,
     pub expanded_commits: BTreeSet<String>,
     pub commit_files_cache: BTreeMap<String, Vec<CommitChangedFile>>,
 
@@ -1021,7 +1024,19 @@ pub fn show_scm_history_section(
         .max_height(240.0_f32)
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            if commits.rows.is_empty() {
+            if let Some(error) = &state.history_error {
+                ui.colored_label(pal.danger, error);
+                if ui
+                    .small_button(if french { "Réessayer" } else { "Retry" })
+                    .clicked()
+                {
+                    out = Some(SidePanelsAction::RefreshCommits);
+                }
+            }
+            if commits.visible_rows().next().is_none() {
+                if state.history_error.is_some() && !commits.loaded {
+                    return;
+                }
                 ui.label(
                     RichText::new(if state.history_loading {
                         if french {
@@ -1092,6 +1107,27 @@ pub fn show_scm_history_section(
                     });
                 });
 
+                if expanded {
+                    if let Some(error) = state.commit_files_errors.get(&row.node.hash) {
+                        ui.colored_label(pal.danger, error);
+                    } else if state.commit_files_loading.contains(&row.node.hash) {
+                        ui.label(if french {
+                            "Chargement des fichiers…"
+                        } else {
+                            "Loading files…"
+                        });
+                    } else if state
+                        .commit_files_cache
+                        .get(&row.node.hash)
+                        .is_some_and(Vec::is_empty)
+                    {
+                        ui.label(if french {
+                            "Aucun changement de fichier dans ce commit."
+                        } else {
+                            "No file changes in this commit."
+                        });
+                    }
+                }
                 if expanded && let Some(files) = state.commit_files_cache.get(&row.node.hash) {
                     for f in files {
                         ui.horizontal(|ui| {

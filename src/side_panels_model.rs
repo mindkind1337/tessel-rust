@@ -1738,9 +1738,24 @@ pub fn load_git_commit_history_with_base(
     base: Option<&str>,
 ) -> Result<Vec<CommitHistoryRow>, String> {
     let base = history_refs::base_ref(base)?;
-    let head = run_git_safe(cwd, &["rev-parse", "--verify", "HEAD"])?
-        .trim()
-        .to_owned();
+    let head = match run_git_safe(cwd, &["rev-parse", "--verify", "HEAD"]) {
+        Ok(head) => head.trim().to_owned(),
+        Err(error) => {
+            // An unborn branch is a valid empty history. Other failures (including
+            // a missing repository or broken metadata) must remain visible errors.
+            let initial = run_git_safe(
+                cwd,
+                &[
+                    "status",
+                    "--porcelain=v2",
+                    "--branch",
+                    "--untracked-files=no",
+                ],
+            )
+            .is_ok_and(|status| status.lines().any(|line| line == "# branch.oid (initial)"));
+            return if initial { Ok(Vec::new()) } else { Err(error) };
+        }
+    };
     let current = run_git_safe(cwd, &["symbolic-ref", "--quiet", "HEAD"])
         .unwrap_or_default()
         .trim()

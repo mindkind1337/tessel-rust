@@ -2515,6 +2515,56 @@ fn render_scm_commits_dock(
         .flex_col()
         .gap(px(2.0));
 
+    if let Some(error) = &sp.history_error {
+        list = list.child(
+            div()
+                .id("scm-history-error")
+                .debug_selector(|| "scm-history-error".into())
+                .text_size(px(11.))
+                .text_color(tokens.danger)
+                .child(error.clone())
+                .child(super::scm_navigation::history_control(
+                    div()
+                        .id("scm-history-retry")
+                        .debug_selector(|| "scm-history-retry".into())
+                        .focus(|s| s.bg(tokens.accent_soft))
+                        .cursor_pointer()
+                        .child(if french { "Réessayer" } else { "Retry" }),
+                    &input.navigation,
+                    "scm-history-retry".into(),
+                    GpuiAction::SidePanels(SidePanelsAction::RefreshCommits),
+                    cx,
+                )),
+        );
+    }
+    if !sp.commits.loaded && sp.history_error.is_none() {
+        list = list.child(
+            div()
+                .id("scm-history-loading")
+                .debug_selector(|| "scm-history-loading".into())
+                .text_size(px(11.))
+                .text_color(tokens.text_dim)
+                .child(if french {
+                    "Chargement du graphe…"
+                } else {
+                    "Loading graph…"
+                }),
+        );
+    } else if sp.commits.loaded && sp.commits.visible_rows().next().is_none() {
+        list = list.child(
+            div()
+                .id("scm-history-empty")
+                .debug_selector(|| "scm-history-empty".into())
+                .text_size(px(11.))
+                .text_color(tokens.text_dim)
+                .child(if french {
+                    "Aucun commit pour le moment."
+                } else {
+                    "No commits yet."
+                }),
+        );
+    }
+
     if input.last_history_reveal.get() != sp.commits.focus_generation
         && let Some(selected) = &sp.commits.selected
     {
@@ -2613,6 +2663,58 @@ fn render_scm_commits_dock(
                         })),
                 ),
         );
+
+        if expanded {
+            let message = if let Some(error) = sp.commit_files_errors.get(&hash) {
+                Some((error.clone(), true))
+            } else if sp.commit_files_loading.contains(&hash) {
+                Some((
+                    if french {
+                        "Chargement des fichiers…"
+                    } else {
+                        "Loading files…"
+                    }
+                    .into(),
+                    false,
+                ))
+            } else if sp.commit_files.get(&hash).is_some_and(Vec::is_empty) {
+                Some((
+                    if french {
+                        "Aucun changement de fichier dans ce commit."
+                    } else {
+                        "No file changes in this commit."
+                    }
+                    .into(),
+                    false,
+                ))
+            } else {
+                None
+            };
+            if let Some((message, error)) = message {
+                list = list.child(
+                    div()
+                        .pl(px(graph_w + 14.))
+                        .text_size(px(11.))
+                        .text_color(if error {
+                            tokens.danger
+                        } else {
+                            tokens.text_dim
+                        })
+                        .id(SharedString::from(format!(
+                            "scm-history-files-state-{hash}"
+                        )))
+                        .debug_selector(move || {
+                            if error {
+                                "scm-history-files-error"
+                            } else {
+                                "scm-history-files-state"
+                            }
+                            .into()
+                        })
+                        .child(message),
+                );
+            }
+        }
 
         if expanded && let Some(files) = sp.commit_files.get(&hash) {
             for cf in files.iter() {

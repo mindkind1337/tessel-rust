@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "d605a01",
+  "last_verified_rust_commit": "415ff8a",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Navigation clavier des lignes, contrôles et commits/fichiers de l’historique Git natif raccordée. L’historique ouvre en aperçu et épingle au double clic. Restent son redimensionnement et ses états chargement/erreur/reprise, la validation complète Compatibility, les captures comparables, le transport SSH de comparaison, les totaux et les liens de revue."
+    "status": "Historique local/SSH chargé en arrière-plan, erreurs et reprises par requête dans les deux interfaces. Navigation clavier et intention aperçu/épinglage raccordées. Restent le redimensionnement, l’aide sur les références, les noms/statistiques des fichiers de commit locaux, la validation visuelle et les autres écarts de comparaison Git."
   },
   "reports": [
     {
@@ -840,6 +840,13 @@
       "completed": "Native history toggle, refresh, commit rows and changed files support Tab/Shift+Tab and Enter/Space with stable hash/path identities and project-generation checks. History files now preview on keyboard/single-click and pin on double-click, matching Vue.",
       "validation": "Five native event tests pass, covering the real two-commit keyboard/pointer flow, Changes navigation and chat/local/synthetic-remote commit links. Strict all-target/all-feature Clippy, formatting and diff checks pass.",
       "remaining": "History resize controls, loading/empty/error/retry states, refs help, full Compatibility keyboard acceptance and matched visual verification; broader Git comparison gaps remain open."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b680 (this publication)",
+      "completed": "Local and SSH history/file reads share a background worker. Both renderers expose loading, empty and request-scoped errors; Retry retains the previous page and file retries stay scoped to their commit. Unborn repositories remain valid empty histories; stale project replies are rejected.",
+      "validation": "15 focused Rust tests passed, including native keyboard/pointer retry, actual missing Git metadata/object recovery, chat/terminal links and Compatibility Retry in both languages after initial and empty-page failures. Two real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
+      "remaining": "History resizing and refs help; local commit-file NUL/rename/first-parent/statistics parity; matched visual acceptance and broader Git comparison gaps. No complete parity claim."
     }
   ],
   "domains": [

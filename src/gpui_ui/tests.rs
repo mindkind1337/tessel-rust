@@ -2689,12 +2689,9 @@ fn git_commit_links_click_in_claude_chat_opens_history(test: &mut gpui::TestAppC
         let done = view
             .update(cx, |root, _, cx| {
                 root.poll_backend(cx);
-                root.app
-                    .gpui_snapshot(960., 640., 4.)
-                    .side_panels
-                    .commits
-                    .selected
-                    .is_some()
+                cx.notify();
+                let panel = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+                panel.commits.selected.is_some() && !panel.history_loading
             })
             .unwrap();
         if done {
@@ -2823,6 +2820,27 @@ fn check_terminal_commit_click(test: &mut gpui::TestAppContext, remote: bool) {
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     visual.simulate_click(point, Default::default());
     cx.run_until_parked();
+    if !remote {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        loop {
+            let ready = view
+                .update(cx, |root, _, cx| {
+                    root.poll_backend(cx);
+                    cx.notify();
+                    let panel = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+                    panel.commits.selected.is_some() && !panel.history_loading
+                })
+                .unwrap();
+            if ready {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "local history did not load"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+    }
     view.update(cx, |root, _, _| {
         let panel = root.app.gpui_snapshot(960., 640., 4.).side_panels;
         assert_eq!(panel.commits.selected.as_deref(), Some(hash.as_str()));

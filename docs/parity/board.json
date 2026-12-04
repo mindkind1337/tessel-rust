@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
     "To do": 8,
-    "Doing": 29,
+    "Doing": 30,
     "Review": 17,
-    "Done": 291
+    "Done": 292
   },
   "open": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "state": "To do",
-      "id": "task-114-539095",
-      "title": "Porter les états chargement/erreur/reprise et le redimensionnement 96–520 px (clavier et souris) de l’historique Git Vue, avec aide sur les refs"
+      "id": "task-116-939955",
+      "title": "Aligner les fichiers de commit locaux sur Vue/SSH : noms littéraux encadrés NUL, renommages, premier parent des merges et statistiques de lignes"
     },
     {
       "state": "Doing",
@@ -192,6 +192,11 @@
       "state": "Doing",
       "id": "task-109-819103",
       "title": "Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust"
+    },
+    {
+      "state": "Doing",
+      "id": "task-114-539095",
+      "title": "Porter les états chargement/erreur/reprise et le redimensionnement 96–520 px (clavier et souris) de l’historique Git Vue, avec aide sur les refs"
     },
     {
       "state": "Review",

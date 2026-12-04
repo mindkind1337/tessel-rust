@@ -620,6 +620,9 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_error: Option<String>,
     pub commits_open: bool,
     pub history_loading: bool,
+    pub history_error: Option<String>,
+    pub commit_files_loading: BTreeSet<String>,
+    pub commit_files_errors: BTreeMap<String, String>,
     pub commits: crate::side_panels_model::CommitHistoryPage,
     pub expanded_commits: BTreeSet<String>,
     pub commit_files: BTreeMap<String, Vec<crate::side_panels_model::CommitChangedFile>>,
@@ -5741,6 +5744,9 @@ impl Tessel {
             scm_error,
             commits_open: self.side_panels_ui.commits_open,
             history_loading: self.remote_history.loading(),
+            history_error: self.side_panels_ui.history_error.clone(),
+            commit_files_loading: self.side_panels_ui.commit_files_loading.clone(),
+            commit_files_errors: self.side_panels_ui.commit_files_errors.clone(),
             commits: if visible == Some(SideTab::Changes) {
                 self.scm_commits_cache.clone()
             } else {

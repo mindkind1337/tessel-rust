@@ -80,7 +80,9 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
         loop {
             let ready = view
                 .update(cx, |root, _, cx| {
-                    root.poll_backend(cx);
+                    if root.poll_backend(cx) {
+                        cx.notify();
+                    }
                     let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
                     !sp.history_loading && sp.commits.visible_rows().count() == 2
                 })
@@ -101,7 +103,103 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     cx.simulate_keystrokes(view.into(), "space");
     settle_history(cx);
     focus_is(cx, "gpui-scm-history-refresh");
+    // A failed refresh retains the previous page and offers a real retry.
+    let head_file = project.join(".git/HEAD");
+    let saved_head = std::fs::read(&head_file).unwrap();
+    std::fs::write(&head_file, "invalid synthetic HEAD\n").unwrap();
+    click(cx, "scm-history-refresh", 1);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+    loop {
+        let failed = view
+            .update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+                let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+                if sp.history_error.is_some() {
+                    assert_eq!(sp.commits.visible_rows().count(), 2);
+                    assert!(!sp.history_loading);
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap();
+        if failed {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("scm-history-error")
+            .is_some()
+    );
+    std::fs::write(&head_file, saved_head).unwrap();
+    click(cx, "scm-history-retry", 1);
+    settle_history(cx);
+    focus_is(cx, "gpui-scm-history-refresh");
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("scm-history-error")
+            .is_none()
+    );
+    // A missing object fails only this commit's files; folding/reopening retries it.
+    let object = project
+        .join(".git/objects")
+        .join(&head[..2])
+        .join(&head[2..]);
+    let saved_object = std::fs::read(&object).unwrap();
+    std::fs::remove_file(&object).unwrap();
     cx.simulate_keystrokes(view.into(), "tab enter");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+    loop {
+        let failed = view
+            .update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+                let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+                sp.commit_files_errors.contains_key(&head)
+                    && !sp.commit_files_loading.contains(&head)
+            })
+            .unwrap();
+        if failed {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("scm-history-files-error")
+            .is_some()
+    );
+    std::fs::write(&object, saved_object).unwrap();
+    cx.simulate_keystrokes(view.into(), "space space");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+    loop {
+        let ready = view
+            .update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .commit_files
+                    .contains_key(&head)
+            })
+            .unwrap();
+        if ready {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
     cx.refresh().unwrap();
     focus_is(cx, commit_id);
     view.update(cx, |root, _, _| {
@@ -126,7 +224,9 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
         loop {
             let ready = view
                 .update(cx, |root, _, cx| {
-                    root.poll_backend(cx);
+                    if root.poll_backend(cx) {
+                        cx.notify();
+                    }
                     let snapshot = root.app.gpui_snapshot(960., 640., 4.);
                     snapshot
                         .view_tabs

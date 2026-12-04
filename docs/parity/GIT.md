@@ -276,3 +276,15 @@ This does not close all history parity. The 96–520 px resizer (including its k
 Validation: five distinct native event tests passed. The new two-commit repository scenario covers toggle/refresh Tab order, Enter expansion, ignored held activation, traversal into changed files, keyboard and single-click previews, double-click pinning, backward traversal, collapsing/reopening and project-generation invalidation. The complete Changes keyboard flow and commit links from chat, local terminal and a synthetic remote terminal remain green.
 
 Strict all-target/all-feature Clippy, formatting and diff checks passed.
+
+### Background history reads and request-scoped errors (b680)
+
+Local log and commit-file reads now share the existing serialized history worker with SSH. The UI enqueues work and polling applies the tagged result; it no longer runs local history commands inside render/action paths. A project or checkout refresh invalidates the previous epoch, coalesces duplicate requests and rejects delayed replies. The captured source is either a local directory or the selected SSH connection; an unavailable SSH source cannot fall back to a local path.
+
+Errors carry their originating request, so a file-list failure appears under its commit instead of replacing the whole history. Both renderers show initial loading, empty history, history errors with Retry, file loading, file errors and empty file changes. A failed log refresh retains the previous page; a failed file request can be retried by folding/reopening that commit. Native Retry returns focus to the stable history-refresh control. Local unborn branches are recognized as valid empty history; other repository failures are no longer silently converted to an empty page.
+
+The resizer and refs help remain open in task-114-539095. A separate gap remains in the pre-existing local commit-file reader: it still needs the NUL-framed rename/first-parent/statistics behavior already present in the SSH reader. No complete history or visual-parity certification is claimed.
+
+Validation: 15 focused Rust tests passed. Native event tests exercise recovery after broken repository metadata and a missing commit object, stable Retry focus, keyboard/pointer navigation and preview/pin intent. Chat/local/synthetic-remote terminal commit links and branch comparison remain green. Compatibility tests click Retry in both languages after an initial failure and after a previously loaded empty page. Two real-SSH integration cases remain ignored because they require the dedicated SSH fixture.
+
+Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests passed.
