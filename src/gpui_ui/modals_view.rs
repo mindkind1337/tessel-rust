@@ -25,6 +25,7 @@ use crate::{
     teams_relay::RELAY_HOURLY_CHOICES,
     teams_ui::TeamsUiAction,
 };
+use gpui::AppContext as _;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, PathBuilder,
     Rgba, SharedString, StatefulInteractiveElement, Styled, canvas, div, point,
@@ -1382,13 +1383,30 @@ fn render_share_modal(
                             for range in ranges.iter().filter(|r| r.start >= offset && r.end <= end) {
                                 row = row.child(div().flex_shrink_0().child(output.text[cursor..range.start].to_owned()));
                                 let hash = output.text[range.clone()].to_owned();
-                                let action = ShareGpuiAction::GuestPaneCommit(output.clone(), hash.clone());
+                                let hover_output = output.clone();
+                                let click_output = output.clone();
+                                let hover_hash = hash.clone();
+                                let click_hash = hash.clone();
+                                let state = panes.links.get(&hash).cloned().unwrap_or_default();
+                                let known = matches!(state, crate::guest_git::lookup::State::Found(_));
+                                let tooltip = state.tooltip(french);
+                                let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
                                 let start = range.start;
                                 row = row.child(div().id(("guest-pane-commit", start))
                                     .debug_selector(move || format!("guest-pane-commit-{start}"))
-                                    .flex_shrink_0().cursor_pointer().text_color(tokens.accent).child(hash)
-                                    .on_click(cx.listener(move |root, _, _, cx| {
-                                        root.dispatch(GpuiAction::Share(action.clone()), cx);
+                                    .flex_shrink_0().child(hash)
+                                    .when(known, |el| el.cursor_pointer().text_color(tokens.accent).border_b_1().border_color(tokens.accent))
+                                    .tooltip(move |_, cx| cx.new(|_| super::chrome::ToolbarTooltip {
+                                        text: tooltip.clone().into(), bg, fg, border,
+                                    }).into())
+                                    .on_hover(cx.listener(move |root, hovered: &bool, _, cx| {
+                                        if *hovered { root.dispatch(GpuiAction::Share(ShareGpuiAction::GuestPaneResolve(
+                                            hover_output.clone(), hover_hash.clone(), None)), cx); }
+                                    }))
+                                    .on_click(cx.listener(move |root, _, window, cx| {
+                                        cx.stop_propagation();
+                                        root.dispatch(GpuiAction::Share(ShareGpuiAction::GuestPaneResolve(
+                                            click_output.clone(), click_hash.clone(), Some(window.modifiers().control))), cx);
                                     })));
                                 cursor = range.end;
                             }

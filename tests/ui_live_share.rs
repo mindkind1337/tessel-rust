@@ -675,10 +675,19 @@ fn draw_guest_files(
     panel: &mut SharePanel,
     events: Vec<Event>,
 ) -> egui::FullOutput {
+    draw_guest_files_with_modifiers(ctx, panel, events, Modifiers::NONE)
+}
+fn draw_guest_files_with_modifiers(
+    ctx: &egui::Context,
+    panel: &mut SharePanel,
+    events: Vec<Event>,
+    modifiers: Modifiers,
+) -> egui::FullOutput {
     ctx.run(
         egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1200., 1000.))),
             focused: true,
+            modifiers,
             events,
             ..Default::default()
         },
@@ -1575,7 +1584,7 @@ fn compatibility_guest_linked_commit_outside_page_is_visible_and_project_bound()
 }
 
 #[test]
-fn compatibility_guest_pane_commit_click_and_stale_output_guards() {
+fn compatibility_guest_linked_commit_pane_hover_copy_and_stale_output_guards() {
     let (dir, host, mut panel) = guest_file_fixture();
     let hash = linked_commit_fixture::outside_commit(&dir.path().join("p1"), dir.path());
     let scope = panel.guest_git_snapshot().scope.unwrap();
@@ -1587,7 +1596,7 @@ fn compatibility_guest_pane_commit_click_and_stale_output_guards() {
                 project_id: 1,
                 title: "Build output".into(),
                 is_agent: false,
-                output: format!("built {}\n", hash.as_str()),
+                output: format!("built {}\ncopy {hash}\n", &hash[..39]),
             },
             share::SharedPaneSnapshot {
                 id: 42,
@@ -1622,6 +1631,24 @@ fn compatibility_guest_pane_commit_click_and_stale_output_guards() {
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(10));
     };
+    // An unresolved Ctrl-click must never copy after changing projects.
+    assert!(panel.resolve_guest_pane_commit(&output, &hash, Some(true)));
+    panel.apply_gpui_share_action(
+        share_panel::ShareGpuiAction::GuestProject {
+            session: scope.session,
+            project: 2,
+        },
+        &[],
+    );
+    panel.poll_guest_requests();
+    assert!(panel.take_guest_commit_copy().is_none());
+    panel.apply_gpui_share_action(
+        share_panel::ShareGpuiAction::GuestProject {
+            session: scope.session,
+            project: 1,
+        },
+        &[],
+    );
     let mut forged = output.clone();
     forged.text = "built dead123".into();
     assert!(!panel.navigate_guest_pane_commit(&forged, "dead123"));
@@ -1636,7 +1663,51 @@ fn compatibility_guest_pane_commit_click_and_stale_output_guards() {
         drawn = draw_guest_files(&ctx, &mut panel, vec![]);
     }
     assert!(!has_text_containing(&drawn.shapes, "Other project pane"));
+    let hover_link = find_text_center(&drawn.shapes, &hash[..39]).unwrap();
+    draw_guest_files(&ctx, &mut panel, vec![Event::PointerMoved(hover_link)]);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        draw_guest_files(&ctx, &mut panel, vec![]);
+        assert_eq!(panel.guest_sub_view, share_panel::GuestSubView::Panes);
+        if matches!(
+            panel.guest_panes_view().unwrap().links.get(&hash[..39]),
+            Some(guest_git::lookup::State::Found(_))
+        ) {
+            break;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // Leave the hover tooltip and query the current target after layout settles.
+    draw_guest_files(&ctx, &mut panel, vec![Event::PointerGone]);
+    let drawn = draw_guest_files(&ctx, &mut panel, vec![]);
     let link = find_text_center(&drawn.shapes, hash.as_str()).unwrap();
+    let mut events = click_events(link);
+    for event in &mut events {
+        if let Event::PointerButton { modifiers, .. } = event {
+            *modifiers = Modifiers::CTRL;
+        }
+    }
+    let mut copied = draw_guest_files_with_modifiers(&ctx, &mut panel, events, Modifiers::CTRL);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        if copied
+            .platform_output
+            .commands
+            .iter()
+            .any(|c| matches!(c, egui::OutputCommand::CopyText(text) if text == &hash))
+        {
+            break;
+        }
+        assert_eq!(panel.guest_sub_view, share_panel::GuestSubView::Panes);
+        assert!(
+            Instant::now() < deadline,
+            "cold Ctrl-click did not copy the confirmed full ID"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+        copied = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    assert_eq!(panel.guest_sub_view, share_panel::GuestSubView::Panes);
     draw_guest_files(&ctx, &mut panel, click_events(link));
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {

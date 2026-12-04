@@ -211,6 +211,9 @@ pub struct SharePanel {
     pub guest_new_file_name: String,
     guest_git: crate::guest_git::Controller,
     guest_git_reveal: bool,
+    guest_commit_links: crate::guest_git::lookup::Cache,
+    guest_commit_intent: Option<(guest_panes::Output, String, bool)>,
+    guest_commit_copy: Option<(guest_panes::Output, String)>,
     pub(crate) workspace_comparison_request: bool,
     confirm_guest_git_discard: bool,
     guest_task_board: crate::guest_task_board::Controller,
@@ -271,6 +274,9 @@ impl Default for SharePanel {
             guest_new_file_name: String::new(),
             guest_git: Default::default(),
             guest_git_reveal: false,
+            guest_commit_links: Default::default(),
+            guest_commit_intent: None,
+            guest_commit_copy: None,
             workspace_comparison_request: false,
             confirm_guest_git_discard: false,
             guest_task_board: Default::default(),
@@ -443,6 +449,7 @@ impl SharePanel {
             || self.guest_versions.busy()
             || self.guest_history.busy()
             || self.guest_git.busy()
+            || self.guest_commit_links.busy()
     }
     pub fn guest_task_snapshot(&self) -> crate::guest_task_board::Snapshot {
         self.guest_task_board.snapshot()
@@ -527,6 +534,7 @@ impl SharePanel {
         }
         changed |= self.guest_file_listing.poll(Instant::now());
         changed |= self.guest_git.poll(Instant::now());
+        changed |= self.poll_guest_commit_links();
         let git = self.guest_git_snapshot();
         if self.guest_sub_view == GuestSubView::Git
             && git.selected_commit.is_some()
@@ -588,6 +596,11 @@ impl SharePanel {
         changed |= self.guest_file_editor.bind(scope, file_writable);
         changed |= self.guest_file_listing.bind(scope);
         changed |= self.guest_git.bind(scope, rights.git);
+        if self.guest_commit_links.bind(scope) {
+            self.guest_commit_intent = None;
+            self.guest_commit_copy = None;
+            changed = true;
+        }
         if self.guest_files_scope != scope {
             self.next_guest_file = None;
             self.save_then_close = None;
@@ -3063,6 +3076,7 @@ impl SharePanel {
         }
         let pane_view = self.guest_panes_view();
         let mut commit_click = None;
+        let mut commit_hovers = Vec::new();
         let Some(sess) = &self.guest_session else {
             return;
         };
@@ -3137,8 +3151,32 @@ impl SharePanel {
                                                 .monospace(),
                                         );
                                         let hash = &output.text[range.clone()];
-                                        if ui.link(RichText::new(hash).monospace()).clicked() {
-                                            commit_click = Some((output.clone(), hash.to_owned()));
+                                        let state = pane_view
+                                            .as_ref()
+                                            .and_then(|v| v.links.get(hash))
+                                            .cloned()
+                                            .unwrap_or_default();
+                                        let mut label = RichText::new(hash).monospace();
+                                        if matches!(
+                                            state,
+                                            crate::guest_git::lookup::State::Found(_)
+                                        ) {
+                                            label = label
+                                                .color(ui.visuals().hyperlink_color)
+                                                .underline();
+                                        }
+                                        let response = ui
+                                            .add(egui::Label::new(label).sense(Sense::click()))
+                                            .on_hover_text(state.tooltip(french));
+                                        if response.hovered() {
+                                            commit_hovers.push((output.clone(), hash.to_owned()));
+                                        }
+                                        if response.clicked() {
+                                            commit_click = Some((
+                                                output.clone(),
+                                                hash.to_owned(),
+                                                ui.input(|i| i.modifiers.ctrl),
+                                            ));
                                         }
                                         cursor = range.end;
                                     }
@@ -3199,8 +3237,18 @@ impl SharePanel {
                 }
             }
         }
-        if let Some((output, hash)) = commit_click {
-            self.navigate_guest_pane_commit(&output, &hash);
+        for (output, hash) in commit_hovers {
+            self.resolve_guest_pane_commit(&output, &hash, None);
+        }
+        if let Some((output, hash, copy)) = commit_click {
+            if copy {
+                self.resolve_guest_pane_commit(&output, &hash, Some(true));
+            } else {
+                self.navigate_guest_pane_commit(&output, &hash);
+            }
+        }
+        if let Some(hash) = self.take_guest_commit_copy() {
+            ui.ctx().copy_text(hash);
         }
     }
 
@@ -3536,7 +3584,7 @@ pub(crate) enum ShareGpuiAction {
     GuestDraftTouch(crate::guest_task_board::Scope),
     GuestGitTab(crate::guest_task_board::Scope),
     GuestPane(crate::guest_task_board::Scope, Option<u64>),
-    GuestPaneCommit(guest_panes::Output, String),
+    GuestPaneResolve(guest_panes::Output, String, Option<bool>),
     GuestGitHistory(crate::guest_task_board::Scope, u16),
     GuestGitSelect(crate::guest_task_board::Scope, String),
     GuestGitFiles(crate::guest_task_board::Scope),
@@ -3807,8 +3855,8 @@ impl SharePanel {
                 self.select_guest_project(session, project)
             }
             ShareGpuiAction::GuestPane(scope, pane) => self.select_guest_pane(scope, pane),
-            ShareGpuiAction::GuestPaneCommit(output, hash) => {
-                self.navigate_guest_pane_commit(&output, &hash);
+            ShareGpuiAction::GuestPaneResolve(output, hash, intent) => {
+                self.resolve_guest_pane_commit(&output, &hash, intent);
             }
             ShareGpuiAction::GuestGitTab(scope) => {
                 self.poll_guest_scope();

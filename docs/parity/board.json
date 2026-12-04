@@ -1,11 +1,11 @@
 {
   "date": "2026-12-04",
-  "scope": "Cartes attribuées à Hopper dans le tableau Tessel au relevé du 4 décembre",
+  "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
-    "To do": 8,
+    "To do": 7,
     "Doing": 25,
     "Review": 17,
-    "Done": 273
+    "Done": 275
   },
   "open": [
     {
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "To do",
-      "id": "task-92-612664",
-      "title": "P11-14 : survol des liens de commits invités, cache borné par session/projet et copie Ctrl-clic"
     },
     {
       "state": "Doing",

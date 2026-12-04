@@ -25,6 +25,7 @@ pub(crate) struct View {
     pub selected: Option<u64>,
     pub output: Option<Output>,
     pub missing_project_identity: bool,
+    pub links: std::collections::BTreeMap<String, crate::guest_git::lookup::State>,
 }
 
 impl SharePanel {
@@ -64,12 +65,28 @@ impl SharePanel {
                 pane: p.0,
                 text: Arc::from(p.2.as_str()),
             });
+        let links = output
+            .as_ref()
+            .map(|o| {
+                o.candidates()
+                    .into_iter()
+                    .map(|r| {
+                        let hash = &o.text[r];
+                        (
+                            hash.to_owned(),
+                            self.guest_commit_links.state(scope, hash, Instant::now()),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         Some(View {
             scope,
             panes,
             selected,
             output,
             missing_project_identity,
+            links,
         })
     }
 
@@ -91,17 +108,80 @@ impl SharePanel {
         }
     }
 
-    pub(crate) fn navigate_guest_pane_commit(&mut self, output: &Output, hash: &str) -> bool {
-        self.poll_guest_scope();
-        if self.guest_sub_view != GuestSubView::Panes
-            || self.guest_panes_view().and_then(|v| v.output).as_ref() != Some(output)
-            || !output
+    fn valid_pane_commit(&self, output: &Output, hash: &str) -> bool {
+        self.guest_sub_view == GuestSubView::Panes
+            && self.guest_panes_view().and_then(|v| v.output).as_ref() == Some(output)
+            && output
                 .candidates()
                 .iter()
                 .any(|r| &output.text[r.clone()] == hash)
+    }
+    pub(crate) fn navigate_guest_pane_commit(&mut self, output: &Output, hash: &str) -> bool {
+        self.resolve_guest_pane_commit(output, hash, Some(false))
+    }
+    pub(crate) fn resolve_guest_pane_commit(
+        &mut self,
+        output: &Output,
+        hash: &str,
+        intent: Option<bool>,
+    ) -> bool {
+        self.poll_guest_scope();
+        if !self.valid_pane_commit(output, hash) {
+            return false;
+        }
+        if intent.is_some() {
+            self.guest_commit_intent = None;
+            self.guest_commit_copy = None;
+        }
+        if !self
+            .guest_commit_links
+            .request(output.scope, hash, Instant::now())
         {
             return false;
         }
-        self.navigate_guest_commit(output.scope, hash)
+        if let Some(copy) = intent {
+            self.guest_commit_intent = Some((output.clone(), hash.into(), copy));
+        }
+        self.poll_guest_commit_links();
+        true
+    }
+    pub(super) fn poll_guest_commit_links(&mut self) -> bool {
+        use crate::guest_git::lookup::State;
+        let mut changed = if let Some(session) = &self.guest_session {
+            self.guest_commit_links
+                .poll(Instant::now(), |v| session.request(v))
+        } else {
+            false
+        };
+        if let Some((output, hash, copy)) = self.guest_commit_intent.take() {
+            if !self.valid_pane_commit(&output, &hash) {
+                return true;
+            }
+            match self
+                .guest_commit_links
+                .state(output.scope, &hash, Instant::now())
+            {
+                State::Found(id) => {
+                    if copy {
+                        self.guest_commit_copy = Some((output, id));
+                    } else {
+                        self.navigate_guest_commit(output.scope, &id);
+                    }
+                    changed = true;
+                }
+                State::Unknown | State::Pending => {
+                    self.guest_commit_intent = Some((output, hash, copy))
+                }
+                _ => changed = true,
+            }
+        }
+        changed
+    }
+    pub(crate) fn take_guest_commit_copy(&mut self) -> Option<String> {
+        self.poll_guest_scope();
+        let (output, hash) = self.guest_commit_copy.take()?;
+        (self.guest_sub_view == GuestSubView::Panes
+            && self.guest_panes_view().and_then(|v| v.output).as_ref() == Some(&output))
+        .then_some(hash)
     }
 }

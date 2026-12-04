@@ -69,7 +69,7 @@ fn native_guest_linked_commit_outside_page_opens_files_and_clears_on_project_swi
     assert!(visual.debug_bounds("guest-pane-42").is_none());
     let pane = visual.debug_bounds("guest-pane-41").unwrap();
     visual.simulate_click(pane.center(), Default::default());
-    loop {
+    let point = loop {
         view.update(cx, |root, _, cx| {
             if root.poll_backend(cx) {
                 cx.notify();
@@ -79,12 +79,58 @@ fn native_guest_linked_commit_outside_page_opens_files_and_clears_on_project_swi
         cx.refresh().unwrap();
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
         if let Some(link) = visual.debug_bounds("guest-pane-commit-6") {
-            visual.simulate_click(link.center(), Default::default());
+            visual.simulate_mouse_move(link.center(), None, Default::default());
+            break link.center();
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let checked = view
+            .update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+                let sh = root.app.gpui_snapshot(1100., 850., 4.).modals.share;
+                assert!(!sh.guest_git_open, "hover must not navigate");
+                sh.guest_panes
+                    .as_ref()
+                    .and_then(|v| v.links.get(&hash))
+                    .is_some_and(|s| matches!(s, crate::guest_git::lookup::State::Found(_)))
+            })
+            .unwrap();
+        cx.refresh().unwrap();
+        if checked {
             break;
         }
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(10));
     }
+    gpui::VisualTestContext::from_window(view.into(), cx).simulate_click(
+        point,
+        gpui::Modifiers {
+            control: true,
+            ..Default::default()
+        },
+    );
+    cx.run_until_parked();
+    assert_eq!(
+        cx.update(|cx| cx.read_from_clipboard().and_then(|i| i.text())),
+        Some(hash.clone())
+    );
+    view.update(cx, |root, _, _| {
+        assert!(
+            !root
+                .app
+                .gpui_snapshot(1100., 850., 4.)
+                .modals
+                .share
+                .guest_git_open
+        )
+    })
+    .unwrap();
+    gpui::VisualTestContext::from_window(view.into(), cx).simulate_click(point, Default::default());
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let ready = view

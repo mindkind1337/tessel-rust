@@ -595,6 +595,16 @@ fn real_guest_commit_files_resolves_abbreviations_without_disclosing_unshared_pa
         assert!(!short.to_string().contains("outside.txt"));
         assert!(!short.to_string().contains(".env"));
         assert!(short.get("author").is_none() && short.get("message").is_none());
+        let resolved = repo
+            .request(
+                "scm.commitFiles",
+                json!({"commit":&id[..length],"resolveOnly":true}),
+            )
+            .unwrap();
+        assert_eq!(
+            resolved,
+            json!({"resolved":true,"requested":&id[..length],"commit":id})
+        );
     }
     let versions = repo
         .request(
@@ -628,12 +638,31 @@ fn real_guest_commit_files_rejects_tag_blob_tree_and_revision_expressions() {
     ]);
     for object in ["HEAD:visible.txt", "HEAD^{tree}", "refs/tags/annotated"] {
         let id = String::from_utf8(repo.command(&["rev-parse", object])).unwrap();
+        let resolved = repo
+            .request(
+                "scm.commitFiles",
+                json!({"commit":&id[..7],"resolveOnly":true}),
+            )
+            .unwrap();
+        assert_eq!(
+            resolved,
+            json!({"resolved":true,"requested":&id[..7],"commit":null})
+        );
         assert!(
             repo.request("scm.commitFiles", json!({"commit":&id[..7]}))
                 .is_err(),
             "{object}"
         );
     }
+    let missing = "0".repeat(40);
+    assert_eq!(
+        repo.request(
+            "scm.commitFiles",
+            json!({"commit":missing,"resolveOnly":true})
+        )
+        .unwrap(),
+        json!({"resolved":true,"requested":missing,"commit":null})
+    );
     let id = head(&mut repo);
     for value in [
         format!("{}^", &id[..7]),
@@ -765,6 +794,11 @@ fn real_guest_commit_files_and_history_refuse_bare_repository_roots() {
             let error = repo.request(op, json!({"commit":hash})).unwrap_err();
             assert_eq!(error, "Git metadata is not shared.");
         }
+        assert_eq!(
+            repo.request("scm.commitFiles", json!({"commit":hash,"resolveOnly":true}))
+                .unwrap_err(),
+            "Git metadata is not shared."
+        );
     }
 }
 

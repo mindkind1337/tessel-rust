@@ -9,22 +9,29 @@ fn oid(value: &str) -> bool {
 // already validated the shared root; use its hardened runner and never return
 // Git's ambiguity diagnostics (they can enumerate unrelated object IDs).
 fn resolve_short(git: &mut dyn GitRun, prefix: &[String], hash: &str) -> Result<String> {
-    // Resolve objects, not refs: a branch named like a hash must not shadow it.
+    resolve_object(git, prefix, hash)?.ok_or_else(|| "Commit not available.".into())
+}
+
+// A completed object probe can say "missing"; a failed/truncated probe cannot.
+fn resolve_object(git: &mut dyn GitRun, prefix: &[String], hash: &str) -> Result<Option<String>> {
     let revision = format!("--disambiguate={hash}");
     let bytes =
         capture(git, prefix, &["rev-parse", &revision]).map_err(|_| "Commit not available.")?;
-    let id = std::str::from_utf8(&bytes)
-        .map_err(|_| "Commit not available.")?
-        .trim();
-    if !oid(id) || !id.starts_with(hash) {
+    let text = std::str::from_utf8(&bytes).map_err(|_| "Commit not available.")?;
+    let ids: Vec<_> = text.split_whitespace().collect();
+    if ids.iter().any(|id| !oid(id) || !id.starts_with(hash)) {
         return Err("Commit not available.".into());
     }
+    let [id] = ids.as_slice() else {
+        return Ok(None);
+    };
     let kind =
         capture(git, prefix, &["cat-file", "-t", id]).map_err(|_| "Commit not available.")?;
-    if kind != b"commit\n" {
-        return Err("Commit not available.".into());
+    match kind.as_slice() {
+        b"commit\n" => Ok(Some((*id).to_owned())),
+        b"blob\n" | b"tree\n" | b"tag\n" => Ok(None),
+        _ => Err("Commit not available.".into()),
     }
-    Ok(id.to_owned())
 }
 
 fn capture(git: &mut dyn GitRun, prefix: &[String], tail: &[&str]) -> Result<Vec<u8>> {
@@ -80,6 +87,10 @@ pub(super) fn load(
         })
         .ok_or("Invalid commit ID.")?;
     let project = project_prefix(git, prefix).map_err(|e| bounded_err(root, &e))?;
+    if req.get("resolveOnly").and_then(Value::as_bool) == Some(true) {
+        let commit = resolve_object(git, prefix, hash)?;
+        return Ok(json!({"resolved":true,"requested":hash,"commit":commit}));
+    }
     let resolved = (hash.len() < 40)
         .then(|| resolve_short(git, prefix, hash))
         .transpose()?;
@@ -368,6 +379,27 @@ mod tests {
             resolve_short(&mut git, &prefix, "abc1234").unwrap_err(),
             "Commit not available."
         );
+    }
+    #[test]
+    fn guest_commit_files_resolution_only_keeps_missing_separate_from_failures() {
+        let prefix = vec!["safe-prefix".into()];
+        let mut git = Resolution {
+            bytes: vec![],
+            truncated: false,
+            fail: false,
+        };
+        assert_eq!(resolve_object(&mut git, &prefix, "abc1234").unwrap(), None);
+        git.fail = true;
+        assert_eq!(
+            resolve_object(&mut git, &prefix, "abc1234").unwrap_err(),
+            "Commit not available."
+        );
+        git.fail = false;
+        git.truncated = true;
+        assert!(resolve_object(&mut git, &prefix, "abc1234").is_err());
+        git.truncated = false;
+        git.bytes = b"malformed host output".to_vec();
+        assert!(resolve_object(&mut git, &prefix, "abc1234").is_err());
     }
     #[test]
     fn guest_commit_files_privacy_batches_preserve_every_path_and_flag() {

@@ -2342,7 +2342,10 @@ impl Tessel {
     }
 
     pub(crate) fn gpui_take_copied_clipboard(&mut self) -> Option<String> {
-        self.gpui_extra.copied_clipboard.take()
+        self.gpui_extra
+            .copied_clipboard
+            .take()
+            .or_else(|| self.share.take_guest_commit_copy())
     }
 
     /// The toolbar's `⋯` menu (`App.vue` `.tb-more`), shared by both renderers.

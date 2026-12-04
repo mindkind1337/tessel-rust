@@ -22,6 +22,8 @@ mod refs;
 pub use refs::HistoryRef;
 #[path = "guest_git_graph.rs"]
 pub mod graph;
+#[path = "guest_commit_lookup.rs"]
+pub mod lookup;
 #[path = "guest_git_navigation.rs"]
 mod navigation;
 

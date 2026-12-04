@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "3ac2161",
+  "last_verified_rust_commit": "64761ee",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Clic réel de commit validé dans les sorties des volets invités GPUI et Compatibility, avec vérification du volet, du texte, du projet et de la session. Prochaine étape : survol, cache borné et copie Ctrl-clic."
+    "status": "Survol et Ctrl-clic invités validés dans GPUI et Compatibility. Cache borné, copie différée et invalidation au changement de projet testés. Les autres surfaces de liens et la comparaison visuelle complète restent à porter."
   },
   "reports": [
     {
@@ -721,6 +721,13 @@
       "completed": "Vue GPUI des sorties texte de volets invités et liens de commits dans les deux interfaces. Les réponses identifient le projet du volet ; un clic périmé est refusé.",
       "validation": "23 tests ciblés réussis : 16 parcours Compatibility (15 au premier passage, sauvegarde/fermeture repassée après correction du délai), 1 parcours GPUI, 5 tests de détection/cache et 1 protocole Live Share. Deux délais de test trop courts ont été alignés sur le budget de requête de 20 secondes, sans modifier les contrôles de sauvegarde. Clippy strict toutes cibles et fonctionnalités réussi ; formatage vérifié.",
       "remaining": "Survol et cache des liens invités, copie Ctrl-clic, terminal VT invité complet, graphe local/SSH et validation visuelle appariée. P11-14 reste partiel ; audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b663 (this publication)",
+      "completed": "Vérification paresseuse des commits invités au survol, cache borné et copie Ctrl-clic du hash complet. Les copies et navigations en attente revalident le volet, sa sortie et sa portée.",
+      "validation": "54 tests distincts réussis : 38 du contrôleur Git invité et du cache, 13 du protocole hôte, 1 GPUI et 2 Compatibility. Survol sans navigation, Ctrl-clic différé, annulation après changement de projet, réponses absentes distinctes des pannes. Clippy strict toutes cibles et fonctionnalités, formatage et rapports vérifiés.",
+      "remaining": "Terminal VT invité complet, autres surfaces de liens, graphe local/SSH et comparaison visuelle appariée. P11-14 reste partiel ; audit 25/204 inchangé."
     }
   ],
   "domains": [
