@@ -201,6 +201,7 @@ pub(crate) enum GpuiFocusTarget {
     OutlineQuery,
     ScmCommitMessage,
     ScmFilter,
+    ScmTree,
     TaskNewTitle,
     TaskRenameTitle,
     TaskDecisionAnswer,
@@ -3765,7 +3766,9 @@ impl Tessel {
             | GpuiFocusTarget::ExplorerTree
             | GpuiFocusTarget::OutlineTree
             | GpuiFocusTarget::OutlineQuery => false,
-            GpuiFocusTarget::ScmFilter | GpuiFocusTarget::ScmCommitMessage => false,
+            GpuiFocusTarget::ScmFilter
+            | GpuiFocusTarget::ScmTree
+            | GpuiFocusTarget::ScmCommitMessage => false,
             GpuiFocusTarget::TaskNewTitle
             | GpuiFocusTarget::TaskRenameTitle
             | GpuiFocusTarget::TaskDecisionAnswer
@@ -4258,6 +4261,14 @@ impl Tessel {
             .as_ref()
             .unwrap()
             .gpui_resize_count
+    }
+
+    pub(crate) fn gpui_scm_navigation_current(&mut self, generation: u64) -> bool {
+        self.sync_git_project();
+        self.state.panels.right_open
+            && self.state.panels.right_tab == SideTab::Changes
+            && self.scm_state.selection_generation() == generation
+            && !self.gpui_has_open_modal()
     }
 
     pub(crate) fn gpui_snapshot(

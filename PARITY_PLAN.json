@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "dbd8dcf",
+  "last_verified_rust_commit": "809d14d",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Actions de dossier GPUI raccordées à la sélection Git courante, avec garde de filtre/statut complet et mutations locales testées. Restent le clavier, le transport SSH, les totaux, les liens de revue et les captures comparables."
+    "status": "Navigation clavier des lignes Git GPUI raccordée avec focus propre, ouverture en aperçu/épinglée et garde de génération. Restent les barres et boutons au clavier, Compatibility, le transport SSH, les totaux, les liens de revue et les captures comparables."
   },
   "reports": [
     {
@@ -812,6 +812,13 @@
       "completed": "Actions de dossier Git GPUI : indexer, désindexer et demander l’abandon local. Les fichiers sont recalculés depuis le dossier du statut courant ; filtre, statut incomplet, activité, modal et génération périmée bloquent l’action. Task-107-693673 terminée.",
       "validation": "8 tests distincts réussis : refus des demandes de dossier invalides, 6 tests de comparaison avec parcours GPUI d’indexation/désindexation réelle et annulation de l’abandon, plus le test de portée des confirmations sur deux dépôts. Le dossier seul est indexé ; les fichiers voisins restent exclus. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.",
       "remaining": "Navigation clavier et captures Vue comparables ; écarts de filtre. Transport SSH de comparaison, totaux et liens de revue restent ouverts. Les mutations SSH externes ne sont pas certifiées par ces tests locaux. Audit 25/204 inchangé."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b676 (this publication)",
+      "completed": "Navigation clavier native des lignes Git : flèches entre dossiers/fichiers, repli gauche/droite, Entrée/Espace pour ouvrir et Ctrl/Commande+Entrée pour épingler. Focus isolé de l’éditeur/terminal, défilement demandé vers la ligne active et simple clic en aperçu. Task-108-189903 terminée ; accès clavier complet suivi séparément dans task-109-819103.",
+      "validation": "15 tests distincts réussis : 6 tests de comparaison dont le parcours GPUI avec événements clavier, aperçu puis épinglage, 7 tests de champs natifs, refus des demandes de dossier invalides et confirmation d’abandon isolée sur deux dépôts. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.",
+      "remaining": "Validation clavier complète des barres/actions et de Compatibility, captures Vue comparables, filtre limité à 256 caractères. Transport SSH de comparaison, totaux et liens de revue toujours ouverts. Audit 25/204 inchangé."
     }
   ],
   "domains": [

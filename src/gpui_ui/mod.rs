@@ -32,6 +32,7 @@ mod quit_dialog;
 pub(crate) mod remote_inputs;
 pub(crate) mod remote_view;
 mod scm_input;
+mod scm_navigation;
 mod search_inputs;
 mod settings_number;
 pub(crate) mod settings_view;
@@ -932,6 +933,13 @@ impl TesselGpuiRoot {
             })
             .or_else(|| self.panel_query_inputs.focused(window, cx))
             .or_else(|| {
+                self.scm_input
+                    .navigation
+                    .borrow()
+                    .focused(window)
+                    .then_some(FocusInputTarget::ScmTree)
+            })
+            .or_else(|| {
                 self.task_card_input
                     .contains_focus(window, cx)
                     .then_some(FocusInputTarget::TaskBoardControls)
@@ -1702,6 +1710,17 @@ impl Render for TesselGpuiRoot {
             }
         }
         let mut snapshot = self.app.gpui_snapshot(grid_w, grid_h, SPLIT_DIVIDER_PX);
+        if !self.app.state.panels.right_open
+            || snapshot.side_panel.tab != crate::workspace::SideTab::Changes
+        {
+            let mut navigation = self.scm_input.navigation.borrow_mut();
+            navigation.begin(snapshot.side_panels.scm_generation);
+            navigation.finish();
+            if self.focus_input == FocusInputTarget::ScmTree {
+                self.focus_input = FocusInputTarget::None;
+            }
+        }
+
         #[cfg(windows)]
         if snapshot.center_mode == GpuiCenterMode::BrowserTab
             && !self.app.right_fullscreen

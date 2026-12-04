@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 287/339 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 288/341 (84.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Actions de dossier Git GPUI : indexer, désindexer et demander l’abandon local. Les fichiers sont recalculés depuis le dossier du statut courant ; filtre, statut incomplet, activité, modal et génération périmée bloquent l’action. Task-107-693673 terminée.
+Navigation clavier native des lignes Git : flèches entre dossiers/fichiers, repli gauche/droite, Entrée/Espace pour ouvrir et Ctrl/Commande+Entrée pour épingler. Focus isolé de l’éditeur/terminal, défilement demandé vers la ligne active et simple clic en aperçu. Task-108-189903 terminée ; accès clavier complet suivi séparément dans task-109-819103.
 
-8 tests distincts réussis : refus des demandes de dossier invalides, 6 tests de comparaison avec parcours GPUI d’indexation/désindexation réelle et annulation de l’abandon, plus le test de portée des confirmations sur deux dépôts. Le dossier seul est indexé ; les fichiers voisins restent exclus. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.
+15 tests distincts réussis : 6 tests de comparaison dont le parcours GPUI avec événements clavier, aperçu puis épinglage, 7 tests de champs natifs, refus des demandes de dossier invalides et confirmation d’abandon isolée sur deux dépôts. Clippy strict toutes cibles/fonctionnalités, formatage et diff validés.
 
 ## Travail ouvert
 
-52 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+53 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,6 +42,7 @@ Actions de dossier Git GPUI : indexer, désindexer et demander l’abandon local
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
+| task-109-819103 | Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

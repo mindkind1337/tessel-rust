@@ -18,6 +18,7 @@ struct Binding {
 }
 #[derive(Default)]
 pub(crate) struct Input {
+    pub navigation: std::cell::RefCell<super::scm_navigation::Navigation>,
     pub history_scroll: gpui::ScrollHandle,
     pub last_history_reveal: std::cell::Cell<u64>,
     bindings: HashMap<Owner, Binding>,

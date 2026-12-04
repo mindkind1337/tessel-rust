@@ -4597,6 +4597,93 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
     }
     cx.run_until_parked();
     cx.refresh().unwrap();
+    // Keyboard rows use Vue's visible file/directory order, never section headers.
+    // Focus the directory through its actual mouse target, then unfold with Right.
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual
+            .debug_bounds("scm-worktree-dir-dir::untracked::work/a")
+            .unwrap()
+            .center();
+        visual.simulate_click(point, Default::default());
+    }
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    cx.simulate_keystrokes(view.into(), "left right down");
+    cx.run_until_parked();
+    view.update(cx, |root, window, _| {
+        assert_eq!(
+            root.scm_input
+                .navigation
+                .borrow()
+                .focused_key(window)
+                .as_deref(),
+            Some("file::untracked::untracked::work/a/file2.txt")
+        );
+    })
+    .unwrap();
+    for (keys, preview) in [("enter", true), ("ctrl-enter", false)] {
+        cx.simulate_keystrokes(view.into(), keys);
+        cx.run_until_parked();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let opened = view
+                .update(cx, |root, _, cx| {
+                    root.poll_backend(cx);
+                    root.app
+                        .gpui_snapshot(960., 640., 4.)
+                        .view_tabs
+                        .iter()
+                        .any(|tab| tab.title.contains("file2.txt") && tab.preview == preview)
+                })
+                .unwrap();
+            if opened {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "keyboard diff preview/pin did not open"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        cx.refresh().unwrap();
+    }
+    cx.simulate_keystrokes(view.into(), "down up up");
+    cx.run_until_parked();
+    view.update(cx, |root, window, _| {
+        assert_eq!(
+            root.scm_input
+                .navigation
+                .borrow()
+                .focused_key(window)
+                .as_deref(),
+            Some("scm-worktree-dir-dir::untracked::work/a")
+        );
+    })
+    .unwrap();
+    // Space collapses, Right opens, typing cannot edit a commit draft/terminal.
+    let draft = view
+        .update(cx, |root, _, _| {
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_commit_msg
+        })
+        .unwrap();
+    cx.simulate_keystrokes(view.into(), "space right z");
+    cx.run_until_parked();
+    view.update(cx, |root, _, _| {
+        assert_eq!(root.focus_input, GpuiFocusTarget::ScmTree);
+        assert_eq!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_commit_msg,
+            draft
+        );
+    })
+    .unwrap();
+    cx.refresh().unwrap();
     for visible in [false, true] {
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
         let point = visual

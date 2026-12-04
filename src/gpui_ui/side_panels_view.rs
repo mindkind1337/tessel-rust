@@ -1485,6 +1485,7 @@ fn render_scm_changes_tab(
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> AnyElement {
+    scm_input.navigation.borrow_mut().begin(sp.scm_generation);
     let query = sp.scm_filter.trim().to_lowercase();
     let matches = |path: &str| path.to_lowercase().contains(&query);
     let branch_lbl = sp.scm_branch.clone().unwrap_or_else(|| "HEAD".to_owned());
@@ -1685,6 +1686,18 @@ fn render_scm_changes_tab(
                 .child(
                     div()
                         .id(SharedString::from(selector.clone()))
+                        .when(true, |el| {
+                            super::scm_navigation::row(
+                                el,
+                                &scm_input.navigation,
+                                selector.clone(),
+                                None,
+                                true,
+                                GpuiAction::ScmToggleSection { generation, kind },
+                                cx,
+                            )
+                        })
+                        .focus(|style| style.bg(tokens.accent_soft))
                         .debug_selector(move || selector.clone())
                         .cursor_pointer()
                         .on_click(cx.listener(move |root, _, _, cx| {
@@ -1790,6 +1803,21 @@ fn render_scm_changes_tab(
                             .child(
                                 div()
                                     .id(SharedString::from(selector.clone()))
+                                    .when(true, |el| {
+                                        super::scm_navigation::row(
+                                            el,
+                                            &scm_input.navigation,
+                                            selector.clone(),
+                                            Some(expanded),
+                                            false,
+                                            GpuiAction::ScmToggleDirectory {
+                                                generation,
+                                                key: key.clone(),
+                                            },
+                                            cx,
+                                        )
+                                    })
+                                    .focus(|style| style.bg(tokens.accent_soft))
                                     .debug_selector(move || selector.clone())
                                     .cursor_pointer()
                                     .pl(px(8. + depth as f32 * 12.))
@@ -1825,6 +1853,23 @@ fn render_scm_changes_tab(
             sec = sec.child(
                 div()
                     .id(SharedString::from(row_key.clone()))
+                    .when(true, |el| {
+                        super::scm_navigation::row(
+                            el,
+                            &scm_input.navigation,
+                            row_key.clone(),
+                            None,
+                            false,
+                            GpuiAction::ScmOpenDiff {
+                                area: entry_area,
+                                path: path.clone(),
+                                old_path: old_path.clone(),
+                                pinned: false,
+                            },
+                            cx,
+                        )
+                    })
+                    .focus(|style| style.bg(tokens.accent_soft))
                     .debug_selector(move || format!("scm-worktree-{row_key}"))
                     .pl(px(20. + depth as f32 * 12.))
                     .pr(px(6.0))
@@ -1836,13 +1881,13 @@ fn render_scm_changes_tab(
                     .justify_between()
                     .gap(px(4.0))
                     .hover(|s| s.bg(tokens.surface_2))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                         this.dispatch_action(
                             GpuiAction::ScmOpenDiff {
                                 area: entry_area,
                                 path: path.clone(),
                                 old_path: old_path.clone(),
-                                pinned: true,
+                                pinned: event.click_count() == 2,
                             },
                             cx,
                         );
@@ -1973,6 +2018,18 @@ fn render_scm_changes_tab(
         let mut committed = div().flex().flex_col().gap(px(2.0)).child(
             div()
                 .id("scm-branch-toggle")
+                .when(true, |el| {
+                    super::scm_navigation::row(
+                        el,
+                        &scm_input.navigation,
+                        "scm-branch-toggle".into(),
+                        None,
+                        true,
+                        GpuiAction::ScmToggleBranch(generation),
+                        cx,
+                    )
+                })
+                .focus(|style| style.bg(tokens.accent_soft))
                 .debug_selector(|| "scm-branch-toggle".into())
                 .py(px(4.0))
                 .text_size(px(10.5))
@@ -2006,6 +2063,21 @@ fn render_scm_changes_tab(
                         committed = committed.child(
                             div()
                                 .id(SharedString::from(selector.clone()))
+                                .when(true, |el| {
+                                    super::scm_navigation::row(
+                                        el,
+                                        &scm_input.navigation,
+                                        selector.clone(),
+                                        Some(expanded),
+                                        false,
+                                        GpuiAction::ScmToggleBranchDir {
+                                            generation,
+                                            key: key.clone(),
+                                        },
+                                        cx,
+                                    )
+                                })
+                                .focus(|style| style.bg(tokens.accent_soft))
                                 .debug_selector(move || selector.clone())
                                 .pl(px(6.0 + depth as f32 * 14.0))
                                 .py(px(3.5))
@@ -2032,6 +2104,22 @@ fn render_scm_changes_tab(
                 committed = committed.child(
                     div()
                         .id(SharedString::from(format!("scm-branch-file-{index}")))
+                        .when(true, |el| {
+                            super::scm_navigation::row(
+                                el,
+                                &scm_input.navigation,
+                                format!("scm-branch-file-{generation}:{}", file.path),
+                                None,
+                                false,
+                                GpuiAction::ScmOpenBranchDiff {
+                                    generation,
+                                    path: path.clone(),
+                                    pinned: false,
+                                },
+                                cx,
+                            )
+                        })
+                        .focus(|style| style.bg(tokens.accent_soft))
                         .debug_selector(move || format!("scm-branch-file-{index}"))
                         .pl(px(6.0 + depth as f32 * 14.0))
                         .pr(px(6.0))
@@ -2156,6 +2244,7 @@ fn render_scm_changes_tab(
         ));
     }
 
+    scm_input.navigation.borrow_mut().finish();
     let commits_dock = render_scm_commits_dock(sp, scm_input, french, tokens, cx);
 
     div()
