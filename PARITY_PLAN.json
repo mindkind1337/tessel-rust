@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "415ff8a",
+  "last_verified_rust_commit": "ad0490c",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Historique local/SSH chargé en arrière-plan, erreurs et reprises par requête dans les deux interfaces. Navigation clavier et intention aperçu/épinglage raccordées. Restent le redimensionnement, l’aide sur les références, les noms/statistiques des fichiers de commit locaux, la validation visuelle et les autres écarts de comparaison Git."
+    "status": "Historique local/SSH asynchrone avec erreurs/reprises, redimensionnement clavier/souris 96–520 px et plafond 33vh raccordés dans les deux interfaces. Aide sur les références ajoutée. Restent les fichiers de commit locaux (noms littéraux, renommages, premier parent, statistiques), les badges/survols, la validation visuelle et les autres écarts de comparaison Git."
   },
   "reports": [
     {
@@ -847,6 +847,13 @@
       "completed": "Local and SSH history/file reads share a background worker. Both renderers expose loading, empty and request-scoped errors; Retry retains the previous page and file retries stay scoped to their commit. Unborn repositories remain valid empty histories; stale project replies are rejected.",
       "validation": "15 focused Rust tests passed, including native keyboard/pointer retry, actual missing Git metadata/object recovery, chat/terminal links and Compatibility Retry in both languages after initial and empty-page failures. Two real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
       "remaining": "History resizing and refs help; local commit-file NUL/rename/first-parent/statistics parity; matched visual acceptance and broader Git comparison gaps. No complete parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b681 (this publication)",
+      "completed": "Local/SSH history panels in both renderers now resize from their top grip or keyboard (16 px, Shift 32 px, Home/End). Requested height survives collapse and project changes; rendering caps it at 33% of the window. Ref help uses the Vue English/French wording and accessible descriptions. Compatibility retains grip focus during arrow input.",
+      "validation": "14 focused Rust tests passed: native resize/navigation/error-retry flow, four native history/link regressions and nine Compatibility/model history tests. Pointer reversal after clamping and accessible splitter bounds are exercised. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
+      "remaining": "Local commit-file NUL/rename/first-parent/statistics parity, detailed reference chips/hover, full visual acceptance and broader Git comparison gaps. No global parity claim."
     }
   ],
   "domains": [

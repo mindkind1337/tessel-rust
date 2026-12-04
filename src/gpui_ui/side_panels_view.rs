@@ -2465,6 +2465,40 @@ fn render_scm_commits_dock(
                     String::new()
                 })),
         )
+        .child(super::scm_navigation::button(
+            div()
+                .id("scm-history-refs-help")
+                .debug_selector(|| "scm-history-refs-help".into())
+                .role(gpui::Role::Button)
+                .aria_label(if french {
+                    "Que sont les refs ?"
+                } else {
+                    "What are refs?"
+                })
+                .aria_description(crate::side_panels_model::history_refs_help(french))
+                .w(px(22.))
+                .h(px(22.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .focus(|s| s.bg(tokens.accent_soft))
+                .tooltip(move |_, cx| {
+                    cx.new(|_| super::chrome::ToolbarTooltip {
+                        text: crate::side_panels_model::history_refs_help(french).into(),
+                        bg,
+                        fg,
+                        border,
+                    })
+                    .into()
+                })
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .child(GpuiIcon::HelpCircle.render(12., tokens.text_dim)),
+            &input.navigation,
+            "scm-history-refs-help".into(),
+            |_, _, _| {},
+            cx,
+        ))
         .child(
             div()
                 .id("gpui-scm-history-refresh")
@@ -2508,8 +2542,10 @@ fn render_scm_commits_dock(
 
     let mut list = div()
         .id("gpui-scm-commits-scroll")
+        .debug_selector(|| "scm-history-body".into())
         .track_scroll(&input.history_scroll)
-        .h(px(210.0))
+        .h(px(sp.history_body_height))
+        .flex_shrink_0()
         .overflow_y_scroll()
         .flex()
         .flex_col()
@@ -2774,6 +2810,33 @@ fn render_scm_commits_dock(
         .flex()
         .flex_col()
         .gap(px(4.0))
+        .child(super::scm_navigation::history_resize(
+            div()
+                .id("scm-history-resize")
+                .debug_selector(|| "scm-history-resize".into())
+                .role(gpui::Role::Splitter)
+                .aria_label(if french {
+                    "Redimensionner les commits"
+                } else {
+                    "Resize commits"
+                })
+                .aria_orientation(gpui::Orientation::Horizontal)
+                .aria_min_numeric_value(96.)
+                .aria_max_numeric_value(520.)
+                .aria_numeric_value(f64::from(sp.history_height.pixels()))
+                .aria_numeric_value_step(16.)
+                .h(px(6.))
+                .w_full()
+                .flex_shrink_0()
+                .cursor_row_resize()
+                .border_t_1()
+                .border_color(tokens.border)
+                .hover(|s| s.bg(tokens.accent_soft))
+                .focus(|s| s.bg(tokens.accent_soft)),
+            &input.navigation,
+            sp.history_height,
+            cx,
+        ))
         .child(header)
         .child(list)
         .into_any_element()

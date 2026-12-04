@@ -619,6 +619,8 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_entries: Vec<crate::scm_changes_panel::ScmEntry>,
     pub scm_error: Option<String>,
     pub commits_open: bool,
+    pub history_height: crate::side_panels_model::HistoryHeight,
+    pub history_body_height: f32,
     pub history_loading: bool,
     pub history_error: Option<String>,
     pub commit_files_loading: BTreeSet<String>,
@@ -1343,6 +1345,10 @@ pub(crate) enum GpuiAction {
     },
     ScmRemoteOp(crate::scm_changes_panel::ScmRemoteOp),
     ScmToggleCommitsOpen,
+    ScmHistoryHeight {
+        generation: u64,
+        height: f32,
+    },
     OpenNotesModal,
     SetNotesText(String),
     OpenReviewModal,
@@ -5743,6 +5749,8 @@ impl Tessel {
             scm_entries,
             scm_error,
             commits_open: self.side_panels_ui.commits_open,
+            history_height: self.side_panels_ui.history_height,
+            history_body_height: self.side_panels_ui.history_height.pixels(),
             history_loading: self.remote_history.loading(),
             history_error: self.side_panels_ui.history_error.clone(),
             commit_files_loading: self.side_panels_ui.commit_files_loading.clone(),
@@ -8588,6 +8596,12 @@ impl Tessel {
                 self.side_panels_ui.commits_open = !self.side_panels_ui.commits_open;
                 if self.side_panels_ui.commits_open {
                     self.refresh_scm_commits();
+                }
+            }
+            GpuiAction::ScmHistoryHeight { generation, height } => {
+                if self.gpui_scm_navigation_current(generation) && self.side_panels_ui.commits_open
+                {
+                    self.side_panels_ui.history_height.set(height);
                 }
             }
             GpuiAction::OpenNotesModal => {

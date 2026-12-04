@@ -33,6 +33,50 @@ pub const DEFAULT_COMMIT_LIMIT: usize = 50;
 // One extra row distinguishes a full page from a truncated history.
 pub const COMMIT_PROBE_LIMIT: usize = DEFAULT_COMMIT_LIMIT + 1;
 
+/// Session-only history size, shared across projects. The viewport cap does not
+/// overwrite the requested height, matching ScmHistoryPanel's module state.
+#[derive(Clone, Copy, Debug)]
+pub struct HistoryHeight(f32);
+impl Default for HistoryHeight {
+    fn default() -> Self {
+        Self(256.)
+    }
+}
+impl HistoryHeight {
+    pub fn pixels(self) -> f32 {
+        self.0
+    }
+    pub fn set(&mut self, height: f32) {
+        if height.is_finite() {
+            self.0 = height.clamp(96., 520.);
+        }
+    }
+    pub fn visible(self, viewport_height: f32) -> f32 {
+        self.0.min((viewport_height * 0.33).max(0.))
+    }
+    pub fn key(self, key: &str, shift: bool) -> Option<f32> {
+        let step = if shift { 32. } else { 16. };
+        Some(
+            match key {
+                "up" => self.0 + step,
+                "down" => self.0 - step,
+                "home" => 96.,
+                "end" => 520.,
+                _ => return None,
+            }
+            .clamp(96., 520.),
+        )
+    }
+}
+
+pub fn history_refs_help(french: bool) -> &'static str {
+    if french {
+        "Les refs sont des noms de branche ou de tag pointant vers ce commit exact. Elles n'apparaissent que là où Git possède une ref nommée pour ce commit."
+    } else {
+        "Refs are branch or tag names pointing at that exact commit. They only appear where Git has a named ref for the commit."
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct CommitHistoryPage {
     pub selected: Option<String>,

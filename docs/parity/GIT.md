@@ -288,3 +288,13 @@ The resizer and refs help remain open in task-114-539095. A separate gap remains
 Validation: 15 focused Rust tests passed. Native event tests exercise recovery after broken repository metadata and a missing commit object, stable Retry focus, keyboard/pointer navigation and preview/pin intent. Chat/local/synthetic-remote terminal commit links and branch comparison remain green. Compatibility tests click Retry in both languages after an initial failure and after a previously loaded empty page. Two real-SSH integration cases remain ignored because they require the dedicated SSH fixture.
 
 Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests passed.
+
+### History resize controls and reference help (b681)
+
+The local/SSH history panels in both renderers retain a shared per-application history height across project changes and collapse/reopen. The initial requested height is 256 px, clamped to 96–520 px. The visible list uses min(requested height, 33% of the window); shrinking the window does not overwrite the request. The top grip grows the list when dragged upwards, tracking the original pointer/height even after hitting a bound. Up/Down change 16 px, Shift changes 32 px, Home selects 96 and End selects 520. The native grip rejects a stale project generation and joins Tab traversal; both renderers expose accessible splitter bounds and a visible focus indication. Compatibility locks vertical arrows to the focused grip so ordinary widget navigation cannot steal focus between resize commands; Tab remains available.
+
+The reference-help button explains that branch and tag names mark exact commits, with localized hover text and an accessible description. Activating it does not fold history. Complete visual acceptance, detailed ref chips/hover parity and the local commit-file parser remain separate gaps.
+
+Validation: 14 focused Rust tests passed. The native real-Git event flow covers the grip, all keyboard steps/bounds, actual 33vh body size, pointer drag/release, Tab through reference help, collapse/reopen persistence and stale-project rejection, while retaining error/retry and preview/pin checks. Compatibility covers accessible bounds, arrows/Home/End, pointer reversal after hitting a bound and session height. Four native link/refresh regressions and the remaining history/model tests pass. A two-job link attempt exhausted available memory; the successful builds ran serially without closing user applications.
+
+Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests passed.

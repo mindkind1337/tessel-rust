@@ -98,7 +98,78 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     click(cx, "scm-history-toggle", 1);
     settle_history(cx);
     focus_is(cx, "gpui-scm-commits-toggle");
+    click(cx, "scm-history-resize", 1);
+    focus_is(cx, "scm-history-resize");
+    for (key, expected) in [
+        ("up", 272.),
+        ("shift-down", 240.),
+        ("home", 96.),
+        ("down", 96.),
+        ("end", 520.),
+        ("shift-up", 520.),
+    ] {
+        cx.simulate_keystrokes(view.into(), key);
+        view.update(cx, |root, _, _| {
+            assert_eq!(
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .history_height
+                    .pixels(),
+                expected
+            );
+        })
+        .unwrap();
+    }
+    cx.refresh().unwrap();
+    let viewport_h = view
+        .update(cx, |_, window, _| f32::from(window.viewport_size().height))
+        .unwrap();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let body = visual.debug_bounds("scm-history-body").unwrap();
+        assert!((f32::from(body.size.height) - 520_f32.min(viewport_h * 0.33)).abs() < 1.);
+    }
+    cx.simulate_keystrokes(view.into(), "home");
+    cx.refresh().unwrap();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let start = visual.debug_bounds("scm-history-resize").unwrap().center();
+        visual.simulate_event(gpui::MouseDownEvent {
+            position: start,
+            button: gpui::MouseButton::Left,
+            click_count: 1,
+            ..Default::default()
+        });
+        visual.simulate_mouse_move(
+            gpui::point(start.x, start.y - gpui::px(64.)),
+            Some(gpui::MouseButton::Left),
+            Default::default(),
+        );
+        visual.simulate_event(gpui::MouseUpEvent {
+            position: gpui::point(start.x, start.y - gpui::px(64.)),
+            button: gpui::MouseButton::Left,
+            click_count: 1,
+            ..Default::default()
+        });
+    }
+    view.update(cx, |root, _, _| {
+        assert!(root.active_drag.is_none());
+        assert_eq!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .history_height
+                .pixels(),
+            160.
+        );
+    })
+    .unwrap();
     cx.simulate_keystrokes(view.into(), "tab");
+    focus_is(cx, "gpui-scm-commits-toggle");
+    cx.simulate_keystrokes(view.into(), "tab");
+    focus_is(cx, "scm-history-refs-help");
+    cx.simulate_keystrokes(view.into(), "enter tab");
     focus_is(cx, "gpui-scm-history-refresh");
     cx.simulate_keystrokes(view.into(), "space");
     settle_history(cx);
@@ -261,7 +332,7 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     );
     cx.simulate_keystrokes(view.into(), "tab");
     focus_is(cx, &format!("scm-history-commit-{first}"));
-    cx.simulate_keystrokes(view.into(), "shift-tab shift-tab shift-tab enter");
+    cx.simulate_keystrokes(view.into(), "shift-tab shift-tab shift-tab shift-tab enter");
     cx.refresh().unwrap();
     focus_is(cx, "gpui-scm-commits-toggle");
     view.update(cx, |root, _, _| {
@@ -271,6 +342,14 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
                 .gpui_snapshot(960., 640., 4.)
                 .side_panels
                 .commits_open
+        );
+        assert_eq!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .history_height
+                .pixels(),
+            160.
         );
     })
     .unwrap();
@@ -290,6 +369,18 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
         root.app
             .apply_gpui_action(GpuiAction::AddProjectPath(other));
         assert!(!root.app.gpui_scm_navigation_current(generation));
+        root.app.apply_gpui_action(GpuiAction::ScmHistoryHeight {
+            generation,
+            height: 520.,
+        });
+        assert_eq!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .history_height
+                .pixels(),
+            160.
+        );
     })
     .unwrap();
     cx.simulate_keystrokes(view.into(), "enter");

@@ -165,6 +165,119 @@ fn history_error_retry_remains_visible_after_an_empty_page() {
 }
 
 #[test]
+fn history_resize_keyboard_pointer_bounds_and_session_height() {
+    use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Rect, pos2, vec2};
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut state = SidePanelsUiState::default();
+    state.commits_open = true;
+    let page = side_panels_model::CommitHistoryPage::from_probe(vec![]);
+    let frame = |state: &mut SidePanelsUiState, events: Vec<Event>| {
+        let modifiers = events
+            .iter()
+            .find_map(|event| match event {
+                Event::Key { modifiers, .. } => Some(*modifiers),
+                _ => None,
+            })
+            .unwrap_or_default();
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0., 0.), vec2(600., 500.))),
+                modifiers,
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    show_scm_history_section(ui, state, &page, false);
+                });
+            },
+        )
+    };
+    frame(&mut state, vec![]);
+    let output = frame(&mut state, vec![]);
+    let (_, node) = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|(_, n)| n.role() == egui::accesskit::Role::Splitter)
+        .unwrap();
+    assert_eq!(node.min_numeric_value(), Some(96.));
+    assert_eq!(node.max_numeric_value(), Some(520.));
+    let b = node.bounds().unwrap();
+    let pos = pos2(((b.x0 + b.x1) / 2.) as f32, ((b.y0 + b.y1) / 2.) as f32);
+    let pointer = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    frame(
+        &mut state,
+        vec![
+            Event::PointerMoved(pos),
+            pointer(pos, true),
+            pointer(pos, false),
+        ],
+    );
+    for (key, shift, want) in [
+        (Key::ArrowUp, false, 272.),
+        (Key::ArrowDown, true, 240.),
+        (Key::Home, false, 96.),
+        (Key::ArrowDown, false, 96.),
+        (Key::End, false, 520.),
+        (Key::ArrowUp, true, 520.),
+    ] {
+        let modifiers = Modifiers {
+            shift,
+            ..Default::default()
+        };
+        frame(
+            &mut state,
+            vec![
+                Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                },
+                Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: false,
+                    repeat: false,
+                    modifiers,
+                },
+            ],
+        );
+        assert_eq!(state.history_height.pixels(), want, "{key:?}");
+    }
+    assert_eq!(state.history_height.visible(500.), 165.);
+    assert_eq!(state.history_height.visible(2000.), 520.);
+    // Move down 64 px from the top grip: the requested height shrinks by 64.
+    frame(
+        &mut state,
+        vec![Event::PointerMoved(pos), pointer(pos, true)],
+    );
+    frame(&mut state, vec![Event::PointerMoved(pos + vec2(0., 600.))]);
+    assert_eq!(state.history_height.pixels(), 96.);
+    frame(&mut state, vec![Event::PointerMoved(pos + vec2(0., 500.))]);
+    assert_eq!(state.history_height.pixels(), 96.);
+    frame(&mut state, vec![Event::PointerMoved(pos + vec2(0., 64.))]);
+    frame(&mut state, vec![pointer(pos + vec2(0., 64.), false)]);
+    assert_eq!(state.history_height.pixels(), 456.);
+    state.commits_open = false;
+    frame(&mut state, vec![]);
+    state.commits_open = true;
+    frame(&mut state, vec![]);
+    assert_eq!(state.history_height.pixels(), 456.);
+}
+
+#[test]
 fn local_commit_history_shows_overflow_only_after_fifty_commits() {
     use side_panels_model::{COMMIT_PROBE_LIMIT, CommitHistoryPage};
     let temp = tempfile::tempdir().unwrap();

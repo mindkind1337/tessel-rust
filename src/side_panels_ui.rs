@@ -106,6 +106,8 @@ pub struct SidePanelsUiState {
 
     // SCM Commit History
     pub commits_open: bool,
+    pub history_height: crate::side_panels_model::HistoryHeight,
+    history_drag_start: Option<(f32, f32)>,
     pub focus_generation: u64,
     last_commit_reveal: u64,
     pub history_loading: bool,
@@ -983,6 +985,84 @@ pub fn show_scm_history_section(
     let pal = &theme::active(ui.ctx()).spec().ui;
 
     ui.separator();
+    if state.commits_open {
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), 6.),
+            Sense::click_and_drag(),
+        );
+        let response = response.on_hover_cursor(egui::CursorIcon::ResizeVertical);
+        response.widget_info(|| {
+            egui::WidgetInfo::slider(
+                true,
+                f64::from(state.history_height.pixels()),
+                if french {
+                    "Redimensionner les commits"
+                } else {
+                    "Resize commits"
+                },
+            )
+        });
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_role(egui::accesskit::Role::Splitter);
+            node.set_orientation(egui::accesskit::Orientation::Horizontal);
+            node.set_min_numeric_value(96.);
+            node.set_max_numeric_value(520.);
+            node.set_numeric_value_step(16.);
+        });
+        if response.drag_started() || response.clicked() {
+            response.request_focus();
+        }
+        if response.drag_started() {
+            state.history_drag_start = ui
+                .input(|i| i.pointer.press_origin())
+                .map(|origin| (origin.y, state.history_height.pixels()));
+        }
+        if response.dragged()
+            && let Some((start_y, start_height)) = state.history_drag_start
+            && let Some(pointer) = response.interact_pointer_pos()
+        {
+            state.history_height.set(start_height + start_y - pointer.y);
+        }
+        if !ui.input(|i| i.pointer.primary_down()) {
+            state.history_drag_start = None;
+        }
+        if response.has_focus() {
+            ui.memory_mut(|memory| {
+                memory.set_focus_lock_filter(
+                    response.id,
+                    egui::EventFilter {
+                        vertical_arrows: true,
+                        ..Default::default()
+                    },
+                )
+            });
+            for (key, name) in [
+                (egui::Key::ArrowUp, "up"),
+                (egui::Key::ArrowDown, "down"),
+                (egui::Key::Home, "home"),
+                (egui::Key::End, "end"),
+            ] {
+                let shift = ui.input(|i| i.modifiers.shift);
+                let modifiers = ui.input(|i| i.modifiers);
+                if ui.input_mut(|i| i.consume_key(modifiers, key)) {
+                    state
+                        .history_height
+                        .set(state.history_height.key(name, shift).unwrap());
+                }
+            }
+        }
+        ui.painter().line_segment(
+            [rect.left_center(), rect.right_center()],
+            egui::Stroke::new(
+                if response.has_focus() { 2_f32 } else { 1_f32 },
+                if response.has_focus() || response.hovered() {
+                    pal.accent
+                } else {
+                    pal.text_dim
+                },
+            ),
+        );
+    }
     ui.horizontal(|ui| {
         let chevron = if state.commits_open {
             Icon::ChevronDown
@@ -1005,6 +1085,23 @@ pub fn show_scm_history_section(
                 out = Some(SidePanelsAction::RefreshCommits);
             }
         }
+        let help = ui
+            .small_button("?")
+            .on_hover_text(crate::side_panels_model::history_refs_help(french));
+        help.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Button,
+                true,
+                if french {
+                    "Que sont les refs ?"
+                } else {
+                    "What are refs?"
+                },
+            )
+        });
+        ui.ctx().accesskit_node_builder(help.id, |node| {
+            node.set_description(crate::side_panels_model::history_refs_help(french));
+        });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
                 .small_button(if french { "Actualiser" } else { "Refresh" })
@@ -1021,8 +1118,12 @@ pub fn show_scm_history_section(
 
     egui::ScrollArea::vertical()
         .id_salt("scm_history_commits_scroll")
-        .max_height(240.0_f32)
-        .auto_shrink([false, true])
+        .max_height(
+            state
+                .history_height
+                .visible(ui.ctx().viewport_rect().height()),
+        )
+        .auto_shrink([false, false])
         .show(ui, |ui| {
             if let Some(error) = &state.history_error {
                 ui.colored_label(pal.danger, error);

@@ -95,6 +95,11 @@ pub(crate) enum DragTarget {
         start_width: f32,
     },
     RightPanel,
+    ScmHistory {
+        start_y: f32,
+        start_height: f32,
+        generation: u64,
+    },
     ExplorerPane {
         pane: crate::app::gpui_bridge::ExplorerPane,
         start_y: f32,
@@ -1509,6 +1514,23 @@ impl TesselGpuiRoot {
         let viewport_w = f32::from(window.viewport_size().width);
         let viewport_h = f32::from(window.viewport_size().height);
         match drag {
+            DragTarget::ScmHistory {
+                start_y,
+                start_height,
+                generation,
+            } => {
+                if !self.app.gpui_scm_navigation_current(generation) {
+                    self.active_drag = None;
+                    return;
+                }
+                self.dispatch(
+                    GpuiAction::ScmHistoryHeight {
+                        generation,
+                        height: start_height + start_y - f32::from(event.position.y),
+                    },
+                    cx,
+                );
+            }
             DragTarget::LeftSidebar {
                 start_x,
                 start_width,
@@ -1714,6 +1736,8 @@ impl Render for TesselGpuiRoot {
             }
         }
         let mut snapshot = self.app.gpui_snapshot(grid_w, grid_h, SPLIT_DIVIDER_PX);
+        snapshot.side_panels.history_body_height =
+            snapshot.side_panels.history_height.visible(viewport_h);
         if !self.app.state.panels.right_open
             || snapshot.side_panel.tab != crate::workspace::SideTab::Changes
         {

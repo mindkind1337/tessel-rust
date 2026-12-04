@@ -364,6 +364,76 @@ pub(crate) fn history_control(
     )
 }
 
+pub(crate) fn history_resize(
+    element: Stateful<Div>,
+    navigation: &RefCell<Navigation>,
+    height: crate::side_panels_model::HistoryHeight,
+    cx: &mut Context<TesselGpuiRoot>,
+) -> Stateful<Div> {
+    let (focus, generation) = {
+        let mut nav = navigation.borrow_mut();
+        nav.visible.insert("scm-history-resize".into());
+        let focus = nav
+            .handles
+            .entry("scm-history-resize".into())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone();
+        (focus, nav.generation)
+    };
+    let clicked = focus.clone();
+    element
+        .track_focus(&focus)
+        .tab_stop(true)
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(move |root, event: &gpui::MouseDownEvent, window, cx| {
+                if !root.app.gpui_scm_navigation_current(generation) {
+                    return;
+                }
+                root.focus_input = FocusInputTarget::ScmTree;
+                clicked.focus(window, cx);
+                root.begin_drag(
+                    super::DragTarget::ScmHistory {
+                        start_y: f32::from(event.position.y),
+                        start_height: height.pixels(),
+                        generation,
+                    },
+                    cx,
+                );
+                window.prevent_default();
+                cx.stop_propagation();
+            }),
+        )
+        .on_key_down(
+            cx.listener(move |root, event: &gpui::KeyDownEvent, window, cx| {
+                if !focus.is_focused(window) || !root.app.gpui_scm_navigation_current(generation) {
+                    return;
+                }
+                let key = &event.keystroke;
+                if key.key == "tab"
+                    && !key.modifiers.control
+                    && !key.modifiers.platform
+                    && !key.modifiers.alt
+                {
+                    cycle_focus(root, key.modifiers.shift, window, cx);
+                    cx.stop_propagation();
+                } else if let Some(next) = height.key(&key.key, key.modifiers.shift) {
+                    root.dispatch_action(
+                        GpuiAction::ScmHistoryHeight {
+                            generation,
+                            height: next,
+                        },
+                        cx,
+                    );
+                    window.prevent_default();
+                    cx.stop_propagation();
+                } else if !key.modifiers.control && !key.modifiers.platform && !key.modifiers.alt {
+                    cx.stop_propagation();
+                }
+            }),
+        )
+}
+
 fn history_refresh_focus(
     root: &mut TesselGpuiRoot,
     action: &GpuiAction,
