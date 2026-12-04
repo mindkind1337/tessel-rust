@@ -586,6 +586,9 @@ fn dispatch_with_roots(
     hooks_dir: &Path,
     revalidate: &mut dyn FnMut() -> Result<()>,
 ) -> Result<Value> {
+    if matches!(op, "scm.history" | "scm.commitFiles") {
+        super::git_metadata::ensure_project_root(root)?;
+    }
     let metadata = |paths: &[String], mut hidden: Vec<bool>| -> Result<Vec<bool>> {
         let mut scan = super::git_metadata::Scan::new(root)?;
         for (path, hidden) in paths.iter().zip(&mut hidden) {
@@ -615,6 +618,7 @@ fn dispatch_with_roots(
 
     match op {
         "scm.history" => project_history::load(git, &prefix, root, shared_roots, req),
+        "scm.commitFiles" => commit_files::load(git, &prefix, root, hide_ignored, req, &sticky),
         "scm.status" => {
             // Porcelain paths are repository-relative; strip the project's own prefix so a
             // project under a larger repository reports its own paths.
@@ -951,3 +955,6 @@ mod real_tests;
 
 #[path = "guest_project_history.rs"]
 mod project_history;
+
+#[path = "guest_commit_files.rs"]
+mod commit_files;

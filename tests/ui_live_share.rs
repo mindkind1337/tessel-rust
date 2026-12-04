@@ -4,9 +4,16 @@ mod agent_env;
 #[allow(dead_code)]
 #[path = "../src/download_name.rs"]
 mod download_name;
+#[path = "../src/git/numstat.rs"]
+mod git_numstat;
 #[allow(dead_code)]
 #[path = "../src/git/process.rs"]
-mod git;
+mod git_process;
+#[allow(unused_imports)]
+mod git {
+    pub(crate) use crate::git_numstat::parse_numstat_paths;
+    pub use crate::git_process::*;
+}
 #[allow(dead_code)]
 #[path = "../src/gpui_pixels.rs"]
 mod gpui_pixels;

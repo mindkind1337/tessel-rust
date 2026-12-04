@@ -542,3 +542,127 @@ fn real_guest_project_history_confines_subfolder_and_disables_hooks() {
             .exists()
     );
 }
+
+fn head(repo: &mut Repo) -> String {
+    String::from_utf8(repo.command(&["rev-parse", "HEAD"]))
+        .unwrap()
+        .trim()
+        .to_string()
+}
+#[test]
+fn real_guest_commit_files_handles_root_commit_counts_and_private_paths() {
+    let mut repo = Repo::new();
+    repo.write("visible.txt", "one\ntwo\n");
+    repo.write(".env", "SYNTHETIC=private");
+    repo.baseline();
+    let hash = head(&mut repo);
+    let page = repo
+        .request("scm.commitFiles", json!({"commit":hash}))
+        .unwrap();
+    assert_eq!(page["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(page["entries"][0]["path"], "visible.txt");
+    assert_eq!(page["entries"][0]["added"], 2);
+    assert_eq!(page["entries"][0]["removed"], 0);
+    assert_eq!(page["hidden"], 1);
+    assert!(page["parent"].is_null());
+    assert!(!page.to_string().contains(".env"));
+    for invalid in ["HEAD", "--all", "abc1234", "HEAD:path", "../../private"] {
+        assert!(
+            repo.request("scm.commitFiles", json!({"commit":invalid}))
+                .is_err()
+        );
+    }
+}
+#[test]
+fn real_guest_commit_files_checks_both_rename_paths_and_deleted_directories() {
+    let mut repo = Repo::new();
+    repo.write("shared/old.txt", "same content\n");
+    repo.write("outside.txt", "outside content\n");
+    repo.baseline();
+    repo.command(&["mv", "shared/old.txt", "shared/new.txt"]);
+    repo.baseline();
+    let rename = head(&mut repo);
+    let root = repo.git.root.clone();
+    repo.git.root = root.join("shared");
+    let page = repo
+        .request("scm.commitFiles", json!({"commit":rename}))
+        .unwrap();
+    assert_eq!(page["entries"][0]["status"], "R");
+    assert_eq!(page["entries"][0]["oldPath"], "old.txt");
+    assert_eq!(page["entries"][0]["path"], "new.txt");
+    repo.git.root = root.clone();
+    repo.command(&["mv", "outside.txt", "shared/imported.txt"]);
+    repo.baseline();
+    let imported = head(&mut repo);
+    repo.git.root = root.join("shared");
+    let page = repo
+        .request("scm.commitFiles", json!({"commit":imported}))
+        .unwrap();
+    assert_eq!(page["entries"], json!([]));
+    assert_eq!(page["hidden"], 1);
+    assert!(!page.to_string().contains("outside.txt"));
+    repo.git.root = root.clone();
+    repo.write("shared/deleted/old.txt", "old\n");
+    repo.baseline();
+    repo.command(&["rm", "-r", "shared/deleted"]);
+    repo.baseline();
+    let deleted = head(&mut repo);
+    repo.git.root = root.join("shared");
+    let page = repo
+        .request("scm.commitFiles", json!({"commit":deleted}))
+        .unwrap();
+    assert_eq!(page["entries"][0]["path"], "deleted/old.txt");
+    assert_eq!(page["entries"][0]["status"], "D");
+}
+#[test]
+fn real_guest_commit_files_hides_aliases_to_private_directories() {
+    let mut repo = Repo::new();
+    repo.write("alias/key.txt", "synthetic\n");
+    repo.baseline();
+    let hash = head(&mut repo);
+    std::fs::rename(repo.git.root.join("alias"), repo.git.root.join(".ssh")).unwrap();
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = Command::new("cmd")
+            .args(["/D", "/C", "mklink", "/J"])
+            .arg(repo.git.root.join("alias"))
+            .arg(repo.git.root.join(".ssh"))
+            .creation_flags(0x08000000)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(repo.git.root.join(".ssh"), repo.git.root.join("alias")).unwrap();
+    let page = repo
+        .request("scm.commitFiles", json!({"commit":hash}))
+        .unwrap();
+    assert_eq!(page["entries"], json!([]));
+    assert_eq!(page["hidden"], 1);
+    assert!(!page.to_string().contains("key.txt"));
+}
+
+#[test]
+fn real_guest_commit_files_and_history_refuse_bare_repository_roots() {
+    let mut repo = Repo::new();
+    repo.write("visible.txt", "fixture");
+    repo.baseline();
+    let hash = head(&mut repo);
+    let root = repo.git.root.clone();
+    let bare = root.parent().unwrap().join("bare");
+    repo.command(&[
+        "clone",
+        "--bare",
+        "--no-hardlinks",
+        root.to_str().unwrap(),
+        bare.to_str().unwrap(),
+    ]);
+    for folder in [&bare, &bare.join("objects")] {
+        repo.git.root = folder.to_path_buf();
+        for op in ["scm.history", "scm.commitFiles"] {
+            let error = repo.request(op, json!({"commit":hash})).unwrap_err();
+            assert_eq!(error, "Git metadata is not shared.");
+        }
+    }
+}

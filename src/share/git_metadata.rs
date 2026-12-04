@@ -183,6 +183,27 @@ pub(super) fn ensure(root: &Path, target: &Path, prospective: bool) -> Result<()
     }
 }
 
+/// A shared root can itself be inside a repository's metadata directory.
+/// Inspect ancestors by content; Git's willingness to discover a bare repo is
+/// configurable and must not decide whether its internals can be disclosed.
+pub(super) fn ensure_project_root(root: &Path) -> Result<()> {
+    let mut scan = Scan::new(root)?;
+    let mut directory = scan.root.clone();
+    loop {
+        scan.budget()?;
+        if directory
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(".git"))
+            || signature(scan.mask(&directory)?)
+        {
+            return Err(PRIVATE.into());
+        }
+        if !directory.pop() {
+            return Ok(());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

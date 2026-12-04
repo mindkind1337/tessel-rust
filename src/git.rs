@@ -1,6 +1,6 @@
 //! Bounded, on-demand Git operations. No automatic recursive status polling.
 use crate::workspace::Result;
-use std::{collections::HashMap, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 #[cfg(test)]
 use std::{thread, time::Instant};
 
@@ -239,62 +239,13 @@ pub fn file_diff(
     run(root, &args, None)
 }
 
-pub type NumstatMap = HashMap<String, (Option<u32>, Option<u32>)>;
+#[path = "git/numstat.rs"]
+mod numstat;
+pub use numstat::NumstatMap;
+pub(crate) use numstat::parse_numstat_paths;
 
 pub fn parse_numstat_z(bytes: &[u8], project_prefix: &str) -> NumstatMap {
     parse_numstat_paths(bytes, |path| project_relative_path(project_prefix, path))
-}
-pub(crate) fn parse_numstat_paths<'a>(
-    bytes: &'a [u8],
-    project_path: impl Fn(&'a str) -> Option<&'a str>,
-) -> NumstatMap {
-    let mut map = NumstatMap::new();
-    let mut records = bytes.split(|&b| b == 0);
-    while let Some(rec) = records.next() {
-        if rec.is_empty() {
-            continue;
-        }
-        let Ok(rec_str) = std::str::from_utf8(rec) else {
-            continue;
-        };
-        let mut parts = rec_str.splitn(3, '\t');
-        let Some(added_raw) = parts.next() else {
-            continue;
-        };
-        let Some(removed_raw) = parts.next() else {
-            continue;
-        };
-        let Some(path_part) = parts.next() else {
-            continue;
-        };
-        let added = if added_raw == "-" {
-            None
-        } else {
-            added_raw.parse::<u32>().ok()
-        };
-        let removed = if removed_raw == "-" {
-            None
-        } else {
-            removed_raw.parse::<u32>().ok()
-        };
-        let repo_path = if path_part.is_empty() {
-            // Rename/copy in `-z` mode: `<added>\t<removed>\t\0<old_path>\0<new_path>\0`
-            let _old = records.next();
-            let Some(new_bytes) = records.next() else {
-                break;
-            };
-            let Ok(new_str) = std::str::from_utf8(new_bytes) else {
-                continue;
-            };
-            new_str
-        } else {
-            path_part
-        };
-        if let Some(rel) = project_path(repo_path) {
-            map.insert(rel.to_owned(), (added, removed));
-        }
-    }
-    map
 }
 
 pub fn scoped_numstat(root: &Path, project_prefix: &str, cached: bool) -> Result<NumstatMap> {

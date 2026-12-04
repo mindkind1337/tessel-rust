@@ -84,3 +84,9 @@ The guest history controller, UI and link activation remain to be connected. Nat
 Both renderers now offer project history: refresh, load more (up to 200), expand message/author/date and copy the full hash. The shared controller validates commit IDs, response sizes and pagination; it retains a loaded page during a failed refresh, but clears results and selection on project/session changes. An in-flight reply from the old scope cannot be applied. The GPUI task editor is inactive while viewing history.
 
 This is not the full reference Changes graph: branch-reference display, commit file/diff navigation and terminal-link activation are still open.
+
+### Shared commit file contract (b651)
+
+The host implements `scm.commitFiles` through the existing hardened Git runner and authorization adapter. It accepts a full commit ID, compares against the first parent (or empty tree for a root commit), and returns status, path, rename origin and line counts. Both rename sides must belong to the shared project and pass private/secret, resolved-path and sticky-privacy checks. Deleted historical directories resolve through their surviving ancestor. Hidden entries contribute only a count. Privacy checks run in bounded batches, preserving checks for large rename lists. Both history and commit-file requests reject bare repositories and Git metadata roots before invoking Git. Truncated Git captures are refused; a 5,000-record cap is explicit in the response.
+
+Guest file/diff UI and terminal commit links are not enabled by this backend operation alone.
