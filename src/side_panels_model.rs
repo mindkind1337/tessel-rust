@@ -20,6 +20,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::git;
+#[path = "branch_compare.rs"]
+pub mod branch_compare;
 #[path = "history_refs.rs"]
 pub mod history_refs;
 

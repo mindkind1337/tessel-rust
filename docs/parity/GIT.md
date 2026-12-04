@@ -162,3 +162,11 @@ The default local/SSH history path now resolves the base in Vue order: the confi
 This corrects the earlier tracker wording about a selector: ChangesPanel.vue calls branchCompare without a selected base. The branch comparison header, ahead/behind and line totals, review link and committed-on-branch file section remain separate missing behavior. This batch connects automatic base coloring in the graph; it does not certify the complete comparison panel.
 
 Validation: 21 panel/model tests, three SSH protocol/worker tests, the disposable OpenSSH/WSL history fixture and native GPUI commit navigation passed. The SSH fixture asserts identical graphs for explicit and automatically resolved base refs, and exercises a configured remote containing a semicolon without executing it as shell syntax.
+
+### Committed branch comparison core (b667)
+
+The local comparison engine resolves the repository root and automatic base, pins HEAD/base object IDs, finds their merge base, and counts ahead/behind commits against those fixed IDs. It lists committed changes only, preserving rename sources, binary metadata and literal paths. The list is capped at Vue's 5,000 entries with an explicit truncation flag; malformed or incomplete file records are rejected. Diff requests must select a file from that snapshot and use its immutable merge-base/HEAD pair, including both rename paths. No branch checkout, index mutation or merge is performed.
+
+This is backend groundwork, not a completed Changes feature: async project ownership, SSH comparison transport, both panel renderers, worktree/untracked line totals and review links remain to connect under task-98-298064. Missing comparison base and unrelated histories remain distinct outcomes.
+
+Validation: all 24 panel/model tests passed, including real repositories with diverged branches, rename and binary changes, literal pathspecs, dirty/untracked exclusions, snapshot stability after a later commit, missing base and unrelated histories. Parser tests cover incomplete records, missing statistics and the 5,000-file limit. Strict all-target/all-feature Clippy and formatting passed. No native panel acceptance is claimed for this unconnected core.

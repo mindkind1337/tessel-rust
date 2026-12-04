@@ -733,3 +733,142 @@ fn compare_base_resolution_follows_vue_priority_without_fetching() {
         Some("refs/remotes/origin/release")
     );
 }
+
+#[test]
+fn committed_branch_comparison_pins_revisions_and_preserves_renames_binary_and_literal_paths() {
+    use side_panels_model::branch_compare::{load, patch};
+    let repo = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| git::run(repo.path(), args, None).unwrap();
+    run(&["init", "-b", "main"]);
+    run(&["config", "user.name", "Test"]);
+    run(&["config", "user.email", "test@example.invalid"]);
+    run(&["config", "commit.gpgsign", "false"]);
+    run(&["config", "color.ui", "always"]);
+    run(&["config", "core.hooksPath", "/nonexistent"]);
+    fs::write(
+        repo.path().join("old name"),
+        "unchanged content for rename\n",
+    )
+    .unwrap();
+    run(&["add", "--all"]);
+    run(&["commit", "-m", "root"]);
+    run(&["checkout", "-b", "feature"]);
+    run(&["mv", "old name", "new name"]);
+    fs::write(repo.path().join("[x].txt"), "literal patch\n").unwrap();
+    fs::write(
+        repo.path().join("x.txt"),
+        "must not appear in literal patch\n",
+    )
+    .unwrap();
+    fs::write(repo.path().join("binary.dat"), [0, 1, 2, 3]).unwrap();
+    run(&["add", "--all"]);
+    run(&["commit", "-m", "feature"]);
+    run(&["checkout", "main"]);
+    fs::write(repo.path().join("base-only"), "base advance\n").unwrap();
+    run(&["add", "--all"]);
+    run(&["commit", "-m", "base advance"]);
+    run(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    run(&["checkout", "feature"]);
+    fs::write(repo.path().join("[x].txt"), "dirty working tree\n").unwrap();
+    fs::write(repo.path().join("untracked"), "not committed\n").unwrap();
+    let snapshot = load(repo.path()).unwrap().unwrap();
+    assert_eq!((snapshot.ahead, snapshot.behind), (1, 1));
+    assert_eq!(snapshot.base, "origin/main");
+    assert!(!snapshot.on_base);
+    assert_eq!(snapshot.files.len(), 4);
+    assert!(!snapshot.files_truncated);
+    assert!(
+        snapshot
+            .files
+            .iter()
+            .all(|f| !matches!(f.path.as_str(), "untracked" | "base-only"))
+    );
+    let renamed = snapshot
+        .files
+        .iter()
+        .find(|f| f.path == "new name")
+        .unwrap();
+    assert_eq!(renamed.old_path.as_deref(), Some("old name"));
+    assert_eq!(renamed.status, "R");
+    assert!(
+        patch(&snapshot, renamed)
+            .unwrap()
+            .contains("rename from old name")
+    );
+    let binary = snapshot
+        .files
+        .iter()
+        .find(|f| f.path == "binary.dat")
+        .unwrap();
+    assert!(binary.binary && binary.added.is_none() && binary.removed.is_none());
+    let file = snapshot.files.iter().find(|f| f.path == "[x].txt").unwrap();
+    let original = patch(&snapshot, file).unwrap();
+    assert!(original.contains("+literal patch"));
+    assert!(!original.contains('\u{1b}'));
+    assert!(!original.contains("must not appear") && !original.contains("dirty working tree"));
+    let mut forged = file.clone();
+    forged.path = "../outside".into();
+    assert!(patch(&snapshot, &forged).is_err());
+    run(&["add", "--all"]);
+    run(&["commit", "-m", "later"]);
+    assert_eq!(patch(&snapshot, file).unwrap(), original);
+    run(&["checkout", "main"]);
+    let base = load(repo.path()).unwrap().unwrap();
+    assert!(base.on_base && base.files.is_empty());
+    assert_eq!((base.ahead, base.behind), (0, 0));
+}
+
+#[test]
+fn committed_branch_file_parser_rejects_partial_data_and_bounds_the_list() {
+    use side_panels_model::branch_compare::{FILE_LIMIT, parse_files};
+    let (unknown, _) = parse_files("A\0a\0", "").unwrap();
+    assert_eq!((unknown[0].added, unknown[0].removed), (None, None));
+    let (files, truncated) = parse_files(
+        "R100\0old\tname\0new\nname\0A\0binary\0",
+        "0\t0\t\0old\tname\0new\nname\0-\t-\tbinary\0",
+    )
+    .unwrap();
+    assert!(!truncated);
+    assert_eq!(files[0].old_path.as_deref(), Some("old\tname"));
+    assert_eq!(files[0].path, "new\nname");
+    assert!(files[1].binary);
+    for names in [
+        "A\0missing terminator",
+        "R100\0old\0",
+        "R999\0old\0new\0",
+        "M\0../escape\0",
+        "A\0same\0D\0same\0",
+    ] {
+        assert!(parse_files(names, "").is_err(), "{names:?}");
+    }
+    for stats in ["x\t1\ta\0", "-\t1\ta\0", "1\t2\t\0old\0", "1\t2\ta"] {
+        assert!(parse_files("A\0a\0", stats).is_err());
+    }
+    let names = (0..=FILE_LIMIT)
+        .map(|n| format!("A\0file{n}\0"))
+        .collect::<String>();
+    let (files, truncated) = parse_files(&names, "").unwrap();
+    assert_eq!(files.len(), FILE_LIMIT);
+    assert!(truncated);
+}
+
+#[test]
+fn branch_comparison_distinguishes_missing_base_from_unrelated_histories() {
+    use side_panels_model::branch_compare::load;
+    let repo = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| git::run(repo.path(), args, None).unwrap();
+    run(&["init", "-b", "feature"]);
+    assert!(load(repo.path()).unwrap().is_none());
+    run(&["config", "user.name", "Test"]);
+    run(&["config", "user.email", "test@example.invalid"]);
+    run(&["config", "commit.gpgsign", "false"]);
+    run(&["config", "core.hooksPath", "/nonexistent"]);
+    run(&["commit", "--allow-empty", "-m", "one"]);
+    assert!(load(repo.path()).unwrap().is_none());
+    let first = run(&["rev-parse", "HEAD"]);
+    run(&["checkout", "--orphan", "unrelated"]);
+    run(&["commit", "--allow-empty", "-m", "two"]);
+    run(&["update-ref", "refs/remotes/origin/main", first.trim()]);
+    let error = load(repo.path()).unwrap_err();
+    assert!(error.contains("no common base"));
+}
