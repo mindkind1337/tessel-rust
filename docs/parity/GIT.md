@@ -188,3 +188,13 @@ A click carries the comparison generation and is resolved only against that snap
 This does not certify all Changes behavior. Branch-section tree/list presentation, full keyboard navigation, GPUI filter controls, SSH comparison, total line counts, review links and matching Vue captures remain open.
 
 Validation: 11 distinct tests passed: four deterministic comparison/patch worker tests, the native GPUI flow including a real file-row click and dirty-worktree exclusion, and all six Compatibility SCM tests including branch filtering and capability enforcement. Strict all-target/all-feature Clippy and formatting passed. No full Changes parity certification is claimed.
+
+### Shared committed-file tree and settled empty state (b670)
+
+Both renderers now use the existing SCM tree builder for committed files: compact folder chains, folder-first ordering, depth/count metadata, directory folding and flat filename/parent-hint rows from the saved view preference. Directory keys are namespaced to the branch section. Folds survive refresh within the same owner/path and reset on a different owner/path. Directory actions must refer to a directory in the current comparison, including a filtered compacted child of an otherwise folded parent.
+
+The old ASCII/numeric filename comparator differed from Vue for accents, letter case and numeric ties with leading zeroes. SCM now uses compiled English ICU numeric collation plus the same UTF-16 lexical tie-break as JavaScript. The committed-tree/list oracle is generated from the pinned Vue source (`scripts/generate_scm_tree_oracle.mjs`, `tests/fixtures/vue_scm_tree.json`) and includes those cases, compact chains and collapsed folders.
+
+An empty worktree no longer produces a clean/no-changes message while the branch comparison is pending. GPUI filter/view controls, complete keyboard parity and matched captures still remain under task-102-615960; SSH comparison, total counts and review links remain under task-98-298064.
+
+Validation: 14 distinct tests passed: five comparison-state tests, one native GPUI flow with real folder/file clicks and saved list preference, and eight Compatibility SCM tests including the pinned Vue oracle, pending/settled empty states and reset behavior. The oracle generator rejects a wrong reference commit or locally modified source. Strict all-target/all-feature Clippy and formatting passed. No full Changes certification is claimed.

@@ -1,0 +1,224 @@
+{
+  "runtime": {
+    "node": "v24.18.0",
+    "icu": "78.3"
+  },
+  "reference": "36f02babd0c4b948ec04caf279cc704101472418",
+  "sha256": "448898d22574ce3ae00167e262f4c7779729e806e833ecdd3809aa9c7b2f50f0",
+  "cases": [
+    {
+      "paths": [
+        "root10.rs",
+        "root2.rs",
+        "src/a/b/file10.rs",
+        "src/a/b/file2.rs",
+        "docs/help.md"
+      ],
+      "collapsed": [],
+      "tree": [
+        {
+          "type": "directory",
+          "name": "docs",
+          "path": "docs",
+          "depth": 0,
+          "count": 1
+        },
+        {
+          "type": "file",
+          "name": "help.md",
+          "path": "docs/help.md",
+          "depth": 1,
+          "count": null
+        },
+        {
+          "type": "directory",
+          "name": "src/a/b",
+          "path": "src/a/b",
+          "depth": 0,
+          "count": 2
+        },
+        {
+          "type": "file",
+          "name": "file2.rs",
+          "path": "src/a/b/file2.rs",
+          "depth": 1,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "file10.rs",
+          "path": "src/a/b/file10.rs",
+          "depth": 1,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "root2.rs",
+          "path": "root2.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "root10.rs",
+          "path": "root10.rs",
+          "depth": 0,
+          "count": null
+        }
+      ],
+      "list": [
+        "docs/help.md",
+        "root2.rs",
+        "root10.rs",
+        "src/a/b/file2.rs",
+        "src/a/b/file10.rs"
+      ]
+    },
+    {
+      "paths": [
+        "z.rs",
+        "Écho.rs",
+        "echo.rs",
+        "Echo.rs",
+        "écho.rs",
+        "file02.rs",
+        "file2.rs",
+        "file002.rs",
+        "_under.rs",
+        "🌙.rs",
+        ".rs"
+      ],
+      "collapsed": [],
+      "tree": [
+        {
+          "type": "file",
+          "name": "_under.rs",
+          "path": "_under.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "🌙.rs",
+          "path": "🌙.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "echo.rs",
+          "path": "echo.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "Echo.rs",
+          "path": "Echo.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "écho.rs",
+          "path": "écho.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "Écho.rs",
+          "path": "Écho.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "file002.rs",
+          "path": "file002.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "file02.rs",
+          "path": "file02.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "file2.rs",
+          "path": "file2.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": "z.rs",
+          "path": "z.rs",
+          "depth": 0,
+          "count": null
+        },
+        {
+          "type": "file",
+          "name": ".rs",
+          "path": ".rs",
+          "depth": 0,
+          "count": null
+        }
+      ],
+      "list": [
+        "_under.rs",
+        "🌙.rs",
+        "echo.rs",
+        "Echo.rs",
+        "écho.rs",
+        "Écho.rs",
+        "file002.rs",
+        "file02.rs",
+        "file2.rs",
+        "z.rs",
+        ".rs"
+      ]
+    },
+    {
+      "paths": [
+        "src/a/b/file10.rs",
+        "src/a/b/file2.rs",
+        "docs/help.md"
+      ],
+      "collapsed": [
+        "dir::branch::src/a/b"
+      ],
+      "tree": [
+        {
+          "type": "directory",
+          "name": "docs",
+          "path": "docs",
+          "depth": 0,
+          "count": 1
+        },
+        {
+          "type": "file",
+          "name": "help.md",
+          "path": "docs/help.md",
+          "depth": 1,
+          "count": null
+        },
+        {
+          "type": "directory",
+          "name": "src/a/b",
+          "path": "src/a/b",
+          "depth": 0,
+          "count": 2
+        }
+      ],
+      "list": [
+        "docs/help.md",
+        "src/a/b/file2.rs",
+        "src/a/b/file10.rs"
+      ]
+    }
+  ]
+}

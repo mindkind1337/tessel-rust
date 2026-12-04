@@ -14250,6 +14250,8 @@ impl Tessel {
             self.scm_panel.set_commit_message(text);
         }
         self.scm_panel
+            .set_comparison_pending(self.scm_state.busy() || self.scm_state.comparison.loading());
+        self.scm_panel
             .set_committed(self.scm_state.comparison.files());
         let status = self
             .scm_state
@@ -14333,6 +14335,9 @@ impl Tessel {
         }
         match action {
             Some(ScmChangesAction::Refresh) if !self.git_result.busy() => self.scm_state.refresh(),
+            Some(ScmChangesAction::ToggleCommittedDir { generation, key }) => {
+                self.scm_state.comparison.toggle_directory(generation, &key)
+            }
             Some(ScmChangesAction::ToggleCommitted(generation)) => {
                 self.scm_state.comparison.toggle_files(generation)
             }

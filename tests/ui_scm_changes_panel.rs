@@ -2356,6 +2356,7 @@ fn branch_comparison_section_filters_opens_read_only_diffs_and_respects_capabili
     let ctx = egui::Context::default();
     let mut panel = ScmChangesPanel::default();
     let mut section = CommittedFiles {
+        collapsed_dirs: Default::default(),
         generation: 42,
         truncated: true,
         collapsed: false,
@@ -2403,7 +2404,7 @@ fn branch_comparison_section_filters_opens_read_only_diffs_and_respects_capabili
     panel.set_filter_query("NEW");
     let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
     assert!(!has_substring_text(&out.shapes, "asset.bin"));
-    let position = find_text_rect(&out.shapes, "R  src/new.rs  +2 −1")
+    let position = find_text_rect(&out.shapes, "R  new.rs  +2 −1")
         .unwrap()
         .center();
     let (action, _) = run_panel_frame(
@@ -2437,6 +2438,90 @@ fn branch_comparison_section_filters_opens_read_only_diffs_and_respects_capabili
     section.collapsed = true;
     panel.set_committed(Some(section));
     let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
-    assert!(!has_substring_text(&out.shapes, "src/new.rs"));
+    assert!(!has_substring_text(&out.shapes, "new.rs"));
     assert!(has_substring_text(&out.shapes, "Committed on Branch"));
+}
+
+#[test]
+fn branch_comparison_tree_and_list_match_vue_oracle() {
+    use scm_changes_panel::{CommittedFile, CommittedFiles, CommittedRow};
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/vue_scm_tree.json")).unwrap();
+    for case in fixture["cases"].as_array().unwrap() {
+        let section = CommittedFiles {
+            generation: 1,
+            collapsed: false,
+            truncated: false,
+            collapsed_dirs: std::sync::Arc::new(
+                case["collapsed"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_owned())
+                    .collect(),
+            ),
+            files: std::sync::Arc::new(
+                case["paths"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| CommittedFile {
+                        path: v.as_str().unwrap().into(),
+                        old_path: None,
+                        status: "A".into(),
+                        added: None,
+                        removed: None,
+                        binary: false,
+                    })
+                    .collect(),
+            ),
+        };
+        let tree: Vec<_> = section.rows(ScmViewMode::Tree, "").into_iter().map(|row| match row {
+            CommittedRow::Directory { key, name, depth, count, .. } => serde_json::json!({"type":"directory", "name":name, "path":key.strip_prefix("dir::branch::").unwrap(), "depth":depth, "count":count}),
+            CommittedRow::File { index, name, depth, .. } => serde_json::json!({"type":"file", "name":name, "path":section.files[index].path, "depth":depth, "count":null}),
+        }).collect();
+        assert_eq!(serde_json::json!(tree), case["tree"]);
+        let list: Vec<_> = section
+            .rows(ScmViewMode::List, "")
+            .into_iter()
+            .map(|row| match row {
+                CommittedRow::File { index, depth, .. } => {
+                    assert_eq!(depth, 0);
+                    section.files[index].path.clone()
+                }
+                _ => panic!("directory in list mode"),
+            })
+            .collect();
+        assert_eq!(serde_json::json!(list), case["list"]);
+    }
+}
+
+#[test]
+fn branch_comparison_pending_does_not_report_no_changes() {
+    let ctx = egui::Context::default();
+    let mut panel = ScmChangesPanel::default();
+    let status = ParsedGitStatus::default();
+    let input = ScmChangesInput {
+        project_selected: true,
+        loaded: true,
+        busy: false,
+        read_only: true,
+        french: false,
+        error: None,
+        status: Some(ScmStatusSnapshot::from_parsed(true, &status)),
+        active_entry: None,
+        capabilities: Default::default(),
+    };
+    panel.set_comparison_pending(true);
+    let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
+    assert!(has_exact_text(&out.shapes, "Comparing branch…"));
+    assert!(!has_exact_text(&out.shapes, "No changes"));
+    panel.set_filter_query("not-yet-loaded");
+    let (_, filtered) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
+    assert!(has_exact_text(&filtered.shapes, "Comparing branch…"));
+    assert!(!has_exact_text(&filtered.shapes, "No matching files"));
+    panel.set_filter_query("");
+    panel.reset();
+    let (_, out) = run_panel_frame(&ctx, &mut panel, 500., vec![], true, true, input);
+    assert!(has_exact_text(&out.shapes, "No changes"));
 }

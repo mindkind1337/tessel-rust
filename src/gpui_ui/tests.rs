@@ -4367,7 +4367,8 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
     git(&["commit", "--allow-empty", "-m", "base"]);
     git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
     git(&["checkout", "-b", "feature"]);
-    std::fs::write(project.join("one.txt"), "one").unwrap();
+    std::fs::create_dir_all(project.join("src/a/b")).unwrap();
+    std::fs::write(project.join("src/a/b/one.txt"), "one").unwrap();
     git(&["add", "--all"]);
     git(&["commit", "-m", "one"]);
     let view = cx.add_window(|_, cx| {
@@ -4422,6 +4423,33 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
                 .is_some()
         );
     }
+    for visible in [false, true] {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let folder = visual
+            .debug_bounds("scm-branch-dir-dir::branch::src/a/b")
+            .unwrap()
+            .center();
+        visual.simulate_click(folder, Default::default());
+        cx.run_until_parked();
+        cx.refresh().unwrap();
+        assert_eq!(
+            gpui::VisualTestContext::from_window(view.into(), cx)
+                .debug_bounds("scm-branch-file-0")
+                .is_some(),
+            visible
+        );
+    }
+    view.update(cx, |root, _, cx| {
+        root.app.state.git_prefs.scm_view_mode = crate::workspace::ScmViewModeSetting::List;
+        cx.notify();
+    })
+    .unwrap();
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("scm-branch-dir-dir::branch::src/a/b")
+            .is_none()
+    );
     let generation = view
         .update(cx, |root, _, _| {
             root.app
@@ -4432,7 +4460,7 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
                 .generation
         })
         .unwrap();
-    std::fs::write(project.join("one.txt"), "uncommitted replacement").unwrap();
+    std::fs::write(project.join("src/a/b/one.txt"), "uncommitted replacement").unwrap();
     {
         let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
         let point = visual.debug_bounds("scm-branch-file-0").unwrap().center();
@@ -4465,7 +4493,7 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
             .apply_gpui_action(GpuiAction::AddProjectPath(other));
         root.app.apply_gpui_action(GpuiAction::ScmOpenBranchDiff {
             generation,
-            path: "one.txt".into(),
+            path: "src/a/b/one.txt".into(),
             pinned: true,
         });
         let summary = root

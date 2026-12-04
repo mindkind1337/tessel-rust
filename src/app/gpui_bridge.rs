@@ -596,6 +596,8 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub outline_folds: std::collections::HashSet<String>,
     pub outline_placeholder: &'static str,
     pub outline: Option<(u64, std::sync::Arc<Vec<crate::outline_tree::Symbol>>)>,
+    pub scm_comparison_pending: bool,
+    pub scm_view_mode: crate::scm_changes_panel::ScmViewMode,
     pub scm_comparison_files: Option<crate::scm_changes_panel::CommittedFiles>,
     pub scm_comparison_summary: Option<String>,
     pub scm_branch: Option<String>,
@@ -1286,6 +1288,10 @@ pub(crate) enum GpuiAction {
         paths: Vec<String>,
     },
     ScmToggleBranch(u64),
+    ScmToggleBranchDir {
+        generation: u64,
+        key: String,
+    },
     ScmOpenBranchDiff {
         generation: u64,
         path: String,
@@ -5652,6 +5658,8 @@ impl Tessel {
             dashboard_filter: self.side_panels_ui.dashboard_filter,
             dashboard_query: self.side_panels_ui.dashboard_query.clone(),
             explorer,
+            scm_comparison_pending: self.scm_state.comparison.loading(),
+            scm_view_mode: self.state.git_prefs.scm_view_mode.into_panel(),
             scm_comparison_files: self.scm_state.comparison.files(),
             scm_comparison_summary: self.scm_state.comparison.summary(french),
             scm_branch,
@@ -8337,6 +8345,9 @@ impl Tessel {
                     );
                     self.pending_scm_discard = Some((area, paths, copy));
                 }
+            }
+            GpuiAction::ScmToggleBranchDir { generation, key } => {
+                self.scm_state.comparison.toggle_directory(generation, &key)
             }
             GpuiAction::ScmToggleBranch(generation) => {
                 self.scm_state.comparison.toggle_files(generation)

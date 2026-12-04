@@ -1841,14 +1841,57 @@ fn render_scm_changes_tab(
                 .child(SharedString::from(heading)),
         );
         if !section.collapsed {
-            for (index, file) in section.files.iter().enumerate() {
+            for row in section.rows(sp.scm_view_mode, "") {
+                use crate::scm_changes_panel::CommittedRow;
+                let (index, name, hint, depth) = match row {
+                    CommittedRow::File {
+                        index,
+                        name,
+                        hint,
+                        depth,
+                    } => (index, name, hint, depth),
+                    CommittedRow::Directory {
+                        key,
+                        name,
+                        depth,
+                        count,
+                        expanded,
+                    } => {
+                        let label =
+                            format!("{} {name} ({count})", if expanded { "▾" } else { "▸" });
+                        let selector = format!("scm-branch-dir-{key}");
+                        committed = committed.child(
+                            div()
+                                .id(SharedString::from(selector.clone()))
+                                .debug_selector(move || selector.clone())
+                                .pl(px(6.0 + depth as f32 * 14.0))
+                                .py(px(3.5))
+                                .text_size(px(11.0))
+                                .text_color(tokens.text_dim)
+                                .hover(|s| s.bg(tokens.surface_2))
+                                .on_click(cx.listener(move |root, _, _, cx| {
+                                    root.dispatch_action(
+                                        GpuiAction::ScmToggleBranchDir {
+                                            generation,
+                                            key: key.clone(),
+                                        },
+                                        cx,
+                                    )
+                                }))
+                                .child(SharedString::from(label)),
+                        );
+                        continue;
+                    }
+                };
+                let file = &section.files[index];
                 let path = file.path.clone();
                 let tooltip = file.description();
                 committed = committed.child(
                     div()
                         .id(SharedString::from(format!("scm-branch-file-{index}")))
                         .debug_selector(move || format!("scm-branch-file-{index}"))
-                        .px(px(6.0))
+                        .pl(px(6.0 + depth as f32 * 14.0))
+                        .pr(px(6.0))
                         .py(px(3.5))
                         .flex()
                         .items_center()
@@ -1892,8 +1935,16 @@ fn render_scm_changes_tab(
                                 .truncate()
                                 .text_size(px(11.0))
                                 .text_color(tokens.text_strong)
-                                .child(SharedString::from(file.path.clone())),
+                                .child(SharedString::from(name)),
                         )
+                        .when_some(hint, |el, hint| {
+                            el.child(
+                                div()
+                                    .text_size(px(10.0))
+                                    .text_color(tokens.text_dim)
+                                    .child(SharedString::from(hint)),
+                            )
+                        })
                         .child(
                             div()
                                 .text_size(px(10.0))
@@ -1916,7 +1967,11 @@ fn render_scm_changes_tab(
         changes_scroll = changes_scroll.child(committed);
     }
 
-    if sp.scm_entries.is_empty() && sp.scm_error.is_none() && sp.scm_comparison_files.is_none() {
+    if sp.scm_entries.is_empty()
+        && sp.scm_error.is_none()
+        && sp.scm_comparison_files.is_none()
+        && !sp.scm_comparison_pending
+    {
         changes_scroll = changes_scroll.child(render_empty_note(
             if sp.scm_busy {
                 if french {

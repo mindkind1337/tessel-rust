@@ -33,6 +33,9 @@ pub struct Opened {
 }
 #[derive(Default)]
 pub struct State {
+    fold_owner: Option<Owner>,
+    collapsed: bool,
+    collapsed_dirs: std::collections::HashSet<String>,
     files: Option<crate::scm_changes_panel::CommittedFiles>,
     patch_pending: Option<PatchPending>,
     patch_queued: Option<Open>,
@@ -54,6 +57,13 @@ impl State {
         let selection = owner.map(|owner| (owner, revision));
         if self.selection == selection {
             return;
+        }
+        if let Some((owner, _)) = &selection
+            && self.fold_owner.as_ref() != Some(owner)
+        {
+            self.fold_owner = Some(owner.clone());
+            self.collapsed = false;
+            self.collapsed_dirs.clear();
         }
         self.selection = selection;
         self.generation = self.generation.wrapping_add(1);
@@ -95,6 +105,7 @@ impl State {
                     .and_then(|s| s.as_ref())
                     .filter(|s| !s.on_base && !s.files.is_empty())
                     .map(|s| crate::scm_changes_panel::CommittedFiles {
+                        collapsed_dirs: Arc::new(self.collapsed_dirs.clone()),
                         generation: self.generation,
                         files: Arc::new(
                             s.files
@@ -110,7 +121,7 @@ impl State {
                                 .collect(),
                         ),
                         truncated: s.files_truncated,
-                        collapsed: false,
+                        collapsed: self.collapsed,
                     });
                 self.result = Some(result);
                 changed = true;
@@ -139,7 +150,26 @@ impl State {
             && let Some(files) = &mut self.files
         {
             files.collapsed = !files.collapsed;
+            self.collapsed = files.collapsed;
         }
+    }
+    pub fn loading(&self) -> bool {
+        self.selection.is_some() && self.result.is_none()
+    }
+    pub fn toggle_directory(&mut self, generation: u64, key: &str) {
+        if generation != self.generation {
+            return;
+        }
+        let Some(files) = &mut self.files else {
+            return;
+        };
+        let mut unfolded = files.clone();
+        unfolded.collapsed_dirs = Default::default();
+        if !unfolded.rows(crate::scm_changes_panel::ScmViewMode::Tree, "").iter().any(|row| matches!(row, crate::scm_changes_panel::CommittedRow::Directory { key: row_key, .. } if row_key == key)) { return; }
+        if !self.collapsed_dirs.remove(key) {
+            self.collapsed_dirs.insert(key.into());
+        }
+        files.collapsed_dirs = Arc::new(self.collapsed_dirs.clone());
     }
     pub fn open_file(&mut self, generation: u64, path: &str, pinned: bool) -> bool {
         if generation != self.generation {
@@ -394,5 +424,29 @@ mod tests {
                 .poll_patch_with(|_| panic!("one result only"))
                 .is_none()
         );
+    }
+    #[test]
+    fn committed_directory_folds_survive_refresh_but_not_owner_changes() {
+        let mut state = State::default();
+        state.select(Some(owner(1, "first")), 0);
+        let mut snapshot = (*comparison_fixture()).clone();
+        snapshot.files[0].path = "src/keep/a.rs".into();
+        snapshot.files[1].path = "src/other/b.rs".into();
+        let (sender, receiver) = mpsc::channel();
+        let mut receiver = Some(receiver);
+        state.poll_with(|_, _| receiver.take().unwrap());
+        sender.send(Ok(Some(Arc::new(snapshot)))).unwrap();
+        state.poll_with(|_, _| panic!("no second load"));
+        state.toggle_directory(state.generation, "dir::branch::src");
+        // Filtering may expose a compacted child of a collapsed unfiltered parent.
+        state.toggle_directory(state.generation, "dir::branch::src/keep");
+        assert!(state.collapsed_dirs.contains("dir::branch::src/keep"));
+        state.toggle_directory(state.generation, "forged");
+        assert_eq!(state.collapsed_dirs.len(), 2);
+        state.select(None, 1);
+        state.select(Some(owner(1, "first")), 1);
+        assert_eq!(state.collapsed_dirs.len(), 2);
+        state.select(Some(owner(1, "worktree")), 1);
+        assert!(state.collapsed_dirs.is_empty());
     }
 }

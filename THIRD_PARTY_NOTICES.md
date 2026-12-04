@@ -424,3 +424,5 @@ The graph topology and SVG-equivalent geometry in `src/git_history_graph.rs` (ad
 The full-reference history context in `src/history_refs.rs` follows the `scmHistory` reference identity rules in Tessel `src/main/sourceControl.js` (MIT, Lovecast 2026).
 
 The committed branch comparison in `src/branch_compare.rs` follows `branchCompare` and `branchFileList` in Tessel `src/main/sourceControl.js`, including Orca branch-change-entries behavior (MIT, Copyright (c) 2026 Lovecast Inc.).
+
+The committed-file tree/list oracle (`tests/fixtures/vue_scm_tree.json`) is generated from the pinned Tessel `src/shared/sourceControlTree.js` (Orca/Tessel MIT, Copyright (c) 2026 Lovecast Inc.). The shared SCM row builder and filename collation follow the same source.

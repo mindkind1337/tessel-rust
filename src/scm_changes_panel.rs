@@ -1024,13 +1024,95 @@ impl CommittedFile {
     }
 }
 #[derive(Clone, Debug)]
+pub enum CommittedRow {
+    Directory {
+        key: String,
+        name: String,
+        depth: usize,
+        count: usize,
+        expanded: bool,
+    },
+    File {
+        index: usize,
+        name: String,
+        hint: Option<String>,
+        depth: usize,
+    },
+}
+#[derive(Clone, Debug)]
 pub struct CommittedFiles {
+    pub collapsed_dirs: std::sync::Arc<HashSet<String>>,
     pub generation: u64,
     pub files: std::sync::Arc<Vec<CommittedFile>>,
     pub truncated: bool,
     pub collapsed: bool,
 }
 impl CommittedFiles {
+    pub fn rows(&self, mode: ScmViewMode, query: &str) -> Vec<CommittedRow> {
+        let lookup: HashMap<&str, usize> = self
+            .files
+            .iter()
+            .enumerate()
+            .map(|(i, f)| (f.path.as_str(), i))
+            .collect();
+        // Reuse the existing Vue-derived sorting, folder compaction and flattening.
+        // These temporary entries never reach mutation handlers.
+        let mut entries: Vec<_> = self
+            .filtered(query)
+            .into_iter()
+            .map(|f| ScmEntry {
+                path: f.path.clone(),
+                old_path: None,
+                area: ScmArea::Unstaged,
+                status: ScmFileStatus::Modified,
+                conflict: None,
+                added: None,
+                removed: None,
+            })
+            .collect();
+        entries.sort_by(compare_entries);
+        let section = DisplaySection {
+            kind: ScmSectionKind::Unstaged,
+            area: ScmArea::Unstaged,
+            items: entries.iter().collect(),
+        };
+        let collapsed = self
+            .collapsed_dirs
+            .iter()
+            .map(|key| key.replacen("dir::branch::", "dir::unstaged::", 1))
+            .collect();
+        build_section_rows(&section, mode, &collapsed)
+            .into_iter()
+            .map(|row| match row {
+                FlatRow::Directory {
+                    key,
+                    name,
+                    depth,
+                    file_count,
+                    expanded,
+                    ..
+                } => CommittedRow::Directory {
+                    key: key.replacen("dir::unstaged::", "dir::branch::", 1),
+                    name,
+                    depth,
+                    count: file_count,
+                    expanded,
+                },
+                FlatRow::File {
+                    name,
+                    dir_hint,
+                    entry,
+                    depth,
+                    ..
+                } => CommittedRow::File {
+                    index: lookup[entry.path.as_str()],
+                    name,
+                    hint: dir_hint,
+                    depth,
+                },
+            })
+            .collect()
+    }
     pub fn filtered(&self, query: &str) -> Vec<&CommittedFile> {
         let query = query.trim().to_lowercase();
         self.files
@@ -1044,6 +1126,10 @@ impl CommittedFiles {
 pub enum ScmChangesAction {
     Refresh,
     ToggleCommitted(u64),
+    ToggleCommittedDir {
+        generation: u64,
+        key: String,
+    },
     OpenCommitted {
         generation: u64,
         path: String,
@@ -1073,58 +1159,18 @@ pub enum ScmChangesAction {
 // ---------------------------------------------------------------------------
 
 fn compare_file_names(a: &str, b: &str) -> std::cmp::Ordering {
-    let ab = a.as_bytes();
-    let bb = b.as_bytes();
-    let mut ia = 0_usize;
-    let mut ib = 0_usize;
-
-    while ia < ab.len() && ib < bb.len() {
-        if ab[ia].is_ascii_digit() && bb[ib].is_ascii_digit() {
-            let za = ia;
-            while ia < ab.len() && ab[ia] == b'0' {
-                ia += 1;
-            }
-            let na_start = ia;
-            while ia < ab.len() && ab[ia].is_ascii_digit() {
-                ia += 1;
-            }
-
-            let zb = ib;
-            while ib < bb.len() && bb[ib] == b'0' {
-                ib += 1;
-            }
-            let nb_start = ib;
-            while ib < bb.len() && bb[ib].is_ascii_digit() {
-                ib += 1;
-            }
-
-            let len_a = ia - na_start;
-            let len_b = ib - nb_start;
-            if len_a != len_b {
-                return len_a.cmp(&len_b);
-            }
-            let cmp_digits = ab[na_start..ia].cmp(&bb[nb_start..ib]);
-            if cmp_digits != std::cmp::Ordering::Equal {
-                return cmp_digits;
-            }
-            let total_digits_a = ia - za;
-            let total_digits_b = ib - zb;
-            if total_digits_a != total_digits_b {
-                return total_digits_a.cmp(&total_digits_b);
-            }
-            continue;
-        }
-
-        let ca = ab[ia].to_ascii_lowercase();
-        let cb = bb[ib].to_ascii_lowercase();
-        if ca != cb {
-            return ca.cmp(&cb);
-        }
-        ia += 1;
-        ib += 1;
-    }
-
-    ab.len().cmp(&bb.len()).then_with(|| a.cmp(b))
+    static ORDER: std::sync::LazyLock<icu_collator::CollatorBorrowed<'static>> =
+        std::sync::LazyLock::new(|| {
+            let mut prefs: icu_collator::CollatorPreferences =
+                icu_locale_core::locale!("en").into();
+            prefs.numeric_ordering =
+                Some(icu_collator::preferences::CollationNumericOrdering::True);
+            icu_collator::Collator::try_new(prefs, Default::default())
+                .expect("compiled Git filename collation")
+        });
+    ORDER
+        .compare(a, b)
+        .then_with(|| a.encode_utf16().cmp(b.encode_utf16()))
 }
 
 fn compare_entries(a: &ScmEntry, b: &ScmEntry) -> std::cmp::Ordering {
@@ -2263,6 +2309,7 @@ fn key_held_after_events(events: &[egui::Event], target: Key) -> bool {
 #[derive(Clone, Debug, Default)]
 pub struct ScmChangesPanel {
     committed: Option<CommittedFiles>,
+    comparison_pending: bool,
     view_mode: ScmViewMode,
     group_order: ScmGroupOrder,
     filter_expanded: bool,
@@ -2287,6 +2334,7 @@ impl ScmChangesPanel {
 
     pub fn reset(&mut self) {
         self.committed = None;
+        self.comparison_pending = false;
         self.filter_expanded = false;
         self.focus_filter_next = false;
         self.filter_had_focus = false;
@@ -2322,6 +2370,10 @@ impl ScmChangesPanel {
     #[must_use]
     pub fn filter_query(&self) -> &str {
         &self.filter_query
+    }
+
+    pub fn set_comparison_pending(&mut self, pending: bool) {
+        self.comparison_pending = pending;
     }
 
     pub fn set_committed(&mut self, files: Option<CommittedFiles>) {
@@ -2757,6 +2809,10 @@ impl ScmChangesPanel {
 
                 let committed = self.committed.clone();
                 let branch_rows = committed.as_ref().map(|s| s.filtered(&filter_norm)).unwrap_or_default();
+                if self.comparison_pending && sections.is_empty() && branch_rows.is_empty() {
+                    Self::render_empty_block(ui, body_w, None, if input.french { "Comparaison de branche…" } else { "Comparing branch…" }, colors);
+                    return;
+                }
                 if status.entries.is_empty() && !has_filter && branch_rows.is_empty() {
                     let (heading, body) = if input.french {
                         (
@@ -2854,12 +2910,28 @@ impl ScmChangesPanel {
                         action = Some(ScmChangesAction::ToggleCommitted(section.generation));
                     }
                     if !section.collapsed {
-                        for file in branch_rows {
-                            let label = format!("{}  {}  {}", file.status, file.path, file.stats(input.french));
-                            let response = ui.add_enabled(!interaction_blocked && !input.busy && input.capabilities.can_open_diff, egui::Button::selectable(false, label)).on_hover_text(file.description());
-                            if response.clicked() || response.double_clicked() {
-                                action = Some(ScmChangesAction::OpenCommitted { generation: section.generation, path: file.path.clone(), pinned: response.double_clicked() });
-                            }
+                        for row in section.rows(self.view_mode, &filter_norm) {
+                            ui.horizontal(|ui| {
+                                match row {
+                                    CommittedRow::Directory { key, name, depth, count, expanded } => {
+                                        ui.add_space(depth as f32 * 14.0);
+                                        let label = format!("{} {name} ({count})", if expanded { "▾" } else { "▸" });
+                                        if ui.add_enabled(!interaction_blocked, egui::Button::selectable(false, label)).clicked() {
+                                            action = Some(ScmChangesAction::ToggleCommittedDir { generation: section.generation, key });
+                                        }
+                                    }
+                                    CommittedRow::File { index, name, hint, depth } => {
+                                        let file = &section.files[index];
+                                        ui.add_space(depth as f32 * 14.0);
+                                        let label = format!("{}  {}  {}", file.status, name, file.stats(input.french));
+                                        let response = ui.add_enabled(!interaction_blocked && !input.busy && input.capabilities.can_open_diff, egui::Button::selectable(false, label)).on_hover_text(file.description());
+                                        if let Some(hint) = hint { ui.weak(hint); }
+                                        if response.clicked() || response.double_clicked() {
+                                            action = Some(ScmChangesAction::OpenCommitted { generation: section.generation, path: file.path.clone(), pinned: response.double_clicked() });
+                                        }
+                                    }
+                                }
+                            });
                         }
                     }
                     if section.truncated {
