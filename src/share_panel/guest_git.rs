@@ -28,6 +28,89 @@ impl SharePanel {
     }
     pub(super) fn render_guest_git(&mut self, ui: &mut Ui, french: bool) {
         let view = self.guest_git_snapshot();
+        if let Some(scope) = view.scope {
+            ui.collapsing(
+                if french {
+                    "Historique des commits"
+                } else {
+                    "Commit history"
+                },
+                |ui| {
+                    if ui
+                        .add_enabled(
+                            !view.pending,
+                            egui::Button::new(if french {
+                                "Actualiser l’historique"
+                            } else {
+                                "Refresh history"
+                            }),
+                        )
+                        .clicked()
+                    {
+                        self.request_guest_git(
+                            scope,
+                            Action::History(view.history.as_ref().map_or(50, |h| h.limit)),
+                        );
+                    }
+                    if let Some(history) = &view.history {
+                        if history.items.is_empty() {
+                            ui.label(if french {
+                                "Aucun commit."
+                            } else {
+                                "No commits."
+                            });
+                        }
+                        for commit in &history.items {
+                            let selected =
+                                view.selected_commit.as_deref() == Some(commit.id.as_str());
+                            if ui
+                                .selectable_label(
+                                    selected,
+                                    format!("{}  {}", &commit.id[..7], commit.subject),
+                                )
+                                .clicked()
+                            {
+                                self.guest_git.select_commit(scope, &commit.id);
+                            }
+                            if selected {
+                                ui.label(&commit.author);
+                                ui.label(commit.date());
+                                ui.add(egui::Label::new(&commit.message).selectable(true));
+                                if ui
+                                    .button(if french {
+                                        "Copier le hash"
+                                    } else {
+                                        "Copy hash"
+                                    })
+                                    .clicked()
+                                {
+                                    ui.ctx().copy_text(commit.id.clone());
+                                }
+                            }
+                        }
+                        if history.has_more
+                            && history.limit < 200
+                            && ui
+                                .add_enabled(
+                                    !view.pending,
+                                    egui::Button::new(if french {
+                                        "Charger la suite"
+                                    } else {
+                                        "Load more"
+                                    }),
+                                )
+                                .clicked()
+                        {
+                            self.request_guest_git(
+                                scope,
+                                Action::History((history.limit + 50).min(200)),
+                            );
+                        }
+                    }
+                },
+            );
+        }
+
         if ui
             .add_enabled(
                 view.scope.is_some() && !view.pending,

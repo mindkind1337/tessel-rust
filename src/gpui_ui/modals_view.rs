@@ -1334,11 +1334,114 @@ fn render_share_modal(
                     projects = projects.child(modal_btn(
                         format!("guest-tab-{id}"),
                         label.into(),
-                        files == sh.guest_files.is_some(),
+                        !sh.guest_git_open && files == sh.guest_files.is_some(),
                         tokens,
                         GpuiAction::Share(ShareGpuiAction::GuestFilesTab(scope, files)),
                         cx,
                     ));
+                }
+
+                projects = projects.child(modal_btn(
+                    "guest-tab-history",
+                    if french { "Historique" } else { "History" }.into(),
+                    sh.guest_git_open,
+                    tokens,
+                    GpuiAction::Share(ShareGpuiAction::GuestGitTab(scope)),
+                    cx,
+                ));
+                if sh.guest_git_open {
+                    content = content.child(projects);
+                    let git = &sh.guest_git;
+                    if !git.pending {
+                        content = content.child(modal_btn(
+                            "guest-history-refresh",
+                            if french { "Actualiser" } else { "Refresh" }.into(),
+                            false,
+                            tokens,
+                            GpuiAction::Share(ShareGpuiAction::GuestGitHistory(
+                                scope,
+                                git.history.as_ref().map_or(50, |h| h.limit),
+                            )),
+                            cx,
+                        ));
+                    } else {
+                        content = content.child(if french {
+                            "Chargement…"
+                        } else {
+                            "Loading…"
+                        });
+                    }
+                    if let Some(notice) = &git.notice {
+                        content =
+                            content.child(div().text_color(tokens.warn).child(notice.text(french)));
+                    }
+                    if let Some(history) = &git.history {
+                        if history.items.is_empty() {
+                            content = content.child(if french {
+                                "Aucun commit."
+                            } else {
+                                "No commits."
+                            });
+                        }
+                        for (index, commit) in history.items.iter().enumerate() {
+                            let selected =
+                                git.selected_commit.as_deref() == Some(commit.id.as_str());
+                            content = content.child(modal_btn(
+                                format!("guest-history-commit-{index}"),
+                                format!("{}  {}", &commit.id[..7], commit.subject),
+                                selected,
+                                tokens,
+                                GpuiAction::Share(ShareGpuiAction::GuestGitSelect(
+                                    scope,
+                                    commit.id.clone(),
+                                )),
+                                cx,
+                            ));
+                            if selected {
+                                content = content
+                                    .child(div().text_color(tokens.text_dim).child(format!(
+                                        "{} · {}",
+                                        commit.author,
+                                        commit.date()
+                                    )))
+                                    .child(div().child(commit.message.clone()))
+                                    .child(modal_btn(
+                                        format!("guest-history-copy-{index}"),
+                                        if french {
+                                            "Copier le hash"
+                                        } else {
+                                            "Copy hash"
+                                        }
+                                        .into(),
+                                        false,
+                                        tokens,
+                                        GpuiAction::SidePanels(SidePanelsAction::CopyText(
+                                            commit.id.clone(),
+                                        )),
+                                        cx,
+                                    ));
+                            }
+                        }
+                        if history.has_more && history.limit < 200 && !git.pending {
+                            content = content.child(modal_btn(
+                                "guest-history-more",
+                                if french {
+                                    "Charger la suite"
+                                } else {
+                                    "Load more"
+                                }
+                                .into(),
+                                false,
+                                tokens,
+                                GpuiAction::Share(ShareGpuiAction::GuestGitHistory(
+                                    scope,
+                                    (history.limit + 50).min(200),
+                                )),
+                                cx,
+                            ));
+                        }
+                    }
+                    return el.child(content);
                 }
                 if let Some(files) = &sh.guest_files {
                     content = content.child(projects);

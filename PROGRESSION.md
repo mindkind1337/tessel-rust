@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 259/308 (84.1 %) |
+| Cartes clôturées dans le tableau de Hopper | 260/309 (84.1 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Porter le contrat hôte scm.history via le moteur Git durci : pagination, références et historique limité au projet partagé.
+Raccorder la lecture de l’historique partagé aux deux interfaces, avec actualisation, chargement progressif, sélection et copie du hash. Isoler résultats et sélection par session/projet.
 
-Neuf tests réussis : quatre tests du nouvel historique (dont deux dépôts Git réels) et cinq contrôles d’autorité. Pagination, branches distantes, tags, mode observateur, confinement au sous-dossier, nettoyage et refus après révocation vérifiés. Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.
+Dix-neuf tests distincts réussis : treize tests du contrôleur, deux tests de clic GPUI/Compatibility avec hôte local, quatre tests du contrat hôte (réexécutés dans les deux cibles). Clippy strict toutes cibles et fonctionnalités, formatage et rapports validés.
 
 ## Travail ouvert
 

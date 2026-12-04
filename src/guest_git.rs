@@ -13,6 +13,7 @@ pub type Reply = Result<Value, GuestRpcError>;
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
     Status,
+    History(u16),
     Commit,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +55,8 @@ pub struct Snapshot {
     pub draft_scope: Option<Scope>,
     pub draft: String,
     pub status: Option<String>,
+    pub history: Option<std::sync::Arc<History>>,
+    pub selected_commit: Option<String>,
     pub hidden: u64,
     pub limited: bool,
     pub pending: bool,
@@ -100,6 +103,8 @@ impl Controller {
                 self.view.draft_scope = None;
             }
             self.view.status = None;
+            self.view.history = None;
+            self.view.selected_commit = None;
             self.view.hidden = 0;
             self.view.limited = false;
             self.view.notice = if uncertain {
@@ -113,6 +118,20 @@ impl Controller {
         }
         self.view.writable = writable && scope.is_some();
         changed
+    }
+    pub fn select_commit(&mut self, scope: Scope, hash: &str) -> bool {
+        if self.view.scope != Some(scope)
+            || !self
+                .view
+                .history
+                .as_ref()
+                .is_some_and(|h| h.items.iter().any(|c| c.id == hash))
+        {
+            return false;
+        }
+        self.view.selected_commit =
+            (self.view.selected_commit.as_deref() != Some(hash)).then(|| hash.to_string());
+        true
     }
     pub fn edit(&mut self, scope: Scope, text: String) -> bool {
         if self.view.scope != Some(scope) || !self.view.editable() {
@@ -165,6 +184,13 @@ impl Controller {
             return false;
         }
         let payload = match action {
+            Action::History(limit) => {
+                if !(1..=200).contains(&limit) {
+                    self.view.notice = Some(Notice::Invalid);
+                    return false;
+                }
+                json!({"op":"scm.history","projectId":scope.project,"limit":limit})
+            }
             Action::Status => json!({"op":"scm.status","projectId":scope.project}),
             Action::Commit => {
                 if !self.view.editable() {
@@ -213,6 +239,25 @@ impl Controller {
         let pending = self.pending.take().unwrap();
         self.view.pending = false;
         self.view.notice = match (pending.action, result) {
+            (Action::History(limit), Some(Ok(value))) => match History::parse(value, limit) {
+                Some(history) => {
+                    if self
+                        .view
+                        .selected_commit
+                        .as_ref()
+                        .is_some_and(|id| !history.items.iter().any(|c| &c.id == id))
+                    {
+                        self.view.selected_commit = None;
+                    }
+                    self.view.history = Some(std::sync::Arc::new(history));
+                    None
+                }
+                None => Some(Notice::Invalid),
+            },
+            (Action::History(_), Some(Err(GuestRpcError::Host(error)))) => {
+                Some(Notice::Host(guest_text::task_title(&error, "", 200)))
+            }
+            (Action::History(_), _) => Some(Notice::Unavailable),
             (Action::Status, Some(Ok(value))) => {
                 if let Some(status) = value
                     .get("status")
@@ -248,6 +293,8 @@ impl Controller {
                     self.oversized = false;
                 }
                 self.view.status = None;
+                self.view.history = None;
+                self.view.selected_commit = None;
                 self.view.uncertain = false;
                 Some(Notice::Saved)
             }
@@ -263,5 +310,59 @@ impl Controller {
             }
         };
         true
+    }
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct History {
+    pub items: Vec<HistoryCommit>,
+    pub has_more: bool,
+    pub limit: u16,
+}
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryCommit {
+    pub id: String,
+    pub subject: String,
+    pub author: String,
+    pub message: String,
+    pub timestamp: Option<i64>,
+}
+impl History {
+    fn parse(value: Value, limit: u16) -> Option<Self> {
+        let mut page: Self = serde_json::from_value(value).ok()?;
+        if page.limit != limit || page.items.len() > usize::from(limit) {
+            return None;
+        }
+        let mut seen = std::collections::HashSet::new();
+        for commit in &mut page.items {
+            if !matches!(commit.id.len(), 40 | 64)
+                || !commit.id.bytes().all(|b| b.is_ascii_hexdigit())
+                || !seen.insert(commit.id.clone())
+                || commit.subject.len() > 4000
+                || commit.author.len() > 800
+                || commit.message.len() > 80000
+            {
+                return None;
+            }
+            commit.subject = guest_text::task_title(&commit.subject, "", 1000);
+            commit.author = guest_text::task_title(&commit.author, "", 200);
+            commit.message = guest_text::guest_text(&commit.message, &[], 20000);
+        }
+        Some(page)
+    }
+}
+
+impl HistoryCommit {
+    pub fn date(&self) -> String {
+        self.timestamp
+            .and_then(chrono::DateTime::from_timestamp_millis)
+            .map(|d| {
+                d.with_timezone(&chrono::Local)
+                    .format("%Y-%m-%d %H:%M")
+                    .to_string()
+            })
+            .unwrap_or_default()
     }
 }

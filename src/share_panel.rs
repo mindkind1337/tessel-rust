@@ -412,7 +412,7 @@ impl SharePanel {
     }
 
     pub fn guest_task_input(&self) -> Option<(crate::guest_task_board::Scope, &str)> {
-        if self.guest_sub_view == GuestSubView::Files {
+        if matches!(self.guest_sub_view, GuestSubView::Files | GuestSubView::Git) {
             return None;
         }
         self.guest_task_board.input()
@@ -523,6 +523,16 @@ impl SharePanel {
         }
         changed |= self.guest_file_listing.poll(Instant::now());
         changed |= self.guest_git.poll(Instant::now());
+        let git = self.guest_git_snapshot();
+        if self.guest_sub_view == GuestSubView::Git
+            && git.history.is_none()
+            && !git.pending
+            && git.notice.is_none()
+            && let Some(scope) = git.scope
+        {
+            changed |= self.request_guest_git(scope, crate::guest_git::Action::History(50));
+        }
+
         if self.guest_task_board.take_reconcile()
             && let Some(scope) = self.guest_task_snapshot().scope
         {
@@ -3420,6 +3430,8 @@ pub(crate) struct ShareGpuiSnapshot {
     pub guest_status: Option<String>,
     pub guest_active: bool,
     pub guest_board: crate::guest_task_board::Snapshot,
+    pub guest_git: crate::guest_git::Snapshot,
+    pub guest_git_open: bool,
     pub guest_projects: Vec<(u64, String)>,
     pub guest_files: Option<guest_files::GuestFilesView>,
     pub retained_files: Option<guest_files::RetainedFiles>,
@@ -3451,6 +3463,9 @@ pub(crate) enum ShareGpuiAction {
     DisconnectGuest,
     ToggleFollowHost,
     GuestDraftTouch(crate::guest_task_board::Scope),
+    GuestGitTab(crate::guest_task_board::Scope),
+    GuestGitHistory(crate::guest_task_board::Scope, u16),
+    GuestGitSelect(crate::guest_task_board::Scope, String),
     GuestFilesTab(crate::guest_task_board::Scope, bool),
     GuestDirectory(crate::guest_task_board::Scope, String),
     GuestPdfZoom(u64, f32),
@@ -3615,6 +3630,8 @@ impl SharePanel {
             guest_status,
             guest_active,
             guest_board: self.guest_task_snapshot(),
+            guest_git: self.guest_git_snapshot(),
+            guest_git_open: self.guest_sub_view == GuestSubView::Git,
             guest_files: self.guest_files_view(french),
             retained_files: if !dialog_open || guest_active {
                 None
@@ -3704,6 +3721,22 @@ impl SharePanel {
             }
             ShareGpuiAction::GuestProject { session, project } => {
                 self.select_guest_project(session, project)
+            }
+            ShareGpuiAction::GuestGitTab(scope) => {
+                self.poll_guest_scope();
+                if self.guest_files_scope == Some(scope) {
+                    self.guest_sub_view = GuestSubView::Git;
+                    if self.guest_git_snapshot().history.is_none() {
+                        self.request_guest_git(scope, crate::guest_git::Action::History(50));
+                    }
+                }
+            }
+            ShareGpuiAction::GuestGitHistory(scope, limit) => {
+                self.request_guest_git(scope, crate::guest_git::Action::History(limit));
+            }
+            ShareGpuiAction::GuestGitSelect(scope, hash) => {
+                self.poll_guest_scope();
+                self.guest_git.select_commit(scope, &hash);
             }
             ShareGpuiAction::GuestFilesTab(scope, files) => {
                 self.poll_guest_scope();

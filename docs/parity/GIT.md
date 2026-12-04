@@ -78,3 +78,9 @@ Live Share inspection: Rust exposes `scm.fileHistory` with path visibility and s
 The Rust host now dispatches `scm.history` through its existing guest authorization, concurrency limit and hardened Git runner. The reference contract uses HEAD history, limit 1–200, optional remote base, current/upstream/base references and merge base. A shared subfolder uses a literal project pathspec; sibling-only commits are excluded. Author/message email addresses and known host root paths are masked. The shared history still exposes commit metadata as Vue does; this is not a promise to remove every private fact from free-form commit messages.
 
 The guest history controller, UI and link activation remain to be connected. Native wire interoperability with Electron is not certified by this host operation.
+
+### Guest history loading and UI (b650)
+
+Both renderers now offer project history: refresh, load more (up to 200), expand message/author/date and copy the full hash. The shared controller validates commit IDs, response sizes and pagination; it retains a loaded page during a failed refresh, but clears results and selection on project/session changes. An in-flight reply from the old scope cannot be applied. The GPUI task editor is inactive while viewing history.
+
+This is not the full reference Changes graph: branch-reference display, commit file/diff navigation and terminal-link activation are still open.

@@ -1377,3 +1377,73 @@ fn compatibility_guest_workspace_opens_only_the_joined_project_file() {
     });
     assert!(!has_text_containing(&out.shapes, "private unsaved draft"));
 }
+
+#[test]
+fn compatibility_guest_project_history_displays_and_selects_a_commit() {
+    let (dir, _host, mut panel) = guest_file_fixture();
+    let config = dir.path().join("empty-config");
+    std::fs::write(&config, "").unwrap();
+    for args in [
+        vec!["init", "-q"],
+        vec![
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "Guest project history",
+        ],
+    ] {
+        let mut command = std::process::Command::new("git");
+        command.env_clear();
+        for key in ["PATH", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"] {
+            if let Some(v) = std::env::var_os(key) {
+                command.env(key, v);
+            }
+        }
+        command
+            .env("HOME", dir.path())
+            .env("USERPROFILE", dir.path())
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", &config)
+            .args(args)
+            .current_dir(dir.path().join("p1"));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        assert!(command.output().unwrap().status.success());
+    }
+    panel.guest_sub_view = share_panel::GuestSubView::Git;
+    let scope = panel.guest_git_snapshot().scope.unwrap();
+    assert!(panel.request_guest_git(scope, guest_git::Action::History(50)));
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while panel.guest_git_snapshot().history.is_none() {
+        panel.poll_guest_requests();
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(panel.guest_task_input().is_none());
+    let ctx = egui::Context::default();
+    let mut out = draw_guest_files(&ctx, &mut panel, vec![]);
+    for _ in 0..3 {
+        out = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    let header = find_text_center(&out.shapes, "Commit history").unwrap();
+    draw_guest_files(&ctx, &mut panel, click_events(header));
+    let id = panel.guest_git_snapshot().history.unwrap().items[0]
+        .id
+        .clone();
+    let label = format!("{}  Guest project history", &id[..7]);
+    for _ in 0..3 {
+        out = draw_guest_files(&ctx, &mut panel, vec![]);
+    }
+    let row = find_text_center(&out.shapes, &label).unwrap();
+    draw_guest_files(&ctx, &mut panel, click_events(row));
+    assert_eq!(panel.guest_git_snapshot().selected_commit, Some(id));
+}

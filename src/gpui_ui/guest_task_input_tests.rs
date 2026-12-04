@@ -1121,3 +1121,102 @@ fn native_guest_file_tabs_return_to_the_first_document(cx: &mut TestAppContext) 
     })
     .unwrap();
 }
+
+#[gpui::test]
+fn native_guest_project_history_loads_selects_and_clears_on_project_switch(
+    cx: &mut TestAppContext,
+) {
+    let (dir, _host, _cards, view, scope) = joined_guest(cx);
+    let project = dir.path().join("project-1");
+    let config = dir.path().join("empty-git-config");
+    std::fs::write(&config, "").unwrap();
+    for args in [
+        vec!["init", "-q"],
+        vec![
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "Shared history fixture",
+        ],
+    ] {
+        let mut command = std::process::Command::new("git");
+        command.env_clear();
+        for key in ["PATH", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"] {
+            if let Some(value) = std::env::var_os(key) {
+                command.env(key, value);
+            }
+        }
+        command
+            .env("HOME", dir.path())
+            .env("USERPROFILE", dir.path())
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", &config)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .current_dir(&project)
+            .args(args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        assert!(command.output().unwrap().status.success());
+    }
+    for selector in ["guest-tab-history", "guest-history-commit-0"] {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            view.update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+            })
+            .unwrap();
+            cx.refresh().unwrap();
+            let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+            if let Some(rect) = visual.debug_bounds(selector) {
+                visual.simulate_click(rect.center(), Default::default());
+                break;
+            }
+            assert!(Instant::now() < deadline, "missing {selector}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    cx.refresh().unwrap();
+    view.update(cx, |root, _, cx| {
+        let git = root
+            .app
+            .gpui_snapshot(1100., 850., 4.)
+            .modals
+            .share
+            .guest_git;
+        assert_eq!(
+            git.history.as_ref().unwrap().items[0].subject,
+            "Shared history fixture"
+        );
+        assert_eq!(
+            git.selected_commit.as_deref(),
+            Some(git.history.as_ref().unwrap().items[0].id.as_str())
+        );
+        root.dispatch(
+            GpuiAction::Share(ShareGpuiAction::GuestProject {
+                session: scope.session,
+                project: 2,
+            }),
+            cx,
+        );
+        let git = root
+            .app
+            .gpui_snapshot(1100., 850., 4.)
+            .modals
+            .share
+            .guest_git;
+        assert!(git.history.is_none());
+        assert!(git.selected_commit.is_none());
+    })
+    .unwrap();
+}

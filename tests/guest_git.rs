@@ -242,3 +242,67 @@ fn hidden_and_partial_status_remain_explicit() {
     assert_eq!(c.snapshot().hidden, 0);
     assert!(!c.snapshot().limited);
 }
+
+fn history_reply(id: &str, limit: u16) -> Value {
+    json!({"items":[{"id":id,"subject":"Fixture","author":"Author","message":"Body","timestamp":1}],"hasMore":false,"limit":limit})
+}
+#[test]
+fn guest_history_keeps_selection_and_rejects_malformed_refresh() {
+    let mut c = Controller::default();
+    let scope = scope(1);
+    let id = "ab".repeat(20);
+    c.bind(Some(scope), false);
+    start(&mut c, scope, Action::History(50))
+        .send(Ok(history_reply(&id, 50)))
+        .unwrap();
+    c.poll(Instant::now());
+    assert!(c.select_commit(scope, &id));
+    start(&mut c, scope, Action::History(100))
+        .send(Ok(history_reply(&id, 100)))
+        .unwrap();
+    c.poll(Instant::now());
+    assert_eq!(c.snapshot().selected_commit.as_deref(), Some(id.as_str()));
+    for invalid in [
+        history_reply("../../secret", 100),
+        history_reply(&id, 50),
+        json!({"items":[],"hasMore":"yes","limit":100}),
+    ] {
+        start(&mut c, scope, Action::History(100))
+            .send(Ok(invalid))
+            .unwrap();
+        c.poll(Instant::now());
+        assert_eq!(c.snapshot().notice, Some(Notice::Invalid));
+        assert_eq!(c.snapshot().history.unwrap().items[0].id, id);
+    }
+    assert!(!c.select_commit(scope, "unknown"));
+}
+#[test]
+fn guest_history_drops_results_on_project_session_change_and_timeout() {
+    let mut c = Controller::default();
+    let original = scope(1);
+    c.bind(Some(original), false);
+    let tx = start(&mut c, original, Action::History(50));
+    c.bind(Some(scope(2)), false);
+    assert!(tx.send(Ok(history_reply(&"ab".repeat(20), 50))).is_err());
+    let tx = start(&mut c, scope(2), Action::History(50));
+    c.bind(
+        Some(Scope {
+            session: 2,
+            project: 2,
+        }),
+        false,
+    );
+    assert!(tx.send(Ok(history_reply(&"ab".repeat(20), 50))).is_err());
+    assert!(c.snapshot().history.is_none());
+    let _tx = start(
+        &mut c,
+        Scope {
+            session: 2,
+            project: 2,
+        },
+        Action::History(50),
+    );
+    c.poll(Instant::now() + Duration::from_secs(30));
+    assert_eq!(c.snapshot().notice, Some(Notice::Unavailable));
+    assert!(!c.snapshot().pending);
+}
