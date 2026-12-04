@@ -4501,9 +4501,17 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
             visible
         );
     }
-    view.update(cx, |root, _, cx| {
-        root.app.state.git_prefs.scm_view_mode = crate::workspace::ScmViewModeSetting::List;
-        cx.notify();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual.debug_bounds("scm-view-toggle").unwrap().center();
+        visual.simulate_click(point, Default::default());
+    }
+    cx.run_until_parked();
+    view.update(cx, |root, _, _| {
+        assert_eq!(
+            root.app.state.git_prefs.scm_view_mode,
+            crate::workspace::ScmViewModeSetting::List
+        );
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -4548,11 +4556,101 @@ fn branch_comparison_summary_loads_refreshes_and_clears_in_native_changes(
         );
         std::thread::sleep(std::time::Duration::from_millis(15));
     }
+    // Working files share compact folders, sorting, and saved view preference.
+    std::fs::create_dir_all(project.join("work/a")).unwrap();
+    std::fs::write(project.join("work/a/file2.txt"), "two").unwrap();
+    std::fs::write(project.join("work/a/file10.txt"), "ten").unwrap();
+    view.update(cx, |root, _, _| {
+        root.app.apply_gpui_action(GpuiAction::ScmRefresh)
+    })
+    .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let ready = view
+            .update(cx, |root, _, cx| {
+                root.poll_backend(cx);
+                let snapshot = root.app.gpui_snapshot(960., 640., 4.);
+                cx.notify();
+                !snapshot.side_panels.scm_busy && snapshot.side_panels.scm_entries.len() == 3
+            })
+            .unwrap();
+        if ready {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "working status did not settle"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    cx.refresh().unwrap();
+    {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert!(
+            visual
+                .debug_bounds("scm-worktree-dir-dir::untracked::work/a")
+                .is_none()
+        );
+        let point = visual.debug_bounds("scm-view-toggle").unwrap().center();
+        visual.simulate_click(point, Default::default());
+    }
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    for visible in [false, true] {
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        let point = visual
+            .debug_bounds("scm-worktree-dir-dir::untracked::work/a")
+            .unwrap()
+            .center();
+        visual.simulate_click(point, Default::default());
+        cx.run_until_parked();
+        cx.refresh().unwrap();
+        let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+        assert_eq!(
+            visual
+                .debug_bounds("scm-worktree-file::untracked::untracked::work/a/file2.txt")
+                .is_some(),
+            visible
+        );
+    }
+    let directory_generation = view
+        .update(cx, |root, _, _| {
+            let generation = root
+                .app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_generation;
+            root.app.apply_gpui_action(GpuiAction::ScmToggleDirectory {
+                generation,
+                key: "forged".into(),
+            });
+            assert!(
+                !root
+                    .app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .scm_collapsed_dirs
+                    .contains("forged")
+            );
+            generation
+        })
+        .unwrap();
     let other = temp.path().join("other");
     std::fs::create_dir(&other).unwrap();
     view.update(cx, |root, _, _| {
         root.app
             .apply_gpui_action(GpuiAction::AddProjectPath(other));
+        root.app.apply_gpui_action(GpuiAction::ScmToggleDirectory {
+            generation: directory_generation,
+            key: "dir::untracked::work/a".into(),
+        });
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .scm_collapsed_dirs
+                .is_empty()
+        );
         root.app.apply_gpui_action(GpuiAction::ScmOpenBranchDiff {
             generation,
             path: "src/a/b/one.txt".into(),

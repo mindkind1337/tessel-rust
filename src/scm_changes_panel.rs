@@ -1199,13 +1199,13 @@ fn file_and_dir_name(path: &str) -> (&str, Option<String>) {
 }
 
 #[derive(Clone, Debug)]
-struct DisplaySection<'a> {
-    kind: ScmSectionKind,
-    area: ScmArea,
-    items: Vec<&'a ScmEntry>,
+pub(crate) struct DisplaySection<'a> {
+    pub kind: ScmSectionKind,
+    pub area: ScmArea,
+    pub items: Vec<&'a ScmEntry>,
 }
 
-fn build_display_sections<'a>(
+pub(crate) fn build_display_sections<'a>(
     entries: &'a [ScmEntry],
     order: ScmGroupOrder,
     filter_norm: &str,
@@ -1413,7 +1413,7 @@ fn collect_dir_entries<'a>(children: &[TreeNode<'a>], out: &mut Vec<&'a ScmEntry
 }
 
 #[derive(Clone, Debug)]
-enum FlatRow<'a> {
+pub(crate) enum FlatRow<'a> {
     Directory {
         key: String,
         parent_key: Option<String>,
@@ -1514,7 +1514,7 @@ fn flatten_tree_nodes<'a>(
     }
 }
 
-fn build_section_rows<'a>(
+pub(crate) fn build_section_rows<'a>(
     section: &DisplaySection<'a>,
     view_mode: ScmViewMode,
     collapsed_dirs: &HashSet<String>,
@@ -2317,7 +2317,7 @@ pub struct ScmChangesPanel {
     filter_had_focus: bool,
     filter_query: String,
     collapsed_sections: HashSet<String>,
-    collapsed_dirs: HashSet<String>,
+    pub(crate) collapsed_dirs: HashSet<String>,
     commit_draft: String,
     remote_menu_open: bool,
     focused_nav_id: Option<Id>,
@@ -2439,7 +2439,7 @@ impl ScmChangesPanel {
         }
     }
 
-    fn toggle_dir(&mut self, key: &str) {
+    pub(crate) fn toggle_dir(&mut self, key: &str) {
         if !self.collapsed_dirs.remove(key) {
             self.collapsed_dirs.insert(key.to_string());
         }

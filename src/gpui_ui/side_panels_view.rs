@@ -1621,16 +1621,24 @@ fn render_scm_changes_tab(
         );
     }
 
-    for (area, heading_en, heading_fr) in [
-        (ScmArea::Staged, "STAGED", "INDEXÉS"),
-        (ScmArea::Unstaged, "CHANGES", "MODIFIÉS"),
-        (ScmArea::Untracked, "UNTRACKED", "NON SUIVIS"),
-    ] {
-        let entries: Vec<_> = sp
-            .scm_entries
-            .iter()
-            .filter(|e| e.area == area && matches(&e.path))
-            .collect();
+    let filtered: Vec<_> = sp
+        .scm_entries
+        .iter()
+        .filter(|e| matches(&e.path))
+        .cloned()
+        .collect();
+    for section in
+        crate::scm_changes_panel::build_display_sections(&filtered, sp.scm_group_order, "")
+    {
+        use crate::explorer_scm_model::ScmSectionKind;
+        let area = section.area;
+        let (heading_en, heading_fr) = match section.kind {
+            ScmSectionKind::Conflicts => ("CONFLICTS", "CONFLITS"),
+            ScmSectionKind::Staged => ("STAGED", "INDEXÉS"),
+            ScmSectionKind::Unstaged => ("CHANGES", "MODIFIÉS"),
+            ScmSectionKind::Untracked => ("UNTRACKED", "NON SUIVIS"),
+        };
+        let entries = &section.items;
         if entries.is_empty() {
             continue;
         }
@@ -1683,7 +1691,7 @@ fn render_scm_changes_tab(
                 )
                 .when(show_bulk, |el| {
                     el.child(render_chip(
-                        format!("gpui-scm-bulk-{area:?}"),
+                        format!("gpui-scm-bulk-{:?}", section.kind),
                         bulk_lbl.to_owned(),
                         false,
                         tokens,
@@ -1693,7 +1701,56 @@ fn render_scm_changes_tab(
                 }),
         );
 
-        for (e_idx, entry) in entries.iter().enumerate() {
+        for row in crate::scm_changes_panel::build_section_rows(
+            &section,
+            sp.scm_view_mode,
+            &sp.scm_collapsed_dirs,
+        ) {
+            use crate::scm_changes_panel::FlatRow;
+            let (entry, name, hint, depth, row_key) = match row {
+                FlatRow::File {
+                    entry,
+                    name,
+                    dir_hint,
+                    depth,
+                    key,
+                    ..
+                } => (entry, name, dir_hint, depth, key),
+                FlatRow::Directory {
+                    key,
+                    name,
+                    depth,
+                    file_count,
+                    expanded,
+                    ..
+                } => {
+                    let selector = format!("scm-worktree-dir-{key}");
+                    sec = sec.child(
+                        div()
+                            .id(SharedString::from(selector.clone()))
+                            .debug_selector(move || selector.clone())
+                            .cursor_pointer()
+                            .pl(px(8. + depth as f32 * 12.))
+                            .py(px(4.))
+                            .text_size(px(11.))
+                            .text_color(tokens.text)
+                            .on_click(cx.listener(move |root, _, _, cx| {
+                                root.dispatch_action(
+                                    GpuiAction::ScmToggleDirectory {
+                                        generation,
+                                        key: key.clone(),
+                                    },
+                                    cx,
+                                )
+                            }))
+                            .child(SharedString::from(format!(
+                                "{} {name} ({file_count})",
+                                if expanded { "▾" } else { "▸" }
+                            ))),
+                    );
+                    continue;
+                }
+            };
             let path = entry.path.clone();
             let old_path = entry.old_path.clone();
             let stage_path = path.clone();
@@ -1703,10 +1760,10 @@ fn render_scm_changes_tab(
 
             sec = sec.child(
                 div()
-                    .id(SharedString::from(format!(
-                        "gpui-scm-entry-{entry_area:?}-{e_idx}"
-                    )))
-                    .px(px(6.0))
+                    .id(SharedString::from(row_key.clone()))
+                    .debug_selector(move || format!("scm-worktree-{row_key}"))
+                    .pl(px(20. + depth as f32 * 12.))
+                    .pr(px(6.0))
                     .py(px(3.5))
                     .rounded(px(tokens.radius_px - 1.0))
                     .bg(tokens.surface)
@@ -1754,7 +1811,15 @@ fn render_scm_changes_tab(
                                     .text_size(px(11.0))
                                     .text_color(tokens.text_strong)
                                     .truncate()
-                                    .child(SharedString::from(entry.path.clone())),
+                                    .child(SharedString::from(name))
+                                    .when_some(hint, |el, hint| {
+                                        el.child(
+                                            div()
+                                                .text_color(tokens.text_dim)
+                                                .text_size(px(10.))
+                                                .child(SharedString::from(hint)),
+                                        )
+                                    }),
                             ),
                     )
                     .when(!sp.scm_busy, |el| {
@@ -1767,7 +1832,8 @@ fn render_scm_changes_tab(
                                     el.child(
                                         div()
                                             .id(SharedString::from(format!(
-                                                "gpui-scm-toggle-{entry_area:?}-{e_idx}"
+                                                "gpui-scm-toggle-{entry_area:?}-{}",
+                                                entry.path
                                             )))
                                             .px(px(5.0))
                                             .py(px(1.0))
@@ -1795,7 +1861,8 @@ fn render_scm_changes_tab(
                                     el.child(
                                         div()
                                             .id(SharedString::from(format!(
-                                                "gpui-scm-discard-{entry_area:?}-{e_idx}"
+                                                "gpui-scm-discard-{entry_area:?}-{}",
+                                                entry.path
                                             )))
                                             .px(px(5.0))
                                             .py(px(1.0))
@@ -2033,6 +2100,32 @@ fn render_scm_changes_tab(
         .flex_col()
         .gap(px(6.0))
         .child(top_bar)
+        .child(
+            div()
+                .id("scm-view-toggle")
+                .debug_selector(|| "scm-view-toggle".into())
+                .cursor_pointer()
+                .text_size(px(11.))
+                .text_color(tokens.text_dim)
+                .on_click(
+                    cx.listener(|root, _, _, cx| {
+                        root.dispatch_action(GpuiAction::ScmToggleView, cx)
+                    }),
+                )
+                .child(
+                    if sp.scm_view_mode == crate::scm_changes_panel::ScmViewMode::Tree {
+                        if french {
+                            "Afficher en liste"
+                        } else {
+                            "Show as list"
+                        }
+                    } else if french {
+                        "Afficher en arborescence"
+                    } else {
+                        "Show as tree"
+                    },
+                ),
+        )
         .child(if sp.scm_filter_expanded {
             panel_query_inputs.render(FocusInputTarget::ScmFilter, french, tokens, cx)
         } else {

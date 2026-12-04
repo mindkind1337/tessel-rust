@@ -601,6 +601,8 @@ pub(crate) struct GpuiSidePanelsSnapshot {
     pub scm_filter: String,
     pub scm_comparison_pending: bool,
     pub scm_view_mode: crate::scm_changes_panel::ScmViewMode,
+    pub scm_group_order: crate::scm_changes_panel::ScmGroupOrder,
+    pub scm_collapsed_dirs: std::collections::HashSet<String>,
     pub scm_comparison_files: Option<crate::scm_changes_panel::CommittedFiles>,
     pub scm_comparison_summary: Option<String>,
     pub scm_branch: Option<String>,
@@ -1289,6 +1291,11 @@ pub(crate) enum GpuiAction {
     ScmRequestDiscard {
         area: crate::scm_changes_panel::ScmArea,
         paths: Vec<String>,
+    },
+    ScmToggleView,
+    ScmToggleDirectory {
+        generation: u64,
+        key: String,
     },
     ScmExpandFilter,
     ScmCloseFilter {
@@ -5672,6 +5679,8 @@ impl Tessel {
             scm_filter: self.scm_panel.filter_query().to_owned(),
             scm_comparison_pending: self.scm_state.comparison.loading(),
             scm_view_mode: self.state.git_prefs.scm_view_mode.into_panel(),
+            scm_group_order: self.state.git_prefs.scm_group_order.into_panel(),
+            scm_collapsed_dirs: self.scm_panel.collapsed_dirs.clone(),
             scm_comparison_files: self.scm_state.comparison.files(),
             scm_comparison_summary: self.scm_state.comparison.summary(french),
             scm_branch,
@@ -8357,6 +8366,36 @@ impl Tessel {
                         french,
                     );
                     self.pending_scm_discard = Some((area, paths, copy));
+                }
+            }
+            GpuiAction::ScmToggleView => {
+                if !self.gpui_has_open_modal() && self.right_tool_visible(SideTab::Changes) {
+                    use crate::scm_changes_panel::ScmViewMode;
+                    let mode = match self.state.git_prefs.scm_view_mode.into_panel() {
+                        ScmViewMode::Tree => ScmViewMode::List,
+                        ScmViewMode::List => ScmViewMode::Tree,
+                    };
+                    self.state.git_prefs.scm_view_mode =
+                        crate::workspace::ScmViewModeSetting::from_panel(mode);
+                    self.scm_panel.set_view_mode(mode);
+                    self.save();
+                }
+            }
+            GpuiAction::ScmToggleDirectory { generation, key } => {
+                self.sync_git_project();
+                if !self.gpui_has_open_modal()
+                    && self.right_tool_visible(SideTab::Changes)
+                    && self.scm_state.selection_generation() == generation
+                {
+                    use crate::scm_changes_panel::{
+                        FlatRow, ScmViewMode, build_display_sections, build_section_rows,
+                    };
+                    if let Some(Ok(status)) = &self.scm_state.result {
+                        let known = build_display_sections(&status.entries, self.scm_panel.group_order(), "").iter().any(|section| build_section_rows(section, ScmViewMode::Tree, &Default::default()).iter().any(|row| matches!(row, FlatRow::Directory { key: current, .. } if current == &key)));
+                        if known {
+                            self.scm_panel.toggle_dir(&key);
+                        }
+                    }
                 }
             }
             GpuiAction::ScmExpandFilter => {

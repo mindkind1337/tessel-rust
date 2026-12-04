@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 283/336 (84.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 284/336 (84.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Filtre du panneau Changes GPUI raccordé à la saisie native : chemins de travail et commités, sélection du texte à l’ouverture, Échap conserve la recherche, croix efface et ferme. Les événements d’une ancienne portée sont rejetés ; l’historique de saisie est isolé entre portées.
+Commande arbre/liste GPUI et arborescence des fichiers de travail raccordées au modèle partagé : dossiers compactés, tri numérique Unicode, ordre de sections configuré, section des conflits et identités de lignes fondées sur les chemins. Les replis refusent les dossiers inconnus et les générations périmées. Task-104-105255 terminée.
 
-13 tests natifs distincts réussis : 6 tests de comparaison de branche avec parcours GPUI filtré et 7 tests de saisie des panneaux, dont Unicode/annulation/fermeture/changement de projet du filtre Git. Clippy strict toutes cibles/fonctionnalités validé.
+14 tests distincts réussis : 6 tests de comparaison de branche dont parcours GPUI avec clics arbre/liste et dossiers du répertoire de travail, plus 8 tests du panneau Compatibility et de l’oracle Vue. Clippy strict toutes cibles/fonctionnalités, formatage et diff vérifiés.
 
 ## Travail ouvert
 
-53 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+52 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -70,7 +70,6 @@ Filtre du panneau Changes GPUI raccordé à la saisie native : chemins de travai
 | task-273-443515 | Ouvrir le commit cité dans une conversation ou un terminal dans le bon projet, y compris un commit hors des 50 récents ou d’une autre branche | En cours |
 | task-98-298064 | Porter le résumé de comparaison Vue et la section des fichiers déjà commités sur la branche, avec ouverture des différences | En cours |
 | task-102-615960 | Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison | En cours |
-| task-104-105255 | Raccorder le filtre natif et les commandes de vue Git GPUI avec tests de saisie et isolation de projet | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

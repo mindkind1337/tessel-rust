@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
     "To do": 7,
-    "Doing": 29,
+    "Doing": 28,
     "Review": 17,
-    "Done": 283
+    "Done": 284
   },
   "open": [
     {
@@ -182,11 +182,6 @@
       "state": "Doing",
       "id": "task-102-615960",
       "title": "Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison"
-    },
-    {
-      "state": "Doing",
-      "id": "task-104-105255",
-      "title": "Raccorder le filtre natif et les commandes de vue Git GPUI avec tests de saisie et isolation de projet"
     },
     {
       "state": "Review",
