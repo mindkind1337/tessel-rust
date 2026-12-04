@@ -24,6 +24,7 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     std::fs::write(project.join("file.txt"), "second\n").unwrap();
     git(&["commit", "-am", "second"]);
     let head = git(&["rev-parse", "HEAD"]).trim().to_owned();
+    std::fs::create_dir(project.join("subdir")).unwrap();
     // GPUI test selectors require static strings; these two allocations live only for this test process.
     let commit_id: &'static str = Box::leak(format!("scm-history-commit-{head}").into_boxed_str());
     let file_id: &'static str =
@@ -32,7 +33,7 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
         let mut root = TesselGpuiRoot::new_in_dir(Some(temp.path().join("state")), false, cx);
         root.app.synthetic_native_profiles(temp.path());
         root.app
-            .apply_gpui_action(GpuiAction::AddProjectPath(project.clone()));
+            .apply_gpui_action(GpuiAction::AddProjectPath(project.join("subdir")));
         root.app
             .apply_gpui_action(GpuiAction::SelectSideTab(SideTab::Changes));
         if root
@@ -277,6 +278,8 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
         let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
         assert!(sp.commits_open && sp.expanded_commits.contains(&head));
         assert_eq!(sp.commit_files[&head][0].path, "file.txt");
+        assert_eq!(sp.commit_files[&head][0].added, Some(1));
+        assert_eq!(sp.commit_files[&head][0].removed, Some(1));
     })
     .unwrap();
     {
@@ -317,6 +320,13 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
         cx.refresh().unwrap();
     };
     settle_diff(cx, true);
+    view.update(cx, |root, _, _| {
+        assert_eq!(
+            root.app.gpui_editor_document().unwrap().path,
+            project.join("file.txt")
+        );
+    })
+    .unwrap();
     focus_is(cx, file_id);
     click(cx, file_id, 1);
     settle_diff(cx, true);

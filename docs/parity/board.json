@@ -2,10 +2,10 @@
   "date": "2026-12-04",
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
-    "To do": 9,
+    "To do": 8,
     "Doing": 29,
     "Review": 17,
-    "Done": 294
+    "Done": 296
   },
   "open": [
     {
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "To do",
-      "id": "task-116-939955",
-      "title": "Aligner les fichiers de commit locaux sur Vue/SSH : noms littéraux encadrés NUL, renommages, premier parent des merges et statistiques de lignes"
     },
     {
       "state": "To do",

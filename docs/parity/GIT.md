@@ -298,3 +298,13 @@ The reference-help button explains that branch and tag names mark exact commits,
 Validation: 14 focused Rust tests passed. The native real-Git event flow covers the grip, all keyboard steps/bounds, actual 33vh body size, pointer drag/release, Tab through reference help, collapse/reopen persistence and stale-project rejection, while retaining error/retry and preview/pin checks. Compatibility covers accessible bounds, arrows/Home/End, pointer reversal after hitting a bound and session height. Four native link/refresh regressions and the remaining history/model tests pass. A two-job link attempt exhausted available memory; the successful builds ran serially without closing user applications.
 
 Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests passed.
+
+### Local commit files and immutable first-parent diffs (b682)
+
+The local reader now follows the reference scmCommitFiles range: full commit identity is checked with rev-list; merges compare their first parent against the commit, and initial commits use --root. Name/status and numstat reads use NUL records, rename detection and bounded safe Git commands. Leading spaces, tabs and newlines remain part of the path. Rename/copy sources and addition/deletion counts reach the existing UI labels; binary counts remain unavailable rather than invented. Malformed, incomplete, duplicate or unmatched records fail explicitly. No arbitrary 5,000-file truncation is inherited from the separate branch-comparison parser.
+
+Opening a local history file now uses that same range, both rename paths and literal pathspecs, with external diff and textconv disabled. The worker resolves the repository root before constructing the diff document, so a project opened in a subfolder does not fabricate a nested file path. This does not certify all history layout, badges, hover metadata or global Git parity.
+
+Validation: 15 focused Rust tests passed. Real Git fixtures cover leading-space/literal-bracket names, rename source/destination and zero counts, binary counts, root and empty commits, first-parent merges, literal diff selection from a subfolder and external-diff suppression. Parser tests preserve tab/newline names and reject incomplete, duplicate, traversal and inconsistent records. The native event flow opens the project as a subfolder and checks the real diff-document path and line counts; keyboard, error/retry, preview/pin, chat/terminal links and synthetic remote/guest routing remain green. Two dedicated real-SSH integration cases remain ignored.
+
+Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests passed.

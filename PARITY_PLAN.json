@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "ad0490c",
+  "last_verified_rust_commit": "6942e3a",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Historique local/SSH asynchrone avec erreurs/reprises, redimensionnement clavier/souris 96–520 px et plafond 33vh raccordés dans les deux interfaces. Aide sur les références ajoutée. Restent les fichiers de commit locaux (noms littéraux, renommages, premier parent, statistiques), les badges/survols, la validation visuelle et les autres écarts de comparaison Git."
+    "status": "Lecteur local des fichiers de commit porté : noms NUL littéraux, renommages, statistiques, commits initiaux et premier parent des fusions. Les diffs et onglets utilisent la vraie racine Git même depuis un sous-dossier. Restent les badges/survols de références, la comparaison visuelle complète et les autres écarts de comparaison Git (SSH, totaux et liens de revue)."
   },
   "reports": [
     {
@@ -854,6 +854,13 @@
       "completed": "Local/SSH history panels in both renderers now resize from their top grip or keyboard (16 px, Shift 32 px, Home/End). Requested height survives collapse and project changes; rendering caps it at 33% of the window. Ref help uses the Vue English/French wording and accessible descriptions. Compatibility retains grip focus during arrow input.",
       "validation": "14 focused Rust tests passed: native resize/navigation/error-retry flow, four native history/link regressions and nine Compatibility/model history tests. Pointer reversal after clamping and accessible splitter bounds are exercised. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
       "remaining": "Local commit-file NUL/rename/first-parent/statistics parity, detailed reference chips/hover, full visual acceptance and broader Git comparison gaps. No global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b682 (this publication)",
+      "completed": "Local history files now preserve literal NUL-framed names, rename sources and line counts, use first-parent ranges for merges and handle initial/empty commits. Local diffs use both rename paths with external diff/textconv disabled; project subfolders open documents at their real repository paths. Partial/inconsistent records fail explicitly.",
+      "validation": "15 focused Rust tests passed: real-Git file/diff cases and malformed NUL records; native subfolder history flow with document-path/statistics assertions; local/remote/guest routing and commit-link regressions. Two dedicated real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
+      "remaining": "Detailed reference chips/hover, complete history visual acceptance and broader Git comparison gaps. No global parity claim."
     }
   ],
   "domains": [

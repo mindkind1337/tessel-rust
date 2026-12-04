@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 294/349 (84.2 %) |
+| Cartes clôturées dans le tableau de Hopper | 296/350 (84.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Local/SSH history panels in both renderers now resize from their top grip or keyboard (16 px, Shift 32 px, Home/End). Requested height survives collapse and project changes; rendering caps it at 33% of the window. Ref help uses the Vue English/French wording and accessible descriptions. Compatibility retains grip focus during arrow input.
+Local history files now preserve literal NUL-framed names, rename sources and line counts, use first-parent ranges for merges and handle initial/empty commits. Local diffs use both rename paths with external diff/textconv disabled; project subfolders open documents at their real repository paths. Partial/inconsistent records fail explicitly.
 
-14 focused Rust tests passed: native resize/navigation/error-retry flow, four native history/link regressions and nine Compatibility/model history tests. Pointer reversal after clamping and accessible splitter bounds are exercised. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.
+15 focused Rust tests passed: real-Git file/diff cases and malformed NUL records; native subfolder history flow with document-path/statistics assertions; local/remote/guest routing and commit-link regressions. Two dedicated real-SSH integration cases remain ignored. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.
 
 ## Travail ouvert
 
-55 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+54 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,7 +42,6 @@ Local/SSH history panels in both renderers now resize from their top grip or key
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-116-939955 | Aligner les fichiers de commit locaux sur Vue/SSH : noms littéraux encadrés NUL, renommages, premier parent des merges et statistiques de lignes | À faire |
 | task-120-214160 | Aligner les badges de références Git, leur troncature et leurs survols détaillés sur ScmHistoryPanel Vue, puis comparer le rendu | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |

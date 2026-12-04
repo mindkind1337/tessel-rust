@@ -15208,15 +15208,23 @@ impl Tessel {
                     return;
                 }
                 if let Some(root) = self.history_local_root() {
-                    let full_path = root.join(&path);
                     let sender = self.sender.clone();
                     let project = self.state.active_project;
                     thread::spawn(move || {
-                        let result = crate::side_panels_model::load_commit_file_diff(
-                            &root,
-                            &commit_hash,
-                            &path,
-                        );
+                        let mut root = root;
+                        let result =
+                            match crate::side_panels_model::commit_files::repository_root(&root) {
+                                Ok(top) => {
+                                    root = top;
+                                    crate::side_panels_model::load_commit_file_diff(
+                                        &root,
+                                        &commit_hash,
+                                        &file,
+                                    )
+                                }
+                                Err(error) => Err(error),
+                            };
+                        let full_path = root.join(&path);
                         let _ = sender.send(Message::DiffDocument {
                             project,
                             source_doc: None,

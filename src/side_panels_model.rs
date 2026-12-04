@@ -22,6 +22,8 @@ use serde::{Deserialize, Serialize};
 use crate::git;
 #[path = "branch_compare.rs"]
 pub mod branch_compare;
+#[path = "commit_files.rs"]
+pub mod commit_files;
 #[path = "history_refs.rs"]
 pub mod history_refs;
 
@@ -1842,43 +1844,15 @@ pub fn load_git_commit_history_with_base(
 }
 
 pub fn load_commit_files(cwd: &Path, commit_hash: &str) -> Result<Vec<CommitChangedFile>, String> {
-    let raw = run_git_safe(
-        cwd,
-        &[
-            "diff-tree",
-            "--root",
-            "--no-commit-id",
-            "--name-status",
-            "-r",
-            commit_hash,
-        ],
-    )?;
-    let mut files = Vec::new();
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let mut parts = trimmed.splitn(2, '\t');
-        let status = parts.next().unwrap_or("M").trim().to_owned();
-        let Some(path) = parts.next() else { continue };
-        files.push(CommitChangedFile {
-            added: None,
-            removed: None,
-            old_path: None,
-            status,
-            path: path.trim().to_owned(),
-        });
-    }
-    Ok(files)
+    commit_files::load(cwd, commit_hash)
 }
 
 pub fn load_commit_file_diff(
     cwd: &Path,
     commit_hash: &str,
-    rel_path: &str,
+    file: &CommitChangedFile,
 ) -> Result<String, String> {
-    run_git_safe(cwd, &["show", "--format=", commit_hash, "--", rel_path])
+    commit_files::patch(cwd, commit_hash, file)
 }
 
 // ============================================================================

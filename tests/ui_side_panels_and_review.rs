@@ -1007,6 +1007,117 @@ fn committed_branch_comparison_pins_revisions_and_preserves_renames_binary_and_l
 }
 
 #[test]
+fn local_commit_files_preserve_renames_stats_root_merge_and_literal_diffs() {
+    use side_panels_model::{load_commit_file_diff, load_commit_files};
+    let repo = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| git::run(repo.path(), args, None).unwrap();
+    run(&["init", "-b", "main"]);
+    run(&["config", "user.name", "Fixture"]);
+    run(&["config", "user.email", "fixture@example.invalid"]);
+    run(&["config", "commit.gpgsign", "false"]);
+    run(&["config", "core.hooksPath", "/nonexistent"]);
+    fs::write(
+        repo.path().join("old name.txt"),
+        "unchanged rename content\n",
+    )
+    .unwrap();
+    fs::write(repo.path().join(" leading.txt"), "one\ntwo\n").unwrap();
+    run(&["add", "--all"]);
+    run(&["commit", "-m", "root"]);
+    let root = run(&["rev-parse", "HEAD"]).trim().to_owned();
+    let files = load_commit_files(repo.path(), &root).unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(
+        load_commit_file_diff(repo.path(), &root, &files[0])
+            .unwrap()
+            .contains("new file mode")
+    );
+    assert!(
+        files
+            .iter()
+            .any(|f| f.path == " leading.txt" && f.added == Some(2) && f.removed == Some(0))
+    );
+    run(&["mv", "old name.txt", "new name.txt"]);
+    fs::write(repo.path().join("[x].txt"), "literal content\n").unwrap();
+    fs::write(repo.path().join("x.txt"), "unrelated content\n").unwrap();
+    fs::write(repo.path().join("binary.bin"), [0, 1, 2, 3]).unwrap();
+    run(&["add", "--all"]);
+    run(&["commit", "-m", "renames"]);
+    let hash = run(&["rev-parse", "HEAD"]).trim().to_owned();
+    let files = load_commit_files(repo.path(), &hash).unwrap();
+    let rename = files.iter().find(|f| f.path == "new name.txt").unwrap();
+    assert_eq!(rename.status, "R");
+    assert_eq!(rename.old_path.as_deref(), Some("old name.txt"));
+    assert_eq!((rename.added, rename.removed), (Some(0), Some(0)));
+    let patch = load_commit_file_diff(repo.path(), &hash, rename).unwrap();
+    assert!(patch.contains("rename from old name.txt") && patch.contains("rename to new name.txt"));
+    let binary = files.iter().find(|f| f.path == "binary.bin").unwrap();
+    assert_eq!((binary.added, binary.removed), (None, None));
+    let literal = files.iter().find(|f| f.path == "[x].txt").unwrap();
+    fs::create_dir(repo.path().join("subdir")).unwrap();
+    assert_eq!(
+        side_panels_model::commit_files::repository_root(&repo.path().join("subdir")).unwrap(),
+        dunce::canonicalize(repo.path()).unwrap()
+    );
+    run(&[
+        "config",
+        "diff.external",
+        "tessel-test-command-must-not-run",
+    ]);
+    let patch = load_commit_file_diff(&repo.path().join("subdir"), &hash, literal).unwrap();
+    assert!(patch.contains("literal content"));
+    assert!(!patch.contains("unrelated content"));
+    run(&["checkout", "-b", "side"]);
+    fs::write(repo.path().join("side.txt"), "side branch\n").unwrap();
+    run(&["add", "side.txt"]);
+    run(&["commit", "-m", "side"]);
+    run(&["checkout", "main"]);
+    fs::write(repo.path().join(" leading.txt"), "main changed\n").unwrap();
+    run(&["commit", "-am", "main"]);
+    run(&["merge", "--no-ff", "side", "-m", "merge"]);
+    let merge = run(&["rev-parse", "HEAD"]).trim().to_owned();
+    let files = load_commit_files(repo.path(), &merge).unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].path, "side.txt");
+    assert_eq!(files[0].added, Some(1));
+    assert!(
+        load_commit_file_diff(repo.path(), &merge, &files[0])
+            .unwrap()
+            .contains("+side branch")
+    );
+    run(&["commit", "--allow-empty", "-m", "empty"]);
+    let empty = run(&["rev-parse", "HEAD"]).trim().to_owned();
+    assert!(load_commit_files(repo.path(), &empty).unwrap().is_empty());
+    for bad in ["HEAD", "--all", "HEAD~1", "deadbeef"] {
+        assert!(load_commit_files(repo.path(), bad).is_err());
+    }
+}
+
+#[test]
+fn local_commit_file_records_preserve_control_whitespace_and_reject_partial_data() {
+    use side_panels_model::commit_files::parse;
+    let files = parse(
+        "R100\0old\tname\n\0 new\tname\n \0",
+        "0\t0\t\0old\tname\n\0 new\tname\n \0",
+    )
+    .unwrap();
+    assert_eq!(files[0].old_path.as_deref(), Some("old\tname\n"));
+    assert_eq!(files[0].path, " new\tname\n ");
+    for (names, stats) in [
+        ("A\0x", "1\t0\tx\0"),
+        ("A\0x\0", "1\t0\tx"),
+        ("R100\0old\0", "0\t0\told\0"),
+        ("A\0x\0", ""),
+        ("A\0x\0", "-\t0\tx\0"),
+        ("A\0../x\0", "1\t0\t../x\0"),
+        ("A\0x\0A\0x\0", "1\t0\tx\0"),
+        ("A\0x\0", "1\t0\tx\0\n"),
+    ] {
+        assert!(parse(names, stats).is_err(), "{names:?} {stats:?}");
+    }
+}
+
+#[test]
 fn committed_branch_file_parser_rejects_partial_data_and_bounds_the_list() {
     use side_panels_model::branch_compare::{FILE_LIMIT, parse_files};
     let (unknown, _) = parse_files("A\0a\0", "").unwrap();
