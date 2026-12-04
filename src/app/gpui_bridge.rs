@@ -1071,7 +1071,7 @@ pub(crate) enum GpuiAction {
         skip: bool,
     },
     // Document / Diff / Rich Preview actions
-    FocusChatCommit(u64, PathBuf, String, String),
+    FocusChatCommit(u64, crate::commit_links::Root, String, String),
     OpenChatCitation(u64, crate::chat::citations::FileLink),
     OpenDocumentPath(PathBuf),
     ResolveDiskConflict(u64, std::sync::Arc<str>, crate::files::ConflictAction),
@@ -3020,6 +3020,31 @@ impl Tessel {
     ) -> Option<crate::remote_panel::control::Snapshot> {
         (self.view == View::Remote && !self.gpui_has_open_modal())
             .then(|| self.remote.input_snapshot())
+    }
+
+    #[cfg(all(test, feature = "visual-test"))]
+    pub(crate) fn make_remote_commit_fixture(&mut self, pane: u64, hash: &str) -> u64 {
+        let host = crate::workspace::Host {
+            alias: "fixture".into(),
+            target_id: Some("fixture-target".into()),
+            ..Default::default()
+        };
+        let key = host.identity().into_owned();
+        self.state.hosts.push(host.clone());
+        let project = self.state.add_remote_project(&key, "/repo").unwrap();
+        let session = self.sessions.iter_mut().find(|s| s.id == pane).unwrap();
+        session.project = Some(project);
+        session.launch = Launch::ssh(host);
+        let root = session.commit_root(&self.state).unwrap();
+        let node = crate::commit_links::parse_commit(
+            &format!("{hash}\0{}\0\0Test\02026-12-04\0Remote commit", &hash[..7]),
+            hash,
+        )
+        .unwrap();
+        self.commit_links.insert_for_test(root, hash.into(), node);
+        self.sync_git_project();
+        self.scm_state.result = Some(Ok(Default::default()));
+        project
     }
 
     #[cfg(all(test, feature = "visual-test"))]

@@ -122,7 +122,7 @@ fn render_reply_prose(
     let links = crate::chat::citations::prose_links(
         role,
         body,
-        chat.commit_root.as_deref(),
+        chat.commit_root.as_ref(),
         &chat.commit_hashes,
     );
     div()

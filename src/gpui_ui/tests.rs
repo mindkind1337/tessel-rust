@@ -2696,6 +2696,17 @@ fn git_commit_links_click_in_claude_chat_opens_history(test: &mut gpui::TestAppC
 #[cfg(all(windows, feature = "visual-test"))]
 #[gpui::test]
 fn terminal_commit_links_click_opens_history(test: &mut gpui::TestAppContext) {
+    check_terminal_commit_click(test, false);
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+#[gpui::test]
+fn remote_commit_links_click_opens_history(test: &mut gpui::TestAppContext) {
+    check_terminal_commit_click(test, true);
+}
+
+#[cfg(all(windows, feature = "visual-test"))]
+fn check_terminal_commit_click(test: &mut gpui::TestAppContext, remote: bool) {
     let cx = &mut gpui::TestAppContext::build_with_text_system(
         test.dispatcher.clone(),
         None,
@@ -2735,6 +2746,9 @@ fn terminal_commit_links_click_opens_history(test: &mut gpui::TestAppContext) {
         app.synthetic_native_profiles(temp.path());
         app.apply_gpui_action(GpuiAction::AddProjectPath(project));
         let (pane, _input) = app.install_terminal_find_fixture();
+        if remote {
+            app.make_remote_commit_fixture(pane, &hash);
+        }
         app.inject_terminal_commit_fixture(pane, &hash);
         root
     });
@@ -2788,7 +2802,7 @@ fn terminal_commit_links_click_opens_history(test: &mut gpui::TestAppContext) {
         let panel = root.app.gpui_snapshot(960., 640., 4.).side_panels;
         assert_eq!(panel.commits.selected.as_deref(), Some(hash.as_str()));
         assert!(panel.expanded_commits.contains(&hash));
-        assert!(panel.commits.outside.is_none());
+        assert_eq!(panel.commits.outside.is_some(), remote);
     })
     .unwrap();
 }

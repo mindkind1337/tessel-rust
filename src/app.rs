@@ -93,7 +93,23 @@ struct Session {
     error: String,
 }
 impl Session {
-    fn commit_root(&self, state: &workspace::Workspace) -> Option<PathBuf> {
+    fn commit_root(&self, state: &workspace::Workspace) -> Option<crate::commit_links::Root> {
+        if let Some(project) = self.project.and_then(|id| state.remote_project(id)) {
+            let Launch::Ssh(ssh) = &self.launch else {
+                return None;
+            };
+            let host = state
+                .hosts
+                .iter()
+                .find(|host| host.identity() == project.target_id)?;
+            if ssh.target.connection_key() != host.connection_key() {
+                return None;
+            }
+            return Some(crate::commit_links::Root::Ssh {
+                host: Box::new(host.clone()),
+                path: project.root.clone(),
+            });
+        }
         if matches!(self.launch, Launch::Ssh(_)) || self.native_host.is_some() {
             return None;
         }
@@ -102,7 +118,8 @@ impl Session {
             .worktree
             .as_ref()
             .map_or(&project.path, |worktree| &worktree.path);
-        crate::commit_links::local_root(root).then(|| root.clone())
+        crate::commit_links::local_root(root)
+            .then(|| crate::commit_links::Root::Local(root.clone()))
     }
 
     fn terminal_running(&self) -> bool {
@@ -2957,8 +2974,8 @@ impl Tessel {
         ) {
             match reply {
                 Ok(crate::remote::project_history::Reply::Log(rows)) => {
-                    self.scm_commits_cache =
-                        crate::side_panels_model::CommitHistoryPage::from_probe(rows)
+                    self.scm_commits_cache.update_probe(rows);
+                    self.side_panels_ui.focus_generation = self.scm_commits_cache.focus_generation;
                 }
                 Ok(crate::remote::project_history::Reply::Files(hash, files)) => {
                     self.side_panels_ui.commit_files_cache.insert(hash, files);
@@ -8249,7 +8266,7 @@ impl Tessel {
                                                     self.chats.iter_mut().find(|c| c.pane == id)
                                                 {
                                                     chat.defaults = self.state.agent_model_defaults.get("codex").and_then(crate::agent_model_defaults::Defaults::values);
-                                                    if let Some(path) = chat.show(ui,session.commit_root(&self.state).as_deref(),&mut self.commit_links) { chat_citation = Some((id, path)); }
+                                                    if let Some(path) = chat.show(ui,session.commit_root(&self.state).as_ref(),&mut self.commit_links) { chat_citation = Some((id, path)); }
                                                     if let Some(image)=chat.gallery.tab_request.take(){chat_image_tab=Some((id,image));}
                                                     if std::mem::take(&mut chat.options_commit) && chat.options.value() != session.session_options {
                                                         session.session_options = chat.options.value();
@@ -8264,7 +8281,7 @@ impl Tessel {
                                                     .find(|c| c.pane == id)
                                                 {
                                                     chat.defaults = self.state.agent_model_defaults.get("claude").and_then(crate::agent_model_defaults::Defaults::values);
-                                                    if let Some(path) = chat.show(ui,session.commit_root(&self.state).as_deref(),&mut self.commit_links) { chat_citation = Some((id, path)); }
+                                                    if let Some(path) = chat.show(ui,session.commit_root(&self.state).as_ref(),&mut self.commit_links) { chat_citation = Some((id, path)); }
                                                     if let Some(image)=chat.gallery.tab_request.take(){chat_image_tab=Some((id,image));}
                                                     if std::mem::take(&mut chat.options_commit) && chat.options.value() != session.session_options {
                                                         session.session_options = chat.options.value();
@@ -14312,7 +14329,13 @@ impl Tessel {
         }
     }
 
-    fn focus_chat_commit(&mut self, pane: u64, root: PathBuf, short: String, full: String) {
+    fn focus_chat_commit(
+        &mut self,
+        pane: u64,
+        root: crate::commit_links::Root,
+        short: String,
+        full: String,
+    ) {
         let Some(session) = self.sessions.iter().find(|s| s.id == pane) else {
             return;
         };
@@ -14327,7 +14350,7 @@ impl Tessel {
         };
         self.select_workspace_project(project);
         self.sync_git_project();
-        self.history_checkout = Some(root);
+        self.history_checkout = root.local_path().map(Path::to_path_buf);
         self.state.panels.right_open = true;
         self.state.panels.right_tab = RightTab::Changes;
         self.side_panels_ui.commits_open = true;
@@ -17869,6 +17892,63 @@ mod tests {
 
     #[cfg(feature = "visual-test")]
     #[test]
+    fn remote_commit_links_keep_project_selection_when_history_arrives_and_reject_stale_hosts() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        app.apply_gpui_action(gpui_bridge::GpuiAction::AddProjectPath(temp.path().into()));
+        let (pane, _input) = app.install_terminal_find_fixture();
+        let hash = format!("abc1234{}", "f".repeat(33));
+        let project = app.make_remote_commit_fixture(pane, &hash);
+        let root = app
+            .sessions
+            .iter()
+            .find(|s| s.id == pane)
+            .unwrap()
+            .commit_root(&app.state)
+            .unwrap();
+        assert!(root.local_path().is_none());
+        let mut wrong = root.clone();
+        if let crate::commit_links::Root::Ssh { path, .. } = &mut wrong {
+            *path = "/other".into();
+        }
+        assert!(app.commit_links.confirmed(&wrong, &hash, &hash).is_none());
+        app.focus_chat_commit(pane, wrong, hash.clone(), hash.clone());
+        assert!(app.scm_commits_cache.selected.is_none());
+        app.focus_chat_commit(pane, root.clone(), hash.clone(), hash.clone());
+        assert_eq!(app.state.active_project, Some(project));
+        assert_eq!(
+            app.scm_commits_cache.selected.as_deref(),
+            Some(hash.as_str())
+        );
+        assert!(app.history_checkout.is_none());
+        assert!(app.side_panels_ui.expanded_commits.contains(&hash));
+        let generation = app.scm_commits_cache.focus_generation;
+        app.scm_commits_cache.update_probe(Vec::new());
+        assert_eq!(
+            app.scm_commits_cache.selected.as_deref(),
+            Some(hash.as_str())
+        );
+        assert_eq!(
+            app.scm_commits_cache.outside.as_ref().unwrap().node.hash,
+            hash
+        );
+        let rows = vec![app.scm_commits_cache.outside.clone().unwrap()];
+        app.scm_commits_cache.update_probe(rows);
+        assert!(app.scm_commits_cache.outside.is_none());
+        assert_eq!(app.scm_commits_cache.focus_generation, generation);
+        let mut earlier = app.scm_commits_cache.rows[0].clone();
+        earlier.node.hash = "f".repeat(40);
+        app.scm_commits_cache
+            .update_probe(vec![earlier, app.scm_commits_cache.rows[0].clone()]);
+        assert_eq!(app.scm_commits_cache.focus_generation, generation + 1);
+        app.state.hosts[0].alias = "different-server".into();
+        app.scm_commits_cache.selected = None;
+        app.focus_chat_commit(pane, root, hash.clone(), hash);
+        assert!(app.scm_commits_cache.selected.is_none());
+    }
+
+    #[cfg(feature = "visual-test")]
+    #[test]
     fn git_commit_links_follow_a_verified_chat_hash_outside_head_in_its_project() {
         use gpui_bridge::GpuiAction;
         let temp = tempfile::tempdir().unwrap();
@@ -17934,7 +18014,7 @@ mod tests {
         let (display, targets) = crate::chat::citations::prose_links(
             "You",
             &text,
-            confirmed.commit_root.as_deref(),
+            confirmed.commit_root.as_ref(),
             &confirmed.commit_hashes,
         )
         .unwrap();
@@ -17951,7 +18031,7 @@ mod tests {
         app.apply_gpui_action(GpuiAction::AddProjectPath(other.clone()));
         app.apply_gpui_action(GpuiAction::FocusChatCommit(
             pane,
-            other,
+            crate::commit_links::Root::Local(other),
             prefix.clone(),
             full.clone(),
         ));

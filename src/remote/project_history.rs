@@ -20,6 +20,31 @@ fn log_script(root: &str) -> Result<String, String> {
             "git rev-parse --verify --quiet HEAD >/dev/null || exit 0\nexec git --no-pager log --no-show-signature --no-color --decorate=short --topo-order -n{COMMIT_PROBE_LIMIT} --date=short -z --format='%H%x00%h%x00%P%x00%an%x00%ad%x00%D%x00%s%x00%B' HEAD --\n"
         ))
 }
+fn resolve_script(root: &str, hash: &str) -> Result<String, String> {
+    if !(7..=40).contains(&hash.len())
+        || !hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err("Invalid Git reference.".into());
+    }
+    Ok(repo(root)?
+        + &format!(
+            "exec git --no-pager show -s --no-show-signature --no-color --format='%H%x00%h%x00%P%x00%aN%x00%ad%x00%s' --date=short '{hash}^{{commit}}' --\n"
+        ))
+}
+
+pub(crate) fn resolve_commit(
+    host: Host,
+    root: &str,
+    hash: &str,
+) -> Result<Option<CommitNode>, String> {
+    let raw = capture(
+        tokio::process::Command::new("ssh"),
+        host,
+        &resolve_script(root, hash)?,
+    )?;
+    Ok(crate::commit_links::parse_commit(&raw, hash))
+}
+
 fn rows(raw: &str) -> Result<Vec<CommitHistoryRow>, String> {
     if raw.is_empty() {
         return Ok(Vec::new());
@@ -231,6 +256,62 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_commit_links_reject_expressions_and_shell_syntax() {
+        for hash in [
+            "HEAD",
+            "--all",
+            "abc1234;id",
+            "abc1234^{tree}",
+            "ABC1234",
+            "abc1234'",
+            "abc",
+        ] {
+            assert!(resolve_script("/repo", hash).is_err());
+        }
+        assert!(resolve_script("relative", "abc1234").is_err());
+        let script = resolve_script("/repo's name", "abc1234").unwrap();
+        assert!(script.contains("'abc1234^{commit}' --"));
+        assert!(script.contains("--no-show-signature"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires WSL sshd and Windows OpenSSH"]
+    fn remote_commit_links_resolve_other_branches_over_authenticated_ssh() {
+        let (_server, _local, config) = crate::ssh_reconnect::openssh_tests::isolated_server();
+        let ssh = || {
+            let mut c = tokio::process::Command::new("ssh");
+            c.arg("-F").arg(&config);
+            c
+        };
+        let host = Host {
+            alias: "fixture".into(),
+            ..Default::default()
+        };
+        let run = |script: &str| capture(ssh(), host.clone(), script).unwrap();
+        let root = run(
+            "set -eu\ncd \"$HOME\"\ngit init -qb main repo\ncd repo\ngit config user.name Test\ngit config user.email test@example.invalid\ngit config commit.gpgsign false\ngit commit --allow-empty -qm main\ngit checkout -qb other\nprintf data > file.txt\ngit add file.txt\ngit commit -qm 'Other branch'\npwd -P\n",
+        );
+        let root = root.trim();
+        let full = run(&(repo(root).unwrap() + "git rev-parse HEAD\n"))
+            .trim()
+            .to_owned();
+        run(&(repo(root).unwrap() + "git checkout -q main\n"));
+        let short = &full[..12];
+        let raw = run(&resolve_script(root, short).unwrap());
+        let node = crate::commit_links::parse_commit(&raw, short).unwrap();
+        assert_eq!(node.hash, full);
+        assert_eq!(node.subject, "Other branch");
+        assert_eq!(node.author, "Test");
+        assert!(crate::commit_links::parse_commit(&raw, "abcdef012345").is_none());
+        let files = files(&run(&tree_script(root, &full, None).unwrap())).unwrap();
+        assert_eq!(files[0].path, "file.txt");
+        assert!(run(&tree_script(root, &full, Some(&files[0])).unwrap()).contains("+data"));
+        let second = run("set -eu\ncd \"$HOME\"\ngit init -q second\ncd second\npwd -P\n");
+        assert!(capture(ssh(), host, &resolve_script(second.trim(), short).unwrap()).is_err());
+    }
 
     #[test]
     fn remote_history_drops_stale_replies_and_coalesces_work() {

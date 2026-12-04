@@ -442,7 +442,7 @@ impl Terminal {
 
     pub fn prepare_commit_links(
         &mut self,
-        root: Option<std::path::PathBuf>,
+        root: Option<crate::commit_links::Root>,
         cache: &mut crate::commit_links::Cache,
     ) {
         self.commit_links = commit_refs::Links {
@@ -2847,7 +2847,7 @@ mod tests {
     fn terminal_commit_links_compat_click_and_control_copy_never_send_input() {
         let (mut terminal, input) = Terminal::native_find_fixture();
         terminal.process_output(b"\x1b[2J\x1b[Habc1234");
-        terminal.commit_links.root = Some(std::env::temp_dir());
+        terminal.commit_links.root = Some(crate::commit_links::Root::Local(std::env::temp_dir()));
         terminal.commit_links.hashes.insert(
             "abc1234".into(),
             "abc1234fffffffffffffffffffffffffffffffff".into(),

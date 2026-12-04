@@ -7,6 +7,36 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The connection and directory that own a reference. Remote paths never become local paths.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Root {
+    Local(PathBuf),
+    Ssh {
+        host: Box<crate::workspace::Host>,
+        path: String,
+    },
+}
+impl std::hash::Hash for Root {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Local(path) => path.hash(state),
+            Self::Ssh { host, path } => {
+                host.connection_key().hash(state);
+                path.hash(state);
+            }
+        }
+    }
+}
+impl Root {
+    pub fn local_path(&self) -> Option<&Path> {
+        match self {
+            Self::Local(path) => Some(path),
+            Self::Ssh { .. } => None,
+        }
+    }
+}
+
 const MAX_REFS: usize = 40;
 static HEX: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("[0-9a-f]+").unwrap());
 
@@ -103,7 +133,10 @@ fn resolve(root: &Path, hash: &str) -> Option<CommitNode> {
     if result.truncated {
         return None;
     }
-    let text = String::from_utf8_lossy(&result.bytes);
+    parse_commit(&String::from_utf8_lossy(&result.bytes), hash)
+}
+
+pub(crate) fn parse_commit(text: &str, hash: &str) -> Option<CommitNode> {
     let fields: Vec<_> = text.trim_end_matches(['\r', '\n']).split('\0').collect();
     let [id, short, parents, author, date, subject] = fields.as_slice() else {
         return None;
@@ -127,7 +160,7 @@ fn resolve(root: &Path, hash: &str) -> Option<CommitNode> {
     })
 }
 
-type Key = (PathBuf, String);
+type Key = (Root, String);
 #[derive(Default)]
 pub struct Cache {
     pending: HashMap<Key, mpsc::Receiver<Option<CommitNode>>>,
@@ -135,6 +168,12 @@ pub struct Cache {
 }
 
 impl Cache {
+    #[cfg(test)]
+    pub(crate) fn insert_for_test(&mut self, root: Root, hash: String, node: CommitNode) {
+        self.entries
+            .insert((root, hash), (Instant::now(), Some(node)));
+    }
+
     pub fn poll(&mut self) -> bool {
         let mut changed = false;
         self.pending.retain(|key, rx| {
@@ -159,7 +198,7 @@ impl Cache {
         changed
     }
 
-    pub fn scan(&mut self, root: &Path, text: &str, out: &mut BTreeMap<String, String>) {
+    pub fn scan(&mut self, root: &Root, text: &str, out: &mut BTreeMap<String, String>) {
         for range in candidates(text) {
             let hash = &text[range];
             let key = (root.to_owned(), hash.to_owned());
@@ -177,12 +216,20 @@ impl Cache {
             let (tx, rx) = mpsc::channel();
             self.pending.insert(key.clone(), rx);
             std::thread::spawn(move || {
-                let _ = tx.send(resolve(&key.0, &key.1));
+                let node = match key.0 {
+                    Root::Local(path) => resolve(&path, &key.1),
+                    Root::Ssh { host, path } => {
+                        crate::remote::project_history::resolve_commit(*host, &path, &key.1)
+                            .ok()
+                            .flatten()
+                    }
+                };
+                let _ = tx.send(node);
             });
         }
     }
 
-    pub fn confirmed(&self, root: &Path, hash: &str, full: &str) -> Option<&CommitNode> {
+    pub fn confirmed(&self, root: &Root, hash: &str, full: &str) -> Option<&CommitNode> {
         self.entries
             .get(&(root.to_owned(), hash.into()))?
             .1

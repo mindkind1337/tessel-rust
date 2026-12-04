@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "1321bb4",
+  "last_verified_rust_commit": "6e7bcd6",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-273-443515",
     "area": "Liens de commit dans les conversations et terminaux",
-    "status": "Les conversations locales et les terminaux de projet ouvrent les commits vérifiés dans leur dépôt. SSH, Live Share, terminal flottant, infobulles et comparaison visuelle restent ouverts."
+    "status": "Les conversations locales et les terminaux des projets locaux ou SSH ouvrent les commits vérifiés. Live Share, terminal flottant, infobulles et comparaison visuelle restent ouverts."
   },
   "reports": [
     {
@@ -602,6 +602,13 @@
       "completed": "Relier les hashes de commit des terminaux locaux à Changements dans GPUI et Compatibility. Préserver les cellules Unicode et ANSI, les lignes repliées et Ctrl-clic pour copier le hash.",
       "validation": "Huit tests Rust ciblés réussis : clics GPUI et Compatibility, Ctrl-clic sans entrée terminal, cellules Unicode et ANSI, lignes repliées et défilement. Treize tests de référence Vue réussis. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.",
       "remaining": "Liens SSH, Live Share et terminal flottant, infobulles, résolution des références partiellement visibles et comparaison visuelle. P11-14 reste en cours."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b646",
+      "completed": "Raccorder les liens de commit des terminaux de projet SSH à leur connexion et dossier distant. Conserver la sélection lors de l’arrivée du journal et révéler le commit si sa position change.",
+      "validation": "Dix-sept tests Rust réussis : onze tests des liens, cinq régressions de l’historique et un test OpenSSH authentifié réel avec clé d’hôte vérifiée et deux dépôts temporaires. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.",
+      "remaining": "Conversations natives SSH, liens Live Share et du terminal flottant, infobulles, résolution au survol, références partiellement visibles et comparaison visuelle complète. P11-14 reste en cours."
     }
   ],
   "domains": [

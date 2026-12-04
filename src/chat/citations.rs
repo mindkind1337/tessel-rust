@@ -21,7 +21,7 @@ pub(crate) struct Citations {
 pub(crate) enum Target {
     File(FileLink),
     Commit {
-        root: PathBuf,
+        root: crate::commit_links::Root,
         short: String,
         full: String,
     },
@@ -32,7 +32,7 @@ type ProseLinks = (String, Vec<(Range<usize>, Target)>);
 pub(crate) fn prose_links(
     role: &str,
     source: &str,
-    root: Option<&Path>,
+    root: Option<&crate::commit_links::Root>,
     hashes: &std::collections::BTreeMap<String, String>,
 ) -> Option<ProseLinks> {
     let cited = parse(role, source);
@@ -129,7 +129,7 @@ pub(crate) fn show_message(
     label: &str,
     text: &str,
     clicked: &mut Option<Target>,
-    root: Option<&Path>,
+    root: Option<&crate::commit_links::Root>,
     commits: &mut crate::commit_links::Cache,
 ) {
     let top = ui.cursor().min;
@@ -183,7 +183,7 @@ fn show_prose(
     ui: &mut eframe::egui::Ui,
     role: &str,
     text: &str,
-    root: Option<&Path>,
+    root: Option<&crate::commit_links::Root>,
     hashes: &std::collections::BTreeMap<String, String>,
     clicked: &mut Option<Target>,
 ) {

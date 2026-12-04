@@ -1121,7 +1121,7 @@ impl Chat {
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
-        commit_root: Option<&std::path::Path>,
+        commit_root: Option<&crate::commit_links::Root>,
         commits: &mut crate::commit_links::Cache,
     ) -> Option<crate::chat::citations::Target> {
         let mut clicked = None;

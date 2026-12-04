@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Relier les hashes de commit des terminaux locaux à Changements dans GPUI et Compatibility. Préserver les cellules Unicode et ANSI, les lignes repliées et Ctrl-clic pour copier le hash.
+Raccorder les liens de commit des terminaux de projet SSH à leur connexion et dossier distant. Conserver la sélection lors de l’arrivée du journal et révéler le commit si sa position change.
 
-Huit tests Rust ciblés réussis : clics GPUI et Compatibility, Ctrl-clic sans entrée terminal, cellules Unicode et ANSI, lignes repliées et défilement. Treize tests de référence Vue réussis. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.
+Dix-sept tests Rust réussis : onze tests des liens, cinq régressions de l’historique et un test OpenSSH authentifié réel avec clé d’hôte vérifiée et deux dépôts temporaires. Clippy strict sur toutes les cibles et fonctionnalités, formatage et rapports vérifiés.
 
 ## Travail ouvert
 

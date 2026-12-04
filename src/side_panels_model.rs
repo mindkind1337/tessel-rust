@@ -53,6 +53,29 @@ impl CommitHistoryPage {
         }
     }
 
+    pub fn update_probe(&mut self, rows: Vec<CommitHistoryRow>) {
+        let selected = self.selected.clone();
+        let old_position = self
+            .visible_rows()
+            .position(|row| Some(&row.node.hash) == selected.as_ref());
+        let previous = self
+            .visible_rows()
+            .find(|row| Some(&row.node.hash) == selected.as_ref())
+            .cloned();
+        let generation = self.focus_generation;
+        *self = Self::from_probe(rows);
+        self.selected = selected;
+        self.focus_generation = generation;
+        self.outside =
+            previous.filter(|row| !self.rows.iter().any(|r| r.node.hash == row.node.hash));
+        let new_position = self
+            .visible_rows()
+            .position(|row| Some(&row.node.hash) == self.selected.as_ref());
+        if old_position != new_position && new_position.is_some() {
+            self.focus_generation = self.focus_generation.wrapping_add(1);
+        }
+    }
+
     pub fn visible_rows(&self) -> impl Iterator<Item = &CommitHistoryRow> {
         self.outside.iter().chain(&self.rows)
     }

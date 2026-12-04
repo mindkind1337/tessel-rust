@@ -47,11 +47,20 @@ Les deux interfaces chargent les 50 derniers commits du dépôt SSH à l’ouver
 
 ## Liens de commit dans les conversations locales
 
-La détection de hashes en prose reprend les exclusions Vue pour les nombres, mots, chemins, URL et UUID. La résolution est liée au dépôt du volet. Un clic sélectionne le projet et déplie le commit, y compris lorsqu’il appartient à une autre branche. Ctrl-clic copie le hash complet. Les liens SSH et Live Share restent ouverts, ainsi que la comparaison visuelle et les infobulles. P11-14 reste en cours.
+La détection de hashes en prose reprend les exclusions Vue pour les nombres, mots, chemins, URL et UUID. La résolution est liée au dépôt du volet. Un clic sélectionne le projet et déplie le commit, y compris lorsqu’il appartient à une autre branche. Ctrl-clic copie le hash complet. Les liens Live Share restent ouverts, ainsi que la comparaison visuelle et les infobulles. P11-14 reste en cours.
 
 
 ## Liens de commit dans les terminaux locaux
 
-Les deux interfaces relient les références vérifiées au dépôt du volet. La carte des liens conserve les cellules, couleurs ANSI, caractères larges et lignes repliées. Elle ne fusionne pas les retours explicites. Un début de ligne coupé par le défilement ou une fin de hash au bord inférieur reste sans lien. Les applications utilisant le protocole souris gardent leurs clics. Ctrl-clic copie le hash complet, sans écrire dans le terminal ; le clic normal ouvre le commit dans Changements. Les terminaux SSH et hôtes natifs n’empruntent pas le dépôt local du projet. Les liens SSH, Live Share et du terminal flottant, les infobulles et la comparaison visuelle restent ouverts.
+Les deux interfaces relient les références vérifiées au dépôt du volet. La carte des liens conserve les cellules, couleurs ANSI, caractères larges et lignes repliées. Elle ne fusionne pas les retours explicites. Un début de ligne coupé par le défilement ou une fin de hash au bord inférieur reste sans lien. Les applications utilisant le protocole souris gardent leurs clics. Ctrl-clic copie le hash complet, sans écrire dans le terminal ; le clic normal ouvre le commit dans Changements. Les terminaux SSH et hôtes natifs n’empruntent pas le dépôt local du projet. Les liens Live Share et du terminal flottant, les infobulles et la comparaison visuelle restent ouverts.
 
 Validation : huit tests Rust ciblés, dont les clics GPUI et Compatibility, Ctrl-clic, les cellules larges et combinées, les retours explicites et le défilement coupant une référence. Les treize tests de détection et de résolution de la référence Vue passent également. La comparaison visuelle appariée reste à faire.
+
+
+## Liens de commit des projets SSH
+
+Les terminaux appartenant à un projet SSH enregistré résolvent les hashes via la connexion de ce projet. Le cache sépare la connexion et le dossier distant des chemins locaux. La sélection d’un commit hors liste reste présente après réception du journal ; si sa position change, les deux interfaces le révèlent à nouveau. Un profil modifié ou supprimé ne peut pas réutiliser le lien de l’ancienne connexion. Les conversations natives SSH, les terminaux SSH sans projet distant, Live Share et le terminal flottant restent hors de cette livraison.
+
+La référence Vue déclenche la résolution au survol ou au clic. Rust interroge encore les références visibles en arrière-plan, avec quatre requêtes simultanées au maximum ; cet écart reste à fermer avant la certification P11-14.
+
+Validation du lot SSH : onze tests de liens, cinq régressions de l’historique et un test OpenSSH réel passent. Ce dernier utilise une clé d’hôte vérifiée et deux dépôts temporaires, résout un commit hors HEAD, puis relit ses fichiers et son patch. Le clic GPUI et la conservation de la sélection après arrivée du journal sont également testés.

@@ -1,6 +1,6 @@
 //! Commit references mapped to viewport cells, independently of ANSI styles.
 use super::host_viewport::Viewport;
-use std::{collections::BTreeMap, path::PathBuf};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Segment {
@@ -12,7 +12,7 @@ pub struct Segment {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Links {
-    pub root: Option<PathBuf>,
+    pub root: Option<crate::commit_links::Root>,
     pub hashes: BTreeMap<String, String>,
     pub segments: Vec<Segment>,
 }

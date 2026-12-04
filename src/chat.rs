@@ -30,7 +30,7 @@ pub struct NativeChatApprovalView {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NativeChatViewSnapshot {
-    pub commit_root: Option<PathBuf>,
+    pub commit_root: Option<crate::commit_links::Root>,
     pub commit_hashes: std::collections::BTreeMap<String, String>,
     pub provider: &'static str,
     pub cwd_display: String,
@@ -1194,7 +1194,7 @@ impl Chat {
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
-        commit_root: Option<&std::path::Path>,
+        commit_root: Option<&crate::commit_links::Root>,
         commits: &mut crate::commit_links::Cache,
     ) -> Option<crate::chat::citations::Target> {
         let mut clicked = None;
