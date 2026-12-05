@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 309/365 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 311/367 (84.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Compatibility history discards the obsolete sizing pass before showing resized cards. Only final-pass navigation results are dispatched. One-pass integrations retain a bounded next-frame fallback.
+File Timeline uses independent row-anchored hover controllers in GPUI and Compatibility. Project/file/revision identity invalidates delayed or visible cards and guards native card actions. Entry, leave grace and quick reentry follow the reference timings.
 
-12 hover tests pass, including right-to-left growth near the bottom edge, viewport clamping, single action dispatch, one stable pass and first-presented-frame application metadata update. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
+20 Timeline tests and 14 hover tests pass, including real native copy/open controls, 8 px row anchoring, delayed opening and stale identity rejection. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting tests pass. The two suites overlap in four tests (30 distinct tests). No new static capture is claimed for this behavioral batch.
 
 ## Travail ouvert
 

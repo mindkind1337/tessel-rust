@@ -13,6 +13,8 @@ struct Binding {
 }
 #[derive(Default)]
 pub(crate) struct Input {
+    pub(super) timeline_hover: std::cell::RefCell<Option<Entity<super::commit_hover::Hover>>>,
+    pub(super) timeline_hover_scope: std::cell::RefCell<Option<crate::file_timeline::Scope>>,
     pub(super) header_hovered: bool,
     binding: Option<Binding>,
     pub outline_focus: std::cell::OnceCell<gpui::FocusHandle>,

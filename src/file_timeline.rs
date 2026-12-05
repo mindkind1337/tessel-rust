@@ -248,6 +248,7 @@ impl History {
 
 #[derive(Default)]
 pub struct State {
+    pub ui: UiState,
     pub pin: Option<PinnedFile>,
     sources: Sources,
     pub filters_open: bool,
@@ -263,6 +264,9 @@ pub struct State {
     pending: Option<(u64, mpsc::Receiver<Result<History, String>>)>,
 }
 impl State {
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
     pub fn select(&mut self, file: Option<PathBuf>, sources: Sources, height: u16) {
         self.page_size = (usize::from(height.clamp(44, 2000)) / 22 - 1).max(20);
         if self.file != file || self.sources != sources {
@@ -374,8 +378,34 @@ pub enum Action {
     OpenMail(String),
 }
 
+#[derive(Default)]
+pub struct UiState {
+    hover: crate::side_panels_ui::history_hover::State,
+    scope: Option<Scope>,
+}
+impl UiState {
+    pub fn reset(&mut self) {
+        self.hover.reset();
+        self.scope = None;
+    }
+    fn sync(&mut self, scope: Option<Scope>) {
+        if self.scope != scope {
+            self.hover.reset();
+            self.scope = scope;
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Scope {
+    pub project: Option<u64>,
+    pub file: PathBuf,
+    pub revision: u64,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
+    pub scope: Option<Scope>,
     pub loading: bool,
     pub shown: bool,
     pub filters_open: bool,
@@ -1113,7 +1143,13 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
     action
 }
 
-pub fn compat(ui: &mut eframe::egui::Ui, snap: &Snapshot, fr: bool) -> Option<Action> {
+pub fn compat(
+    ui: &mut eframe::egui::Ui,
+    snap: &Snapshot,
+    fr: bool,
+    state: &mut UiState,
+) -> Option<Action> {
+    state.sync(snap.scope.clone());
     let mut action = None;
     if ui
         .selectable_label(snap.shown, if fr { "Chronologie" } else { "Timeline" })
@@ -1163,39 +1199,37 @@ pub fn compat(ui: &mut eframe::egui::Ui, snap: &Snapshot, fr: bool) -> Option<Ac
         ui.label(status);
     }
     if let (Some(file), Some(Ok(history))) = (&snap.file, &snap.data) {
+        let mut candidate = None;
+        let mut anchor = None;
         eframe::egui::ScrollArea::vertical()
             .id_salt("timeline")
             .max_height(160.)
             .show(ui, |ui| {
                 for row in history.rows(chrono::Utc::now().timestamp(), fr) {
-                    let r = ui
-                        .horizontal(|ui| {
-                            let mut response = ui.selectable_label(false, row.label);
-                            if let Some(c) = row.commit {
-                                response |= ui.selectable_label(false, &c.author);
-                            }
-                            if let Some(age) = &row.age {
-                                response |= ui.selectable_label(false, age.as_str());
-                            }
-                            response
-                        })
-                        .inner;
-                    let r = r.on_hover_ui(|ui| {
-                        if let Some(details) = history.details(
-                            row.key().as_deref(),
-                            fr,
-                            chrono::Utc::now().timestamp(),
-                        ) && let Some(hovered) = details_ui(ui, details, fr)
-                        {
-                            action = Some(match hovered {
-                                DetailsAction::OpenCommit(hash) => {
-                                    Action::Open(file.clone(), Some(hash), false)
-                                }
-                                DetailsAction::Route(action) => action,
-                            });
+                    let key = row.key().unwrap_or_else(|| "working".into());
+                    let rendered = ui.horizontal(|ui| {
+                        let mut response = ui.selectable_label(false, row.label);
+                        if let Some(c) = row.commit {
+                            response |= ui.selectable_label(false, &c.author);
                         }
+                        if let Some(age) = &row.age {
+                            response |= ui.selectable_label(false, age.as_str());
+                        }
+                        response
                     });
+                    let r = rendered.inner.union(ui.interact(
+                        rendered.response.rect,
+                        ui.make_persistent_id(("timeline-row", &key)),
+                        eframe::egui::Sense::click(),
+                    ));
+                    if r.contains_pointer() {
+                        candidate = Some((key.clone(), rendered.response.rect));
+                    }
+                    if state.hover.key() == Some(key.as_str()) {
+                        anchor = Some(rendered.response.rect);
+                    }
                     if r.clicked() {
+                        state.hover.dismiss(ui.input(|i| i.time));
                         action = Some(Action::Open(file.clone(), row.key(), r.double_clicked()));
                     }
                 }
@@ -1210,6 +1244,23 @@ pub fn compat(ui: &mut eframe::egui::Ui, snap: &Snapshot, fr: bool) -> Option<Ac
                     action = Some(Action::Refresh(file.clone(), true));
                 }
             });
+        if let Some(Some(hovered)) = state.hover.show(ui, candidate, anchor, |ui, key| {
+            history
+                .details(
+                    (key != "working").then_some(key),
+                    fr,
+                    chrono::Utc::now().timestamp(),
+                )
+                .and_then(|details| details_ui(ui, details, fr))
+        }) {
+            action = Some(match hovered {
+                DetailsAction::OpenCommit(hash) => Action::Open(file.clone(), Some(hash), false),
+                DetailsAction::Route(action) => action,
+            });
+            state.hover.dismiss(ui.input(|i| i.time));
+        }
+    } else {
+        state.hover.reset();
     }
     action
 }
@@ -1217,6 +1268,85 @@ pub fn compat(ui: &mut eframe::egui::Ui, snap: &Snapshot, fr: bool) -> Option<Ac
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn file_timeline_compat_hover_defers_anchors_and_invalidates_scope() {
+        use eframe::egui::{self, Pos2, Rect};
+        fn find(shape: &egui::Shape, text: &str) -> Option<Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == text => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| find(s, text)),
+                _ => None,
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("file.txt");
+        let mut snap = Snapshot {
+            shown: true,
+            file: Some(file.clone()),
+            scope: Some(Scope {
+                project: Some(1),
+                file,
+                revision: 1,
+            }),
+            data: Some(Ok(Arc::new(History {
+                dirty: true,
+                ..Default::default()
+            }))),
+            ..Default::default()
+        };
+        let ctx = egui::Context::default();
+        let mut state = UiState::default();
+        let render = |state: &mut UiState, snap: &Snapshot, time, pointer| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900., 600.))),
+                    time: Some(time),
+                    events: vec![egui::Event::PointerMoved(pointer)],
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::SidePanel::right("files")
+                        .exact_width(300.)
+                        .show(ctx, |ui| {
+                            compat(ui, snap, false, state);
+                        });
+                },
+            )
+        };
+        render(&mut state, &snap, 0., Pos2::ZERO);
+        let output = render(&mut state, &snap, 0.1, Pos2::ZERO);
+        let row = output
+            .shapes
+            .iter()
+            .find_map(|s| find(&s.shape, "Uncommitted Changes"))
+            .unwrap();
+        render(&mut state, &snap, 1., row);
+        render(&mut state, &snap, 1.25, row);
+        assert!(state.hover.key().is_none());
+        render(&mut state, &snap, 1.51, row);
+        let (anchor, card) = state.hover.geometry().unwrap();
+        assert!((anchor.left() - card.right() - 8.).abs() < 1.);
+        render(&mut state, &snap, 1.6, card.center());
+        render(&mut state, &snap, 2., card.center());
+        assert_eq!(state.hover.key(), Some("working"));
+        snap.scope.as_mut().unwrap().revision += 1;
+        render(&mut state, &snap, 2.1, card.center());
+        assert!(
+            state.hover.key().is_none(),
+            "refresh invalidates visible card"
+        );
+        render(&mut state, &snap, 3., row);
+        snap.scope.as_mut().unwrap().project = Some(2);
+        render(&mut state, &snap, 3.4, row);
+        render(&mut state, &snap, 3.6, row);
+        assert!(
+            state.hover.key().is_none(),
+            "old project timer must not finish in the new scope"
+        );
+    }
+
     #[test]
     fn file_timeline_inline_message_routes_links_and_preserves_code_and_punctuation() {
         let parts = inline_parts(

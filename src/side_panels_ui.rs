@@ -75,7 +75,7 @@ pub enum SidePanelsAction {
 }
 
 #[path = "compat_history_hover.rs"]
-mod history_hover;
+pub(crate) mod history_hover;
 
 #[derive(Default)]
 pub struct SidePanelsUiState {

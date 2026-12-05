@@ -2535,6 +2535,14 @@ impl Tessel {
             self.state.editor_prefs.explorer_timeline_height,
         );
         crate::file_timeline::Snapshot {
+            scope: file
+                .as_ref()
+                .filter(|_| shown)
+                .map(|file| crate::file_timeline::Scope {
+                    project: self.state.active_project,
+                    file: file.clone(),
+                    revision: self.timeline.revision(),
+                }),
             loading: self.timeline.loading(),
             sources,
             filters_open: self.timeline.filters_open,
@@ -6536,9 +6544,12 @@ impl Tessel {
         egui::TopBottomPanel::bottom("files-timeline-section")
             .resizable(false)
             .show_inside(ui, |ui| {
-                if let Some(action) =
-                    crate::file_timeline::compat(ui, &timeline, crate::i18n::is_french())
-                {
+                if let Some(action) = crate::file_timeline::compat(
+                    ui,
+                    &timeline,
+                    crate::i18n::is_french(),
+                    &mut self.timeline.ui,
+                ) {
                     if let crate::file_timeline::Action::OpenWeb(url) = action {
                         self.open_web_link(ui.ctx(), url);
                     } else {
@@ -16332,6 +16343,14 @@ impl eframe::App for Tessel {
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if !self.state.panels.right_open
+            || self.state.panels.right_tab != workspace::SideTab::Files
+            || !self.state.editor_prefs.timeline_shown
+            || self.gpui_has_open_modal()
+        {
+            self.timeline.ui.reset();
+        }
+
         if !self.state.panels.right_open
             || self.state.panels.right_tab != workspace::SideTab::Changes
             || self.gpui_has_open_modal()

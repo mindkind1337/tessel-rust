@@ -1741,6 +1741,22 @@ impl Render for TesselGpuiRoot {
         let mut snapshot = self.app.gpui_snapshot(grid_w, grid_h, SPLIT_DIVIDER_PX);
         snapshot.side_panels.history_body_height =
             snapshot.side_panels.history_height.visible(viewport_h);
+        if let Some(hover) = self.explorer_input.timeline_hover.borrow().as_ref() {
+            let scope = snapshot
+                .side_panels
+                .timeline
+                .scope
+                .as_ref()
+                .filter(|scope| self.app.gpui_timeline_current(scope))
+                .cloned();
+            if *self.explorer_input.timeline_hover_scope.borrow() != scope {
+                hover.update(cx, |state, cx| state.sync(None, cx));
+                *self.explorer_input.timeline_hover_scope.borrow_mut() = scope.clone();
+            }
+            hover.update(cx, |state, cx| {
+                state.sync(scope.as_ref().map(|s| s.revision), cx)
+            });
+        }
         if let Some(hover) = self.scm_input.history_hover.borrow().as_ref() {
             let scope = (snapshot.side_panels.commits_open
                 && self

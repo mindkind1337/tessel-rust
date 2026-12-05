@@ -1469,7 +1469,14 @@ fn render_explorer_tab(
                 }),
         )
         .child(outline)
-        .child(render_timeline(sp, explorer_height, french, tokens, cx))
+        .child(render_timeline(
+            sp,
+            explorer_input,
+            explorer_height,
+            french,
+            tokens,
+            cx,
+        ))
         .into_any_element()
 }
 
@@ -4044,6 +4051,7 @@ fn chip_element(
 
 fn render_timeline(
     sp: &GpuiSidePanelsSnapshot,
+    input: &super::explorer_input::Input,
     room: std::rc::Rc<std::cell::Cell<f32>>,
     fr: bool,
     tokens: &GpuiThemeTokens,
@@ -4051,6 +4059,16 @@ fn render_timeline(
 ) -> AnyElement {
     use crate::file_timeline::Action;
     let snap = &sp.timeline;
+    let hover = input
+        .timeline_hover
+        .borrow_mut()
+        .get_or_insert_with(|| {
+            cx.new(|_| {
+                super::commit_hover::Hover::new(snap.scope.as_ref().map_or(0, |s| s.revision))
+            })
+        })
+        .clone();
+    *input.timeline_hover_scope.borrow_mut() = snap.scope.clone();
     let fill = !sp.folder_shown;
     let mut section = div()
         .flex()
@@ -4159,7 +4177,7 @@ fn render_timeline(
     if let Some(status) = snap.status(fr) {
         section = section.child(render_empty_note(&status, tokens));
     }
-    if let (Some(file), Some(Ok(history))) = (&snap.file, &snap.data) {
+    if let (Some(file), Some(Ok(history)), Some(scope)) = (&snap.file, &snap.data, &snap.scope) {
         let mut list = div()
             .id("timeline-entries")
             .flex_1()
@@ -4176,55 +4194,83 @@ fn render_timeline(
             let hover_key = commit.clone();
             let hover_history = history.clone();
             let owner = cx.weak_entity();
-            let hover_path = file.clone();
             let theme = *tokens;
             let key = format!("timeline-{}", commit.as_deref().unwrap_or("working"));
             let path = file.clone();
+            let hover_scope = scope.clone();
+            let click_scope = scope.clone();
+            let anchor = hover.update(cx, |state, _| state.anchor(key.clone()));
+            let measured = anchor.clone();
+            let enter_hover = hover.clone();
+            let click_hover = hover.clone();
+            let row_key = key.clone();
+            let factory: super::commit_hover::Factory = std::rc::Rc::new(move |cx| {
+                if !owner
+                    .update(cx, |root, _| root.app.gpui_timeline_current(&hover_scope))
+                    .ok()?
+                {
+                    return None;
+                }
+                Some(
+                    cx.new(|cx| {
+                        let details = hover_history.details(
+                            hover_key.as_deref(),
+                            fr,
+                            chrono::Utc::now().timestamp(),
+                        );
+                        if let Some(rx) = details.as_ref().and_then(|d| d.stats.clone())
+                            && rx.borrow().is_none()
+                        {
+                            cx.spawn(async move |this, cx| {
+                                loop {
+                                    cx.background_executor()
+                                        .timer(std::time::Duration::from_millis(80))
+                                        .await;
+                                    let pending = rx.has_changed().is_ok() && rx.borrow().is_none();
+                                    let alive = this.update(cx, |_, cx| {
+                                        if !pending {
+                                            cx.notify();
+                                        }
+                                    });
+                                    if !pending || alive.is_err() {
+                                        break;
+                                    }
+                                }
+                            })
+                            .detach();
+                        }
+                        TimelineTooltip {
+                            owner: owner.clone(),
+                            target: TimelineTooltipTarget::File(hover_scope.clone()),
+                            details,
+                            status: None,
+                            subscription: None,
+                            fr,
+                            tokens: theme,
+                        }
+                    })
+                    .into(),
+                )
+            });
+
             list = list.child(
                 div()
                     .id(SharedString::from(key))
                     .debug_selector(move || format!("timeline-entry-{index}"))
-                    .hoverable_tooltip(move |_, cx| {
-                        cx.new(|cx| {
-                            let details = hover_history.details(
-                                hover_key.as_deref(),
-                                fr,
-                                chrono::Utc::now().timestamp(),
-                            );
-                            if let Some(rx) = details.as_ref().and_then(|d| d.stats.clone())
-                                && rx.borrow().is_none()
-                            {
-                                cx.spawn(async move |this, cx| {
-                                    loop {
-                                        cx.background_executor()
-                                            .timer(std::time::Duration::from_millis(80))
-                                            .await;
-                                        let pending =
-                                            rx.has_changed().is_ok() && rx.borrow().is_none();
-                                        let alive = this.update(cx, |_, cx| {
-                                            if !pending {
-                                                cx.notify();
-                                            }
-                                        });
-                                        if !pending || alive.is_err() {
-                                            break;
-                                        }
-                                    }
-                                })
-                                .detach();
+                    .on_hover(move |inside, _, cx| {
+                        enter_hover.update(cx, |state, cx| {
+                            if *inside {
+                                state.enter(row_key.clone(), anchor.clone(), factory.clone(), cx);
+                            } else {
+                                state.leave(cx);
                             }
-                            TimelineTooltip {
-                                owner: owner.clone(),
-                                target: TimelineTooltipTarget::File(hover_path.clone()),
-                                details,
-                                status: None,
-                                subscription: None,
-                                fr,
-                                tokens: theme,
-                            }
-                        })
-                        .into()
+                        });
                     })
+                    .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                        click_hover.update(cx, |state, cx| state.dismiss(cx));
+                    })
+                    .relative()
+                    .child(super::commit_hover::measure(measured))
                     .cursor_pointer()
                     .text_size(px(12.))
                     .flex()
@@ -4237,6 +4283,9 @@ fn render_timeline(
                     )
                     .children(row.age)
                     .on_click(cx.listener(move |root, event: &gpui::ClickEvent, _, cx| {
+                        if !root.app.gpui_timeline_current(&click_scope) {
+                            return;
+                        }
                         root.dispatch_action(
                             GpuiAction::Timeline(Action::Open(
                                 path.clone(),
@@ -4271,7 +4320,7 @@ fn render_timeline(
         }
         section = section.child(list);
     }
-    section.into_any_element()
+    section.child(hover).into_any_element()
 }
 
 fn render_empty_note(text: &str, tokens: &GpuiThemeTokens) -> AnyElement {
@@ -4289,20 +4338,20 @@ fn render_empty_note(text: &str, tokens: &GpuiThemeTokens) -> AnyElement {
 
 #[derive(Clone)]
 enum TimelineTooltipTarget {
-    File(std::path::PathBuf),
+    File(crate::file_timeline::Scope),
     History { generation: u64, hash: String },
 }
 impl TimelineTooltipTarget {
     fn current(&self, root: &mut TesselGpuiRoot) -> bool {
         match self {
-            Self::File(_) => true,
+            Self::File(scope) => root.app.gpui_timeline_current(scope),
             Self::History { generation, .. } => root.app.gpui_scm_navigation_current(*generation),
         }
     }
     fn open(&self, hash: &str) -> GpuiAction {
         match self {
-            Self::File(path) => GpuiAction::Timeline(crate::file_timeline::Action::Open(
-                path.clone(),
+            Self::File(scope) => GpuiAction::Timeline(crate::file_timeline::Action::Open(
+                scope.file.clone(),
                 Some(hash.into()),
                 false,
             )),
@@ -4605,9 +4654,15 @@ impl gpui::Render for TimelineTooltip {
                             if !scope.current(root) {
                                 return;
                             }
-                            if matches!(scope, TimelineTooltipTarget::History { .. })
-                                && let Some(hover) = root.scm_input.history_hover.borrow().as_ref()
-                            {
+                            let hover = match &scope {
+                                TimelineTooltipTarget::History { .. } => {
+                                    root.scm_input.history_hover.borrow().clone()
+                                }
+                                TimelineTooltipTarget::File(_) => {
+                                    root.explorer_input.timeline_hover.borrow().clone()
+                                }
+                            };
+                            if let Some(hover) = hover {
                                 hover.update(cx, |state, cx| state.dismiss(cx));
                             }
                             root.dispatch_action(open_action.clone(), cx)

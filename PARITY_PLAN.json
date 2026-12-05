@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "f8c64b1",
+  "last_verified_rust_commit": "42ca17f",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-132-651724",
-    "area": "Comparaison visuelle des survols Git",
-    "status": "Les cartes Compatibility recalculent leur position dans la meme image presentee lorsque les metadonnees changent leur taille. 12 tests passent, dont changement de cote, bornes de fenetre, action unique et absence de passe supplementaire au repos. Clippy strict valide."
+    "area": "Parité des cartes Git et Timeline",
+    "status": "Timeline native et Compatibility raccordées aux cartes ancrées. Les actions périmées sont refusées après changement de projet, fichier ou révision. 20 tests Timeline et 14 tests de survol passent; Clippy strict toutes cibles et fonctionnalités valide."
   },
   "reports": [
     {
@@ -952,6 +952,13 @@
       "completed": "Compatibility history discards the obsolete sizing pass before showing resized cards. Only final-pass navigation results are dispatched. One-pass integrations retain a bounded next-frame fallback.",
       "validation": "12 hover tests pass, including right-to-left growth near the bottom edge, viewport clamping, single action dispatch, one stable pass and first-presented-frame application metadata update. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
       "remaining": "Compatibility backdrop blur/inset highlight, detailed wrapping, runtime capture of command help and file Timeline placement remain open. No full Git or global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b696 (this publication)",
+      "completed": "File Timeline uses independent row-anchored hover controllers in GPUI and Compatibility. Project/file/revision identity invalidates delayed or visible cards and guards native card actions. Entry, leave grace and quick reentry follow the reference timings.",
+      "validation": "20 Timeline tests and 14 hover tests pass, including real native copy/open controls, 8 px row anchoring, delayed opening and stale identity rejection. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting tests pass. The two suites overlap in four tests (30 distinct tests). No new static capture is claimed for this behavioral batch.",
+      "remaining": "Full visual comparison, Compatibility backdrop blur/inset highlight, detailed wrapping and command-help runtime capture remain open. No full Git or global parity claim."
     }
   ],
   "domains": [

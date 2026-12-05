@@ -4295,6 +4295,13 @@ impl Tessel {
         self.side_panels_ui.commit_infos.get(hash)
     }
 
+    pub(crate) fn gpui_timeline_current(&mut self, scope: &crate::file_timeline::Scope) -> bool {
+        self.state.panels.right_open
+            && self.state.panels.right_tab == SideTab::Files
+            && !self.gpui_has_open_modal()
+            && self.timeline_snapshot(true).scope.as_ref() == Some(scope)
+    }
+
     pub(crate) fn gpui_scm_navigation_current(&mut self, generation: u64) -> bool {
         self.sync_git_project();
         self.state.panels.right_open
@@ -12883,6 +12890,43 @@ mod panel_snapshot_tests {
         assert!(app.timeline_snapshot(true).file.is_none());
         assert!(app.timeline.pin.is_none());
         assert_eq!(app.documents.len(), 1);
+    }
+
+    #[test]
+    fn file_timeline_hover_scope_rejects_refresh_hidden_and_replaced_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let first = root.join("one.txt");
+        let second = root.join("two.txt");
+        std::fs::write(&first, "one").unwrap();
+        std::fs::write(&second, "two").unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        app.apply_gpui_action(GpuiAction::AddProjectPath(root));
+        app.apply_gpui_action(GpuiAction::OpenDocumentPath(first));
+        app.state.panels.right_open = true;
+        app.state.panels.right_tab = SideTab::Files;
+        app.state.editor_prefs.timeline_shown = true;
+        let old = app.timeline_snapshot(true).scope.unwrap();
+        assert!(app.gpui_timeline_current(&old));
+        app.timeline.refresh(false);
+        assert!(!app.gpui_timeline_current(&old));
+        let current = app.timeline_snapshot(true).scope.unwrap();
+        assert!(app.gpui_timeline_current(&current));
+        app.state.panels.right_open = false;
+        assert!(!app.gpui_timeline_current(&current));
+        app.state.panels.right_open = true;
+        app.state.panels.right_tab = SideTab::Changes;
+        assert!(!app.gpui_timeline_current(&current));
+        app.state.panels.right_tab = SideTab::Files;
+        app.state.editor_prefs.timeline_shown = false;
+        assert!(!app.gpui_timeline_current(&current));
+        app.state.editor_prefs.timeline_shown = true;
+        app.apply_gpui_action(GpuiAction::OpenDocumentPath(second));
+        assert!(!app.gpui_timeline_current(&current));
+        let mut replaced_project = app.timeline_snapshot(true).scope.unwrap();
+        replaced_project.project = Some(u64::MAX);
+        assert!(!app.gpui_timeline_current(&replaced_project));
     }
 
     #[test]

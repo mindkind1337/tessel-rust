@@ -839,13 +839,33 @@ mod tests {
                 visual.simulate_mouse_move(position, None, Default::default());
                 cx.run_until_parked();
                 cx.executor()
-                    .advance_clock(std::time::Duration::from_millis(550));
+                    .advance_clock(std::time::Duration::from_millis(250));
+                cx.run_until_parked();
+                cx.refresh().unwrap();
+                assert!(
+                    gpui::VisualTestContext::from_window(view.into(), cx)
+                        .debug_bounds("timeline-hover")
+                        .is_none(),
+                    "brief Timeline passes must not open a card"
+                );
+                cx.executor()
+                    .advance_clock(std::time::Duration::from_millis(300));
                 cx.run_until_parked();
                 cx.refresh().unwrap();
                 let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
                 assert!(
                     visual.debug_bounds("timeline-hover").is_some(),
                     "commit tooltip missing"
+                );
+                let card = visual.debug_bounds("timeline-hover").unwrap();
+                let gap = if card.left() >= bounds.right() {
+                    card.left() - bounds.right()
+                } else {
+                    bounds.left() - card.right()
+                };
+                assert!(
+                    (f32::from(gap) - 8.).abs() < 1.,
+                    "Timeline card must anchor to the entire row"
                 );
                 loop {
                     cx.executor()
