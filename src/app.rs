@@ -18651,9 +18651,7 @@ mod tests {
         let (labels, _) = frame(&mut app, vec![]);
         let copy = labels
             .iter()
-            .find(|(text, _)| {
-                text.contains("Copy Commit Hash") || text.contains("Copier le hash du commit")
-            })
+            .find(|(text, _)| text == "\u{ebcc}")
             .unwrap()
             .1
             .center();

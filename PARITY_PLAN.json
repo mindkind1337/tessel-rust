@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "994d65e",
+  "last_verified_rust_commit": "ed9014b",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-132-651724",
     "area": "Comparaison visuelle des survols Git",
-    "status": "Captures synthetiques Vue, GPUI et Compatibility comparees. Fond, contraste, avatars et separateurs corriges ; 26 tests distincts et Clippy strict passent. Icones, espacement exact, ombre/flou et redimensionnement restent ouverts."
+    "status": "Commandes de survol Git portees vers les glyphes Codicon dans les deux moteurs. Les tests de copie sur le bouton reel passent. Espacement exact, ombre/flou, aides de survol natives et redimensionnement restent ouverts."
   },
   "reports": [
     {
@@ -931,6 +931,13 @@
       "completed": "Shared synthetic Vue/Rust hover capture data and hidden-window Rust pointer capture with geometry reports. Refined card background, contrast, 20 px avatars, separators and comma-separated change totals in both renderers.",
       "validation": "26 distinct tests pass: 11 hover tests and 17 Timeline tests, with two repeated cases. Strict all-target/all-feature Clippy passes. Rebuilt GPUI and Compatibility captures inspected: 8 px row gap preserved, card dimensions 404 x 193.5 and 500 x 165 logical pixels. Formatting, diff and three report tests pass.",
       "remaining": "Command icons, exact spacing/wrapping, shadow/blur, dynamic resize and file Timeline placement remain open. The reference explicitly hides the pointer triangle. No full Git or global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b693 (this publication)",
+      "completed": "History, commit, copy and GitHub Codicons in both card renderers. Icon-only copy retains an accessible name; Compatibility lazily installs its icon family without replacing other fonts.",
+      "validation": "26 distinct tests pass: 11 hover tests and 17 Timeline regressions, with two repeated cases. Strict all-target/all-feature Clippy, final binary build, formatting and report checks pass. Both rebuilt renderer captures inspected; glyphs render correctly without missing-font boxes.",
+      "remaining": "Exact spacing/wrapping, native command hover help, shadow/blur, dynamic resize and file Timeline placement remain open. No complete Git or global parity claim."
     }
   ],
   "domains": [

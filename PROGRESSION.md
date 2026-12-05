@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl√
 
 ## Derni√®re livraison
 
-Shared synthetic Vue/Rust hover capture data and hidden-window Rust pointer capture with geometry reports. Refined card background, contrast, 20 px avatars, separators and comma-separated change totals in both renderers.
+History, commit, copy and GitHub Codicons in both card renderers. Icon-only copy retains an accessible name; Compatibility lazily installs its icon family without replacing other fonts.
 
-26 distinct tests pass: 11 hover tests and 17 Timeline tests, with two repeated cases. Strict all-target/all-feature Clippy passes. Rebuilt GPUI and Compatibility captures inspected: 8 px row gap preserved, card dimensions 404 x 193.5 and 500 x 165 logical pixels. Formatting, diff and three report tests pass.
+26 distinct tests pass: 11 hover tests and 17 Timeline regressions, with two repeated cases. Strict all-target/all-feature Clippy, final binary build, formatting and report checks pass. Both rebuilt renderer captures inspected; glyphs render correctly without missing-font boxes.
 
 ## Travail ouvert
 

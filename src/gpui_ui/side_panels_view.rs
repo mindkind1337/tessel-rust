@@ -4361,6 +4361,14 @@ impl gpui::Render for TimelineTooltip {
                 }),
             };
         }
+        let icon = |glyph: char| {
+            div()
+                .flex_shrink_0()
+                .font_family("codicon")
+                .text_size(px(14.))
+                .line_height(px(18.75))
+                .child(glyph.to_string())
+        };
         let mut panel = div()
             .debug_selector(|| "timeline-hover".into())
             .flex()
@@ -4434,7 +4442,13 @@ impl gpui::Render for TimelineTooltip {
                     head.child(name)
                 };
             }
-            panel = panel.child(head.child(d.heading.clone()));
+            if d.heading.starts_with(", ") {
+                head = head.child(",");
+            }
+            panel = panel.child(
+                head.child(icon('\u{ea82}').text_color(self.tokens.text_dim))
+                    .child(d.heading.trim_start_matches(", ").to_owned()),
+            );
             for (index, (bullet, line)) in crate::file_timeline::message_lines(&d.text).enumerate()
             {
                 let mut label = String::new();
@@ -4543,7 +4557,9 @@ impl gpui::Render for TimelineTooltip {
                             }
                         });
                     }))
-                    .child(crate::file_timeline::copy_hash_label(self.fr));
+                    .role(gpui::Role::Button)
+                    .aria_label(crate::file_timeline::copy_hash_label(self.fr))
+                    .child(icon('\u{ebcc}'));
                 let owner = self.owner.clone();
                 let scope = self.target.clone();
                 let open_action = self.target.open(hash);
@@ -4566,37 +4582,47 @@ impl gpui::Render for TimelineTooltip {
                             root.dispatch_action(open_action.clone(), cx)
                         });
                     }))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(icon('\u{eafc}'))
                     .child(hash[..7].to_owned());
                 let mut commands = div().flex().flex_wrap().gap_1().child(open).child(action);
                 if let Some(url) = d.github_url() {
                     let owner = self.owner.clone();
                     let scope = self.target.clone();
-                    commands = commands.child(
-                        div()
-                            .id("timeline-open-github")
-                            .debug_selector(|| "timeline-open-github".into())
-                            .cursor_pointer()
-                            .text_color(self.tokens.accent)
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.stop_propagation();
-                                let _ = owner.update(cx, |root, cx| {
-                                    if !scope.current(root) {
-                                        return;
-                                    }
-                                    root.dispatch_action(
-                                        GpuiAction::Timeline(
-                                            crate::file_timeline::Action::OpenWeb(url.clone()),
-                                        ),
-                                        cx,
-                                    )
-                                });
-                            }))
-                            .child(if self.fr {
-                                "Ouvrir sur GitHub"
-                            } else {
-                                "Open on GitHub"
-                            }),
-                    );
+                    commands = commands
+                        .child(div().mx(px(8.)).text_color(self.tokens.text_dim).child("|"))
+                        .child(
+                            div()
+                                .id("timeline-open-github")
+                                .debug_selector(|| "timeline-open-github".into())
+                                .cursor_pointer()
+                                .text_color(self.tokens.accent)
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = owner.update(cx, |root, cx| {
+                                        if !scope.current(root) {
+                                            return;
+                                        }
+                                        root.dispatch_action(
+                                            GpuiAction::Timeline(
+                                                crate::file_timeline::Action::OpenWeb(url.clone()),
+                                            ),
+                                            cx,
+                                        )
+                                    });
+                                }))
+                                .flex()
+                                .items_center()
+                                .gap(px(4.))
+                                .child(icon('\u{ea84}'))
+                                .child(if self.fr {
+                                    "Ouvrir sur GitHub"
+                                } else {
+                                    "Open on GitHub"
+                                }),
+                        );
                 }
                 panel = panel.child(separator()).child(commands);
             }

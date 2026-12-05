@@ -891,6 +891,48 @@ pub enum DetailsAction {
     Route(Action),
 }
 pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Option<DetailsAction> {
+    use eframe::egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
+    use eframe::egui::{FontData, FontFamily, FontId};
+    let family = FontFamily::Name("tessel-codicon".into());
+    let icons_ready = ui.fonts(|f| f.definitions().families.contains_key(&family));
+    if !icons_ready {
+        ui.ctx().add_font(FontInsert::new(
+            "tessel-codicon",
+            FontData::from_static(include_bytes!("../resources/codicons/codicon.ttf")),
+            vec![InsertFontFamily {
+                family: family.clone(),
+                priority: FontPriority::Highest,
+            }],
+        ));
+        ui.ctx().request_repaint();
+    }
+    let icon = |ui: &mut eframe::egui::Ui, glyph: char, label: Option<&str>, color| {
+        use eframe::egui::{Align2, Sense, WidgetInfo, WidgetType, vec2};
+        let (rect, response) = ui.allocate_exact_size(
+            vec2(14., 18.75),
+            if label.is_some() {
+                Sense::click()
+            } else {
+                Sense::hover()
+            },
+        );
+        if icons_ready {
+            ui.painter().text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                glyph,
+                FontId::new(14., family.clone()),
+                color,
+            );
+        }
+        if let Some(label) = label {
+            response
+                .widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), label));
+            response.on_hover_text(label)
+        } else {
+            response
+        }
+    };
     let mut action = None;
     ui.set_max_width(474.);
     let pal = crate::theme::active(ui.ctx()).spec().ui;
@@ -932,7 +974,11 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
                 ui.strong(author);
             }
         }
-        ui.label(details.heading);
+        if details.heading.starts_with(", ") {
+            ui.label(",");
+        }
+        icon(ui, '\u{ea82}', None, pal.text_dim);
+        ui.label(details.heading.trim_start_matches(", "));
     });
     for (bullet, line) in message_lines(&details.text) {
         ui.horizontal_wrapped(|ui| {
@@ -984,6 +1030,20 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
     if let Some(hash) = details.hash {
         ui.separator();
         ui.horizontal_wrapped(|ui| {
+            if icon(
+                ui,
+                '\u{eafc}',
+                Some(if fr {
+                    "Ouvrir le commit"
+                } else {
+                    "Open Commit"
+                }),
+                pal.accent,
+            )
+            .clicked()
+            {
+                action = Some(DetailsAction::OpenCommit(hash.clone()));
+            }
             if ui
                 .link(&hash[..7])
                 .on_hover_text(if fr {
@@ -995,8 +1055,29 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
             {
                 action = Some(DetailsAction::OpenCommit(hash.clone()));
             }
-            if ui.small_button(copy_hash_label(fr)).clicked() {
+            if icon(ui, '\u{ebcc}', Some(copy_hash_label(fr)), pal.accent).clicked() {
                 ui.ctx().copy_text(hash);
+            }
+            if github.is_some() {
+                ui.add_space(4.);
+                ui.colored_label(pal.text_dim, "|");
+                ui.add_space(4.);
+                if icon(
+                    ui,
+                    '\u{ea84}',
+                    Some(if fr {
+                        "Ouvrir sur GitHub"
+                    } else {
+                        "Open on GitHub"
+                    }),
+                    pal.accent,
+                )
+                .clicked()
+                {
+                    action = Some(DetailsAction::Route(Action::OpenWeb(
+                        github.clone().unwrap(),
+                    )));
+                }
             }
             if let Some(url) = github
                 && ui
