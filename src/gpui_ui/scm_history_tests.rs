@@ -492,7 +492,27 @@ fn history_hover_updates_in_place_copies_hash_and_opens_commit(test: &mut gpui::
     visual.simulate_mouse_move(position, None, Default::default());
     cx.run_until_parked();
     cx.executor()
-        .advance_clock(std::time::Duration::from_millis(550));
+        .advance_clock(std::time::Duration::from_millis(250));
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("timeline-hover")
+            .is_none()
+    );
+    view.update(cx, |root, _, _| {
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .commit_infos
+                .is_empty(),
+            "passing over a commit must not start a metadata request"
+        );
+    })
+    .unwrap();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
     cx.run_until_parked();
     cx.refresh().unwrap();
     assert!(

@@ -2630,7 +2630,6 @@ fn render_scm_commits_dock(
         };
 
         let row_id = format!("scm-history-commit-{hash}");
-        let hover_hash = hash.clone();
         let tooltip_hash = hash.clone();
         let tooltip_owner = cx.entity().downgrade();
         let generation = sp.scm_generation;
@@ -2655,17 +2654,19 @@ fn render_scm_commits_dock(
                 .when(sp.commits.selected.as_ref() == Some(&hash), |row| {
                     row.bg(tokens.accent_soft)
                 })
-                .on_hover(cx.listener(move |root, hovered, _, cx| {
-                    if *hovered {
-                        root.dispatch_action(
-                            GpuiAction::SidePanels(SidePanelsAction::LoadCommitInfo(
-                                hover_hash.clone(),
-                            )),
-                            cx,
-                        );
-                    }
-                }))
                 .hoverable_tooltip(move |_, cx| {
+                    if let Some(owner) = tooltip_owner.upgrade() {
+                        owner.update(cx, |root, cx| {
+                            if root.app.gpui_scm_navigation_current(generation) {
+                                root.dispatch_action(
+                                    GpuiAction::SidePanels(SidePanelsAction::LoadCommitInfo(
+                                        tooltip_hash.clone(),
+                                    )),
+                                    cx,
+                                );
+                            }
+                        });
+                    }
                     cx.new(|cx| {
                         let subscription = tooltip_owner
                             .upgrade()
@@ -4338,12 +4339,14 @@ impl gpui::Render for TimelineTooltip {
             .flex()
             .flex_col()
             .gap_1()
-            .max_w(px(480.))
-            .p(px(8.))
-            .rounded(px(5.))
+            .max_w(px(500.))
+            .px(px(12.))
+            .py(px(10.))
+            .rounded(px(6.))
             .bg(self.tokens.surface_3)
             .text_color(self.tokens.text)
-            .text_size(px(12.))
+            .text_size(px(12.5))
+            .line_height(px(18.75))
             .whitespace_normal();
         if let Some(status) = self.status {
             panel = panel.child(status);

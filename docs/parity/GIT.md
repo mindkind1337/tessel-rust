@@ -362,3 +362,16 @@ Compatibility history now renders the shared file Timeline details card instead 
 The full-panel test passes. It drives the actual Changes panel, first with pending metadata, then a completed card at the same pointer position, and activates its real copy/open controls. Exact reference hover timing, placement and matched screenshots remain open; both interactive implementations alone do not certify full Git parity.
 
 31 focused tests pass: the new Compatibility hover test, 17 Timeline regressions, native hover, full-panel dock visibility and 11 history integration cases. An equivalent nested-if cleanup followed the functional run. Formatting, diff checks and three report-accounting tests pass; strict all-target/all-feature Clippy passes.
+
+
+### Native hover activation and reference measurements (b689)
+
+Native history now starts its scoped metadata request when the hover actually opens, after the framework's 500 ms show delay. Brief pointer passes no longer enqueue Git/SSH metadata reads. The request still rechecks the originating SCM generation before dispatch. Native Timeline/history cards use a 500 px maximum width, 12/10 px horizontal/vertical padding, 6 px corners and 12.5/18.75 px font/line height, taken from the pinned Vue stylesheet.
+
+The isolated reference capture accepts `--hover`, renders the unmodified Vue component in a 1280 × 800 viewport with a right-hand 330 px panel, and records `hover-report.json` and `vue-hover.png`. The synthetic fixture timestamp is converted from Rust seconds to Vue milliseconds. The harness waits for the entry animation before measuring geometry; it checks delayed appearance, persistence over the card, leave grace, hiding and quick reentry. It uses dispatched DOM enter/leave events, not an OS pointer, and no personal profile or external network.
+
+Reference run `C:/Tessel-startup-qa/history-captures/history-vue-r7H06I` passed all five lifecycle observations and left-of-row placement (8 px gap, within the reference's integer offsetWidth rounding). The report measured the card at x=538, y=24 for a row starting at x=950, y=28; width 403.65625 px, height 188.125 px. The ordinary three-row capture also passed in `history-vue-H74dkI`.
+
+Remaining: GPUI's standard tooltip still follows the pointer and uses a 500 ms hide delay; Vue anchors beside the row and uses 150 ms hide plus a 200 ms quick-reentry window. Compatibility timing/placement, borders/shadow/background, selectable text, and matched Rust hover captures remain unverified or different. This batch does not close full hover parity.
+
+Validation: 18 focused tests pass (native delayed metadata/live update/copy/open and all 17 Timeline regressions). Strict all-target/all-feature Clippy passes; formatting and report checks pass.

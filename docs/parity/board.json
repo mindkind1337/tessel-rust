@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
     "To do": 7,
-    "Doing": 30,
+    "Doing": 31,
     "Review": 17,
-    "Done": 303
+    "Done": 304
   },
   "open": [
     {
@@ -192,6 +192,11 @@
       "state": "Doing",
       "id": "task-125-728076",
       "title": "Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-132-651724",
+      "title": "Comparer et aligner le placement et la temporisation des survols Git avec la référence Vue"
     },
     {
       "state": "Review",

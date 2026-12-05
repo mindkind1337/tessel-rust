@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 303/357 (84.9 %) |
+| Cartes clôturées dans le tableau de Hopper | 304/359 (84.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Compatibility history reuses the actual file Timeline details renderer, with shared author/date/message/statistics presentation and copy/open/GitHub controls. Pending metadata can update in the existing hover card.
+Native history requests commit metadata only when its hover opens; brief passes perform no metadata read. Native Timeline/history card width, padding, corners and typography match the reference values. The isolated Vue capture now measures hover placement and lifecycle using synthetic events and data.
 
-31 focused tests pass: full-panel Compatibility hover, all 17 Timeline cases, native history hover, full-panel dock visibility and 11 history integration cases. Formatting, diff checks and three report-accounting tests pass. An equivalent nested-if cleanup followed the functional run; strict all-target/all-feature Clippy passes.
+18 focused tests pass: native hover delayed loading/live update/copy/open and all 17 Timeline regressions. Both ordinary and hover Vue capture modes pass. Strict all-target/all-feature Clippy passes; formatting and report checks pass.
 
 ## Travail ouvert
 
-54 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+55 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -72,6 +72,7 @@ Compatibility history reuses the actual file Timeline details renderer, with sha
 | task-102-615960 | Aligner la section Git commitée sur Vue : arborescence/liste, filtre GPUI, navigation clavier et état vide après la fin de comparaison | En cours |
 | task-109-819103 | Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust | En cours |
 | task-125-728076 | Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue | En cours |
+| task-132-651724 | Comparer et aligner le placement et la temporisation des survols Git avec la référence Vue | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
