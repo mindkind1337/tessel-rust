@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 302/356 (84.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 303/357 (84.9 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Native history reuses the interactive Timeline hover renderer with live metadata updates, scoped copy/open actions, relative/local date formatting and sanitized GitHub links. Opening a history commit selects and expands it idempotently.
+Compatibility history reuses the actual file Timeline details renderer, with shared author/date/message/statistics presentation and copy/open/GitHub controls. Pending metadata can update in the existing hover card.
 
-25 focused tests pass: the new native history hover interaction, 17 Timeline regressions, six history worker tests and authenticated isolated SSH metadata/GitHub-origin validation. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.
+31 focused tests pass: full-panel Compatibility hover, all 17 Timeline cases, native history hover, full-panel dock visibility and 11 history integration cases. Formatting, diff checks and three report-accounting tests pass. An equivalent nested-if cleanup followed the functional run; strict all-target/all-feature Clippy passes.
 
 ## Travail ouvert
 

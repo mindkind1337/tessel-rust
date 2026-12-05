@@ -885,6 +885,113 @@ impl History {
             .collect()
     }
 }
+/// Shared interactive Compatibility card for file Timeline and project history.
+pub enum DetailsAction {
+    OpenCommit(String),
+    Route(Action),
+}
+pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Option<DetailsAction> {
+    let mut action = None;
+    ui.set_max_width(480.);
+    let github = details.github_url();
+    let repo = details.origin.get().and_then(Option::as_deref);
+    ui.horizontal(|ui| {
+        if let Some(icon) = details.avatar {
+            use eframe::egui::{Color32, Rect, Sense, vec2};
+            let (rect, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
+            ui.painter().rect_filled(rect, 0., Color32::from_gray(240));
+            for (i, _) in icon.cells.iter().enumerate().filter(|(_, on)| **on) {
+                let pos = rect.min + vec2(2. + (i % 5) as f32 * 4., 2. + (i / 5) as f32 * 4.);
+                ui.painter().rect_filled(
+                    Rect::from_min_size(pos, vec2(4., 4.)),
+                    0.,
+                    Color32::from_rgb(icon.rgb[0], icon.rgb[1], icon.rgb[2]),
+                );
+            }
+        }
+        if let Some((author, target)) = details.author {
+            if let Some(target) = target {
+                if ui
+                    .link(eframe::egui::RichText::new(author).strong())
+                    .on_hover_text(&target)
+                    .clicked()
+                {
+                    action = Some(DetailsAction::Route(Action::OpenMail(target)));
+                }
+            } else {
+                ui.strong(author);
+            }
+        }
+        ui.label(details.heading);
+    });
+    for (bullet, line) in message_lines(&details.text) {
+        ui.horizontal_wrapped(|ui| {
+            if bullet {
+                ui.label("•");
+            }
+            ui.spacing_mut().item_spacing.x = 0.;
+            for part in inline_parts(line, repo) {
+                if let Some(target) = part.action {
+                    if ui.link(part.text).clicked() {
+                        action = Some(DetailsAction::Route(target));
+                    }
+                } else if part.code {
+                    ui.label(eframe::egui::RichText::new(part.text).code());
+                } else {
+                    ui.label(part.text);
+                }
+            }
+        });
+    }
+    if let Some(rx) = details.stats {
+        if let Some(stats) = *rx.borrow() {
+            let (files, added, removed) = stats.labels(fr);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(files);
+                if let Some(s) = added {
+                    ui.colored_label(crate::theme_palettes::WARP_OK_GREEN, s);
+                }
+                if let Some(s) = removed {
+                    ui.colored_label(ui.visuals().error_fg_color, s);
+                }
+            });
+        } else if rx.has_changed().is_ok() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+    if let Some(hash) = details.hash {
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .link(&hash[..7])
+                .on_hover_text(if fr {
+                    "Ouvrir le commit"
+                } else {
+                    "Open Commit"
+                })
+                .clicked()
+            {
+                action = Some(DetailsAction::OpenCommit(hash.clone()));
+            }
+            if ui.small_button(copy_hash_label(fr)).clicked() {
+                ui.ctx().copy_text(hash);
+            }
+            if let Some(url) = github
+                && ui
+                    .link(if fr {
+                        "Ouvrir sur GitHub"
+                    } else {
+                        "Open on GitHub"
+                    })
+                    .clicked()
+            {
+                action = Some(DetailsAction::Route(Action::OpenWeb(url)));
+            }
+        });
+    }
+    action
+}
+
 pub fn compat(ui: &mut eframe::egui::Ui, snap: &Snapshot, fr: bool) -> Option<Action> {
     let mut action = None;
     if ui
@@ -957,122 +1064,14 @@ pub fn compat(ui: &mut eframe::egui::Ui, snap: &Snapshot, fr: bool) -> Option<Ac
                             row.key().as_deref(),
                             fr,
                             chrono::Utc::now().timestamp(),
-                        ) {
-                            let github = details.github_url();
-                            let repo = details.origin.get().and_then(Option::as_deref);
-                            ui.horizontal(|ui| {
-                                if let Some(icon) = details.avatar {
-                                    use eframe::egui::{Color32, Rect, Sense, vec2};
-                                    let (rect, _) =
-                                        ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
-                                    ui.painter().rect_filled(rect, 0., Color32::from_gray(240));
-                                    for (i, _) in
-                                        icon.cells.iter().enumerate().filter(|(_, on)| **on)
-                                    {
-                                        let pos = rect.min
-                                            + vec2(
-                                                2. + (i % 5) as f32 * 4.,
-                                                2. + (i / 5) as f32 * 4.,
-                                            );
-                                        ui.painter().rect_filled(
-                                            Rect::from_min_size(pos, vec2(4., 4.)),
-                                            0.,
-                                            Color32::from_rgb(
-                                                icon.rgb[0],
-                                                icon.rgb[1],
-                                                icon.rgb[2],
-                                            ),
-                                        );
-                                    }
+                        ) && let Some(hovered) = details_ui(ui, details, fr)
+                        {
+                            action = Some(match hovered {
+                                DetailsAction::OpenCommit(hash) => {
+                                    Action::Open(file.clone(), Some(hash), false)
                                 }
-                                if let Some((author, target)) = details.author {
-                                    if let Some(target) = target {
-                                        if ui
-                                            .link(eframe::egui::RichText::new(author).strong())
-                                            .on_hover_text(&target)
-                                            .clicked()
-                                        {
-                                            action = Some(Action::OpenMail(target));
-                                        }
-                                    } else {
-                                        ui.strong(author);
-                                    }
-                                }
-                                ui.label(details.heading);
+                                DetailsAction::Route(action) => action,
                             });
-                            for (bullet, line) in message_lines(&details.text) {
-                                ui.horizontal_wrapped(|ui| {
-                                    if bullet {
-                                        ui.label("•");
-                                    }
-                                    ui.spacing_mut().item_spacing.x = 0.;
-                                    for part in inline_parts(line, repo) {
-                                        if let Some(target) = part.action {
-                                            if ui.link(part.text).clicked() {
-                                                action = Some(target);
-                                            }
-                                        } else if part.code {
-                                            ui.label(eframe::egui::RichText::new(part.text).code());
-                                        } else {
-                                            ui.label(part.text);
-                                        }
-                                    }
-                                });
-                            }
-                            if let Some(rx) = details.stats {
-                                if let Some(stats) = *rx.borrow() {
-                                    let (files, added, removed) = stats.labels(fr);
-                                    ui.horizontal_wrapped(|ui| {
-                                        ui.label(files);
-                                        if let Some(s) = added {
-                                            ui.colored_label(
-                                                crate::theme_palettes::WARP_OK_GREEN,
-                                                s,
-                                            );
-                                        }
-                                        if let Some(s) = removed {
-                                            ui.colored_label(ui.visuals().error_fg_color, s);
-                                        }
-                                    });
-                                } else if rx.has_changed().is_ok() {
-                                    ui.ctx().request_repaint_after(
-                                        std::time::Duration::from_millis(100),
-                                    );
-                                }
-                            }
-                            if let Some(hash) = details.hash {
-                                ui.horizontal_wrapped(|ui| {
-                                    if ui
-                                        .link(&hash[..7])
-                                        .on_hover_text(if fr {
-                                            "Ouvrir le commit"
-                                        } else {
-                                            "Open Commit"
-                                        })
-                                        .clicked()
-                                    {
-                                        action = Some(Action::Open(
-                                            file.clone(),
-                                            Some(hash.clone()),
-                                            false,
-                                        ));
-                                    }
-                                    if ui.small_button(copy_hash_label(fr)).clicked() {
-                                        ui.ctx().copy_text(hash);
-                                    }
-                                    if let Some(url) = github
-                                        && ui
-                                            .link(if fr {
-                                                "Ouvrir sur GitHub"
-                                            } else {
-                                                "Open on GitHub"
-                                            })
-                                            .clicked()
-                                    {
-                                        action = Some(Action::OpenWeb(url));
-                                    }
-                                });
-                            }
                         }
                     });
                     if r.clicked() {

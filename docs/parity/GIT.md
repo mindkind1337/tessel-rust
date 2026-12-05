@@ -354,3 +354,11 @@ GPUI history now reuses Timeline's actual hover renderer and its author identico
 The local and SSH metadata readers also load origin and retain only a normalized public GitHub repository URL. URL user information is never retained in the cache or included in an outgoing link. The existing Timeline URL validation is shared with this path.
 
 Twenty-five focused tests pass: the native hover updates and copies/opens correctly, all 17 Timeline regressions pass, six worker cases pass, and the authenticated SSH fixture validates the origin/metadata framing. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass. Compatibility's interactive card, exact Vue hover timing/positioning and matching screenshots remain open; this is not complete history parity.
+
+### Interactive Compatibility commit hover (b688)
+
+Compatibility history now renders the shared file Timeline details card instead of a plain-text tooltip. The shared renderer emits an explicit commit-open or existing Timeline route action; the caller retains the correct file/history destination. Author, identicon, date, formatted message, statistics, copy-hash and GitHub controls are reused rather than independently reimplemented. Pending and failed metadata have explicit tooltip states; completed data is read on the next frame while the pointer remains still.
+
+The full-panel test passes. It drives the actual Changes panel, first with pending metadata, then a completed card at the same pointer position, and activates its real copy/open controls. Exact reference hover timing, placement and matched screenshots remain open; both interactive implementations alone do not certify full Git parity.
+
+31 focused tests pass: the new Compatibility hover test, 17 Timeline regressions, native hover, full-panel dock visibility and 11 history integration cases. An equivalent nested-if cleanup followed the functional run. Formatting, diff checks and three report-accounting tests pass; strict all-target/all-feature Clippy passes.

@@ -99,29 +99,6 @@ impl Info {
         }
         Ok(self)
     }
-
-    pub fn summary(&self, french: bool) -> String {
-        let date = chrono::DateTime::from_timestamp(self.timestamp, 0)
-            .map(|d| d.to_rfc3339())
-            .unwrap_or_default();
-        let files = match (french, self.files == 1) {
-            (true, true) => "fichier modifié",
-            (true, false) => "fichiers modifiés",
-            (false, true) => "file changed",
-            (false, false) => "files changed",
-        };
-        format!(
-            "{} <{}> · {}\n{}\n\n{} {} · +{} / −{}",
-            self.author,
-            self.email,
-            date,
-            self.message,
-            self.files,
-            files,
-            self.added,
-            self.removed
-        )
-    }
 }
 
 pub fn load(root: &Path, hash: &str) -> Result<Info, String> {

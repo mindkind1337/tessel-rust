@@ -126,7 +126,10 @@ fn history_error_retry_remains_visible_after_an_empty_page() {
                     },
                     |ctx| {
                         egui::CentralPanel::default().show(ctx, |ui| {
-                            action = show_scm_history_section(ui, &mut state, &page, french);
+                            action =
+                                show_scm_history_section(ui, &mut state, &page, french, |_, _| {
+                                    None
+                                });
                         });
                     },
                 );
@@ -189,7 +192,7 @@ fn history_resize_keyboard_pointer_bounds_and_session_height() {
             },
             |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    show_scm_history_section(ui, state, &page, false);
+                    show_scm_history_section(ui, state, &page, false, |_, _| None);
                 });
             },
         )
@@ -652,7 +655,13 @@ fn side_panels_and_modals_render_headless_in_en_and_fr() {
                 let _ = show_task_history_panel(ui, &mut ui_state, &[], Some(1), french);
                 let _ = show_session_history_panel(ui, &mut ui_state, &[], None, &[], french);
                 let _ = show_conversations_panel(ui, &mut ui_state, &act_store.messages, french);
-                let _ = show_scm_history_section(ui, &mut ui_state, &Default::default(), french);
+                let _ = show_scm_history_section(
+                    ui,
+                    &mut ui_state,
+                    &Default::default(),
+                    french,
+                    |_, _| None,
+                );
             });
             let _ = show_notes_modal(ctx, &mut ui_state, "Demo", french);
             let _ = show_sessions_modal(ctx, &mut ui_state, &[], None, &[], french);
@@ -1028,7 +1037,6 @@ fn local_commit_files_preserve_renames_stats_root_merge_and_literal_diffs() {
     let details = side_panels_model::commit_info::load(repo.path(), &root).unwrap();
     assert_eq!(details.email, "fixture@example.invalid");
     assert_eq!((details.files, details.added, details.removed), (2, 3, 0));
-    assert!(details.summary(true).contains("2 fichiers modifiés"));
     let files = load_commit_files(repo.path(), &root).unwrap();
     assert_eq!(files.len(), 2);
     assert!(
@@ -1290,7 +1298,7 @@ fn history_ref_badges_compatibility_bounds_overflow_and_click() {
             },
             |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    action = show_scm_history_section(ui, &mut state, &page, false);
+                    action = show_scm_history_section(ui, &mut state, &page, false, |_, _| None);
                 });
             },
         );

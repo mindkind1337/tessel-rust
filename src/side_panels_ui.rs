@@ -983,6 +983,10 @@ pub fn show_scm_history_section(
     state: &mut SidePanelsUiState,
     commits: &CommitHistoryPage,
     french: bool,
+    mut hover: impl FnMut(
+        &mut egui::Ui,
+        &crate::side_panels_model::commit_info::Info,
+    ) -> Option<SidePanelsAction>,
 ) -> Option<SidePanelsAction> {
     let mut out = None;
     let pal = &theme::active(ui.ctx()).spec().ui;
@@ -1265,14 +1269,32 @@ pub fn show_scm_history_section(
                     {
                         out = Some(SidePanelsAction::LoadCommitInfo(row.node.hash.clone()));
                     }
-                    let tooltip = state
-                        .commit_infos
-                        .get(&row.node.hash)
-                        .and_then(|value| value.as_ref())
-                        .and_then(|value| value.as_ref().ok())
-                        .map(|info| info.summary(french))
-                        .unwrap_or_else(|| row.node.message.clone());
-                    if subject_btn.on_hover_text(tooltip).clicked() {
+                    let subject_btn = subject_btn.on_hover_ui(|ui| {
+                        match state.commit_infos.get(&row.node.hash) {
+                            Some(Some(Ok(info))) => {
+                                if let Some(action) = hover(ui, info) {
+                                    out = Some(action);
+                                }
+                            }
+                            Some(Some(Err(_))) => {
+                                ui.label(if french {
+                                    "Détails indisponibles. Actualisez l’historique pour réessayer."
+                                } else {
+                                    "Details unavailable. Refresh history to retry."
+                                });
+                            }
+                            _ => {
+                                ui.label(if french {
+                                    "Chargement…"
+                                } else {
+                                    "Loading…"
+                                });
+                                ui.ctx()
+                                    .request_repaint_after(std::time::Duration::from_millis(80));
+                            }
+                        }
+                    });
+                    if subject_btn.clicked() {
                         out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
                     }
                     for badge in row.badges.iter().take(2) {

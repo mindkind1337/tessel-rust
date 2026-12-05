@@ -14473,15 +14473,40 @@ impl Tessel {
         {
             self.refresh_scm_commits();
         }
+        let mut hover_route = None;
         if self.state.active_project.is_some()
             && let Some(hist_act) = crate::side_panels_ui::show_scm_history_section(
                 ui,
                 &mut self.side_panels_ui,
                 &self.scm_commits_cache,
                 french,
+                |ui, info| {
+                    let details = crate::file_timeline::Details::from_commit_info(
+                        info,
+                        french,
+                        chrono::Utc::now().timestamp(),
+                    );
+                    match crate::file_timeline::details_ui(ui, details, french) {
+                        Some(crate::file_timeline::DetailsAction::OpenCommit(hash)) => {
+                            Some(crate::side_panels_ui::SidePanelsAction::SelectHistoryCommit(hash))
+                        }
+                        Some(crate::file_timeline::DetailsAction::Route(action)) => {
+                            hover_route = Some(action);
+                            None
+                        }
+                        None => None,
+                    }
+                },
             )
         {
             self.handle_side_panels_action(ui.ctx(), hist_act);
+        }
+        if let Some(action) = hover_route {
+            if let crate::file_timeline::Action::OpenWeb(url) = action {
+                self.open_web_link(ui.ctx(), url);
+            } else {
+                self.timeline_action(action);
+            }
         }
     }
 
@@ -18435,6 +18460,154 @@ mod tests {
         assert_eq!(state.commits.outside.unwrap().node.subject, "Side branch");
         assert!(state.expanded_commits.contains(&id));
         assert_eq!(state.commit_files[&id][0].path, "side.txt");
+    }
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn compatibility_history_hover_updates_and_activates_real_card_controls() {
+        fn texts(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(t) => out.push((
+                    t.galley.job.text.clone(),
+                    egui::Rect::from_min_size(t.pos, t.galley.size()),
+                )),
+                egui::Shape::Vec(shapes) => {
+                    for shape in shapes {
+                        texts(shape, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        let project = temp.path().join("project");
+        std::fs::create_dir(&project).unwrap();
+        app.install_history_visual_fixture(&project);
+        let hash = app.scm_commits_cache.rows.last().unwrap().node.hash.clone();
+        app.side_panels_ui.commit_infos.insert(hash.clone(), None);
+        let ctx = egui::Context::default();
+        ctx.style_mut(|style| {
+            style.interaction.tooltip_delay = 0.;
+        });
+        let mut time = 0.;
+        let mut frame = |app: &mut Tessel, events| {
+            time += 0.1;
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1100., 800.),
+                    )),
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::SidePanel::right("fixture-history")
+                        .exact_width(330.)
+                        .show(ctx, |ui| app.git_view(ui));
+                },
+            );
+            let mut labels = Vec::new();
+            for shape in &output.shapes {
+                texts(&shape.shape, &mut labels);
+            }
+            (labels, output.platform_output.commands)
+        };
+        let find = |labels: &[(String, egui::Rect)], needle: &str| {
+            labels
+                .iter()
+                .find(|(text, _)| text == needle)
+                .map(|(_, rect)| rect.center())
+                .unwrap_or_else(|| {
+                    panic!(
+                        "missing {needle}: {:?}",
+                        labels.iter().map(|l| &l.0).collect::<Vec<_>>()
+                    )
+                })
+        };
+        frame(&mut app, vec![]);
+        let (labels, _) = frame(&mut app, vec![]);
+        let subject = find(&labels, "Initial commit");
+        for _ in 0..4 {
+            frame(&mut app, vec![egui::Event::PointerMoved(subject)]);
+        }
+        let (labels, _) = frame(&mut app, vec![]);
+        assert!(
+            labels
+                .iter()
+                .any(|(text, _)| text == "Loading…" || text == "Chargement…")
+        );
+        app.side_panels_ui.commit_infos.insert(
+            hash.clone(),
+            Some(Ok(crate::side_panels_model::commit_info::Info {
+                hash: hash.clone(),
+                github_repo: Some("https://github.com/fixture/repo".into()),
+                author: "Fixture Author".into(),
+                email: "fixture@example.invalid".into(),
+                timestamp: 1700000000,
+                message: "- entry `code` #12".into(),
+                files: 2,
+                added: 3,
+                removed: 1,
+            })),
+        );
+        // The pointer remains still as the completed metadata enters the same card.
+        frame(&mut app, vec![]);
+        let (labels, _) = frame(&mut app, vec![]);
+        find(&labels, "Fixture Author");
+        find(&labels, "#12");
+        assert!(
+            labels
+                .iter()
+                .any(|(text, _)| text == "2 files changed" || text == "2 fichiers modifiés")
+        );
+        let copy = labels
+            .iter()
+            .find(|(text, _)| {
+                text.contains("Copy Commit Hash") || text.contains("Copier le hash du commit")
+            })
+            .unwrap()
+            .1
+            .center();
+        let click = |position| {
+            vec![
+                egui::Event::PointerMoved(position),
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+                egui::Event::PointerButton {
+                    pos: position,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]
+        };
+        frame(&mut app, vec![egui::Event::PointerMoved(copy)]);
+        let (_, commands) = frame(&mut app, click(copy));
+        assert!(
+            commands
+                .iter()
+                .any(|c| matches!(c, egui::OutputCommand::CopyText(text) if text == &hash))
+        );
+        // Re-enter the row if egui closed the tooltip after the button click.
+        for _ in 0..3 {
+            frame(&mut app, vec![egui::Event::PointerMoved(subject)]);
+        }
+        let (labels, _) = frame(&mut app, vec![]);
+        let open = find(&labels, &hash[..7]);
+        frame(&mut app, vec![egui::Event::PointerMoved(open)]);
+        frame(&mut app, click(open));
+        assert_eq!(
+            app.scm_commits_cache.selected.as_deref(),
+            Some(hash.as_str())
+        );
+        assert!(app.side_panels_ui.expanded_commits.contains(&hash));
     }
 
     #[cfg(feature = "visual-test")]

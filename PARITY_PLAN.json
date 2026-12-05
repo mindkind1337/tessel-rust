@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "1c2f007",
+  "last_verified_rust_commit": "9cb8620",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Carte interactive GPUI validée par interactions natives ; 25 tests ciblés passent, dont SSH authentifié et régressions Timeline. Clippy strict validé. Compatibility et comparaison visuelle/comportementale restent ouvertes."
+    "status": "Carte interactive Compatibility validée dans le panneau complet ; 31 tests ciblés passent. Clippy strict validé. Comparaison visuelle et temporisation exacte du survol restent ouvertes."
   },
   "reports": [
     {
@@ -896,6 +896,13 @@
       "completed": "Native history reuses the interactive Timeline hover renderer with live metadata updates, scoped copy/open actions, relative/local date formatting and sanitized GitHub links. Opening a history commit selects and expands it idempotently.",
       "validation": "25 focused tests pass: the new native history hover interaction, 17 Timeline regressions, six history worker tests and authenticated isolated SSH metadata/GitHub-origin validation. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
       "remaining": "Compatibility interactive hover, exact reference timing/positioning and matched visual acceptance remain open. No complete history parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b688 (this publication)",
+      "completed": "Compatibility history reuses the actual file Timeline details renderer, with shared author/date/message/statistics presentation and copy/open/GitHub controls. Pending metadata can update in the existing hover card.",
+      "validation": "31 focused tests pass: full-panel Compatibility hover, all 17 Timeline cases, native history hover, full-panel dock visibility and 11 history integration cases. Formatting, diff checks and three report-accounting tests pass. An equivalent nested-if cleanup followed the functional run; strict all-target/all-feature Clippy passes.",
+      "remaining": "Matched visual/runtime comparison and exact reference hover timing/positioning remain open. No full Git parity claim."
     }
   ],
   "domains": [
