@@ -15,6 +15,15 @@ fn git(args: &[&str]) -> Option<String> {
 }
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    // The native desktop renders a nested workspace on the main thread. MSVC's
+    // 1 MiB executable default is smaller than the test-thread stack and can
+    // overflow on a populated Changes panel. Reserve address space (not 8 MiB
+    // of committed memory) consistently for the actual Windows executable.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+    {
+        println!("cargo:rustc-link-arg-bin=tessel-rust=/STACK:8388608");
+    }
     for name in ["HEAD", "packed-refs"] {
         if let Some(path) = git(&["rev-parse", "--git-path", name])
             && Path::new(&path).exists()

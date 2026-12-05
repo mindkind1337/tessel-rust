@@ -1476,6 +1476,8 @@ impl Tessel {
             && !vault_fixture
             && !new_task_fixture
             && !linear_task_fixture
+            && !(cfg!(feature = "visual-test")
+                && std::env::args().any(|a| a == "--history-fixture"))
         {
             app.detect_agents();
         }
@@ -1694,7 +1696,56 @@ impl Tessel {
         if std::env::args().any(|arg| arg == "--floating-fixture") {
             app.floating_fixture();
         }
+        #[cfg(feature = "visual-test")]
+        if std::env::args().any(|a| a == "--history-fixture") {
+            app.install_history_visual_fixture(&std::env::current_dir().expect("fixture cwd"));
+        }
         app
+    }
+    #[cfg(feature = "visual-test")]
+    fn install_history_visual_fixture(&mut self, root: &Path) {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/history_visual.json"))
+                .expect("history fixture");
+        self.state.add_project(root).expect("fixture project");
+        self.sync_git_project();
+        self.scm_state.result = Some(Ok(Default::default()));
+        self.state.panels.right_open = true;
+        self.state.panels.right_tab = RightTab::Changes;
+        self.side_panels_ui.commits_open = true;
+        self.scm_commits_project = self.state.active_project;
+        let nodes = fixture["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                let text = |key: &str| item[key].as_str().unwrap_or_default().to_owned();
+                crate::side_panels_model::CommitNode {
+                    hash: text("id"),
+                    short_hash: text("displayId"),
+                    subject: text("subject"),
+                    message: text("message"),
+                    author: text("author"),
+                    date_short: "2026-12-04".into(),
+                    parents: serde_json::from_value(item["parentIds"].clone()).unwrap(),
+                    refs: item["references"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|r| r["id"].as_str().unwrap().to_owned())
+                        .collect(),
+                }
+            })
+            .collect::<Vec<_>>();
+        let context = crate::side_panels_model::history_refs::Context {
+            head: fixture["currentRef"]["revision"].as_str().unwrap().into(),
+            current: fixture["currentRef"]["id"].as_str().unwrap().into(),
+            upstream: fixture["remoteRef"]["id"].as_str().unwrap().into(),
+            base: Some(fixture["baseRef"]["id"].as_str().unwrap().into()),
+        };
+        self.scm_commits_cache = crate::side_panels_model::CommitHistoryPage::from_probe(
+            crate::side_panels_model::history_refs::build(&nodes, &context),
+        );
     }
     #[cfg(feature = "visual-test")]
     fn install_visual_terminal(&mut self, terminal: Terminal) {
@@ -14294,31 +14345,55 @@ impl Tessel {
             .set_view_mode(self.state.git_prefs.scm_view_mode.into_panel());
         let local = self.state.active().is_some();
         let can_index = local || self.scm_state.remote_source().is_some();
-        let action = self.scm_panel.show(
-            ui,
-            ScmChangesInput {
-                project_selected: self.state.active_project.is_some(),
-                loaded: self.scm_state.result.is_some(),
-                busy: self.scm_state.busy() || self.git_result.busy(),
-                read_only: !can_index,
-                french,
-                error: error.map(String::as_str),
-                status: status.map(|parsed| ScmStatusSnapshot::from_parsed(true, parsed)),
-                active_entry: active_rel_entry
-                    .as_ref()
-                    .map(|(area, rel)| (*area, rel.as_str())),
-                capabilities: ScmCapabilities {
-                    can_refresh: true,
-                    can_open_diff: true,
-                    can_open_file: local,
-                    can_stage: can_index,
-                    can_unstage: can_index,
-                    can_discard: local,
-                    can_commit: can_index,
-                    can_remote: local,
-                },
-            },
+        let history_space = if self.state.active_project.is_some() {
+            44.0 + if self.side_panels_ui.commits_open {
+                self.side_panels_ui
+                    .history_height
+                    .visible(ui.ctx().viewport_rect().height())
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        let changes_size = egui::vec2(
+            ui.available_width(),
+            (ui.available_height() - history_space).max(80.0),
         );
+        let action = ui
+            .allocate_ui_with_layout(
+                changes_size,
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    self.scm_panel.show(
+                        ui,
+                        ScmChangesInput {
+                            project_selected: self.state.active_project.is_some(),
+                            loaded: self.scm_state.result.is_some(),
+                            busy: self.scm_state.busy() || self.git_result.busy(),
+                            read_only: !can_index,
+                            french,
+                            error: error.map(String::as_str),
+                            status: status
+                                .map(|parsed| ScmStatusSnapshot::from_parsed(true, parsed)),
+                            active_entry: active_rel_entry
+                                .as_ref()
+                                .map(|(area, rel)| (*area, rel.as_str())),
+                            capabilities: ScmCapabilities {
+                                can_refresh: true,
+                                can_open_diff: true,
+                                can_open_file: local,
+                                can_stage: can_index,
+                                can_unstage: can_index,
+                                can_discard: local,
+                                can_commit: can_index,
+                                can_remote: local,
+                            },
+                        },
+                    )
+                },
+            )
+            .inner;
         if let Some(owner) = draft_owner
             && self
                 .gpui_extra
@@ -18319,6 +18394,61 @@ mod tests {
         assert_eq!(state.commits.outside.unwrap().node.subject, "Side branch");
         assert!(state.expanded_commits.contains(&id));
         assert_eq!(state.commit_files[&id][0].path, "side.txt");
+    }
+
+    #[cfg(feature = "visual-test")]
+    #[test]
+    fn compatibility_history_stays_visible_below_the_full_changes_panel() {
+        fn texts(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(t) => out.push((
+                    t.galley.job.text.clone(),
+                    egui::Rect::from_min_size(t.pos, t.galley.size()),
+                )),
+                egui::Shape::Vec(shapes) => {
+                    for s in shapes {
+                        texts(s, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        let project = temp.path().join("project");
+        std::fs::create_dir(&project).unwrap();
+        app.install_history_visual_fixture(&project);
+        let ctx = egui::Context::default();
+        for height in [800., 500.] {
+            let mut labels = Vec::new();
+            for _ in 0..2 {
+                labels.clear();
+                let output = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(330., height),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| app.git_view(ui));
+                    },
+                );
+                for shape in output.shapes {
+                    texts(&shape.shape, &mut labels);
+                }
+            }
+            let (_, subject) = labels
+                .iter()
+                .find(|(s, _)| s == "Initial commit")
+                .expect("history rendered inside full Changes panel");
+            assert!(
+                subject.bottom() < height,
+                "history escaped the viewport: {subject:?}"
+            );
+            assert!(labels.iter().any(|(s, _)| s == "+1"));
+        }
     }
 
     #[cfg(feature = "visual-test")]

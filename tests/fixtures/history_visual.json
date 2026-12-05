@@ -1,0 +1,97 @@
+{
+  "ok": true,
+  "items": [
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "displayId": "aaaaaaa",
+      "parentIds": [
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "subject": "Preserve named references and a long commit subject for truncation",
+      "message": "Preserve named references and a long commit subject for truncation",
+      "author": "Fixture author",
+      "timestamp": 1796400000,
+      "references": [
+        {
+          "id": "refs/heads/main",
+          "name": "main",
+          "category": "branches",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "id": "refs/tags/release-with-a-very-long-name-to-check-truncation",
+          "name": "release-with-a-very-long-name-to-check-truncation",
+          "category": "tags",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "id": "refs/heads/other",
+          "name": "other",
+          "category": "branches",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "id": "refs/remotes/origin/main",
+          "name": "origin/main",
+          "category": "remote branches",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "displayId": "bbbbbbb",
+      "parentIds": [
+        "cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "subject": "Update the shared history model",
+      "message": "Update the shared history model",
+      "author": "Fixture author",
+      "timestamp": 1796313600,
+      "references": [
+        {
+          "id": "refs/remotes/origin/stable",
+          "name": "origin/stable",
+          "category": "remote branches",
+          "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    },
+    {
+      "id": "cccccccccccccccccccccccccccccccccccccccc",
+      "displayId": "ccccccc",
+      "parentIds": [],
+      "subject": "Initial commit",
+      "message": "Initial commit",
+      "author": "Fixture author",
+      "timestamp": 1796227200,
+      "references": [
+        {
+          "id": "refs/tags/v0",
+          "name": "v0",
+          "category": "tags",
+          "revision": "cccccccccccccccccccccccccccccccccccccccc"
+        }
+      ]
+    }
+  ],
+  "currentRef": {
+    "id": "refs/heads/main",
+    "name": "main",
+    "category": "branches",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "remoteRef": {
+    "id": "refs/remotes/origin/main",
+    "name": "origin/main",
+    "category": "remote branches",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "baseRef": {
+    "id": "refs/remotes/origin/stable",
+    "name": "origin/stable",
+    "category": "remote branches",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "hasMore": false
+}

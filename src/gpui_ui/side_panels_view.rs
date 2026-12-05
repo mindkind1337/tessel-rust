@@ -2618,12 +2618,12 @@ fn render_scm_commits_dock(
         let hash = row.node.hash.clone();
         let expanded = sp.expanded_commits.contains(&hash);
         let graph_w = row.graph.geometry.width;
-        let swimlane_canvas = if sp
+        let outside = sp
             .commits
             .outside
             .as_ref()
-            .is_some_and(|outside| outside.node.hash == hash)
-        {
+            .is_some_and(|outside| outside.node.hash == hash);
+        let swimlane_canvas = if outside {
             div().w(px(graph_w)).h(px(24.0)).into_any_element()
         } else {
             super::guest_history_graph::graph(
@@ -2671,28 +2671,46 @@ fn render_scm_commits_dock(
                     })
                     .into()
                 })
-                .px(px(4.0))
+                .px(px(12.0))
+                .py(px(2.0))
                 .rounded(px(tokens.radius_px - 1.0))
                 .flex()
                 .items_center()
-                .gap(px(5.0))
+                .gap(px(6.0))
                 .hover(|s| s.bg(tokens.surface_2))
                 .child(swimlane_canvas)
                 .child(
                     div()
-                        .font_family(mono_font_family())
-                        .text_size(px(10.0))
-                        .text_color(tokens.accent)
-                        .child(SharedString::from(row.node.short_hash.clone())),
-                )
-                .child(
-                    div()
+                        .flex()
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(11.0))
-                        .text_color(tokens.text_strong)
-                        .truncate()
-                        .child(SharedString::from(row.node.subject.clone())),
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(if outside {
+                            div()
+                                .font_family(mono_font_family())
+                                .text_size(px(11.0))
+                                .text_color(tokens.text_dim)
+                                .child(SharedString::from(row.node.short_hash.clone()))
+                                .into_any_element()
+                        } else {
+                            (if expanded {
+                                GpuiIcon::ChevronDown
+                            } else {
+                                GpuiIcon::ChevronRight
+                            })
+                            .render(12.0, tokens.text_dim)
+                            .into_any_element()
+                        })
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_size(px(12.0))
+                                .text_color(tokens.text)
+                                .truncate()
+                                .child(SharedString::from(row.node.subject.clone())),
+                        ),
                 )
                 .child(history_ref_badges(&row.badges, &hash, tokens)),
         );

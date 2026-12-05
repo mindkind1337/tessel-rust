@@ -1901,7 +1901,10 @@ impl Tessel {
             }
             return app;
         }
-        Self::new_for_gpui_in_dir(override_dir, true, repaint_cb)
+        let history_fixture = cfg!(feature = "visual-test")
+            && override_dir.is_some()
+            && std::env::args().any(|arg| arg == "--history-fixture");
+        Self::new_for_gpui_in_dir(override_dir, !history_fixture, repaint_cb)
     }
 
     pub(crate) fn new_for_gpui_in_dir(
@@ -2254,6 +2257,10 @@ impl Tessel {
             app.detect_agents();
             app.refresh_project();
             app.worktree_state.refresh_all(&app.state.projects);
+        }
+        #[cfg(feature = "visual-test")]
+        if !probe_environment && std::env::args().any(|arg| arg == "--history-fixture") {
+            app.install_history_visual_fixture(&std::env::current_dir().expect("fixture cwd"));
         }
         app
     }
