@@ -2,8 +2,8 @@
   "date": "2026-12-04",
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
-    "To do": 8,
-    "Doing": 29,
+    "To do": 7,
+    "Doing": 30,
     "Review": 17,
     "Done": 300
   },
@@ -44,7 +44,7 @@
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
     },
     {
-      "state": "To do",
+      "state": "Doing",
       "id": "task-125-728076",
       "title": "Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue"
     },

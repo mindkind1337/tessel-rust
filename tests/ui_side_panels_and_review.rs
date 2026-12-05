@@ -1254,6 +1254,7 @@ fn history_ref_badges_compatibility_bounds_overflow_and_click() {
         side_panels_model::history_refs::build(&[node], &Default::default()),
     );
     let ctx = egui::Context::default();
+    ctx.enable_accesskit();
     let mut state = SidePanelsUiState::default();
     state.commits_open = true;
     let mut frame = |events| {
@@ -1270,21 +1271,53 @@ fn history_ref_badges_compatibility_bounds_overflow_and_click() {
                 });
             },
         );
+        let controls: Vec<_> = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .unwrap()
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.role() == egui::accesskit::Role::Button)
+            .filter_map(|(_, n)| {
+                let b = n.bounds()?;
+                Some((
+                    n.label()?.to_owned(),
+                    egui::Rect::from_min_max(
+                        pos2(b.x0 as f32, b.y0 as f32),
+                        pos2(b.x1 as f32, b.y1 as f32),
+                    ),
+                ))
+            })
+            .collect();
         let mut labels = Vec::new();
         for shape in output.shapes {
             texts(&shape.shape, &mut labels);
         }
-        (labels, action)
+        (labels, action, controls)
     };
     frame(vec![]);
-    let (labels, _) = frame(vec![]);
+    let (labels, _, controls) = frame(vec![]);
+    assert!(labels.iter().any(|(text, _)| text == "COMMITS 1"));
+    let subject = labels.iter().find(|(text, _)| text == "Subject").unwrap().1;
+    assert!(
+        subject.left() < 70.,
+        "short subjects must be left-aligned: {subject:?}"
+    );
+    assert!(controls.iter().any(|(text, _)| text == "What are refs?"));
+    let refresh = controls
+        .iter()
+        .find(|(text, _)| text == "Refresh commits")
+        .unwrap()
+        .1
+        .center();
     let badge = labels.iter().find(|(text, _)| text == name).unwrap().1;
     assert!(badge.width() <= 114.5);
     assert!(labels.iter().any(|(text, _)| text == "v1"));
     assert!(labels.iter().any(|(text, _)| text == "+1"));
     assert!(!labels.iter().any(|(text, _)| text == "hidden"));
     let pos = badge.center();
-    let (_, action) = frame(vec![
+    let (_, action, _) = frame(vec![
         Event::PointerMoved(pos),
         Event::PointerButton {
             pos,
@@ -1302,5 +1335,24 @@ fn history_ref_badges_compatibility_bounds_overflow_and_click() {
     assert!(matches!(
         action,
         Some(side_panels_ui::SidePanelsAction::ToggleExpandCommit(_))
+    ));
+    let (_, action, _) = frame(vec![
+        Event::PointerMoved(refresh),
+        Event::PointerButton {
+            pos: refresh,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        },
+        Event::PointerButton {
+            pos: refresh,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        },
+    ]);
+    assert!(matches!(
+        action,
+        Some(side_panels_ui::SidePanelsAction::RefreshCommits)
     ));
 }

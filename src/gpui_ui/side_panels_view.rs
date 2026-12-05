@@ -2417,15 +2417,13 @@ fn render_scm_commits_dock(
         .focus(|style| style.bg(tokens.accent_soft))
         .debug_selector(|| "scm-history-toggle".into())
         .w_full()
-        .px(px(6.0))
-        .py(px(4.0))
+        .h(px(28.0))
+        .pl(px(4.0))
+        .pr(px(12.0))
         .rounded(px(tokens.radius_px - 1.0))
-        .bg(tokens.surface)
-        .border_1()
-        .border_color(tokens.border)
         .flex()
         .items_center()
-        .justify_between()
+        .gap(px(4.0))
         .hover(|s| s.bg(tokens.surface_2))
         .child(
             div()
@@ -2444,8 +2442,8 @@ fn render_scm_commits_dock(
                     div()
                         .text_size(px(11.0))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(tokens.text_strong)
-                        .child(if french { "Historique Git" } else { "Commits" }),
+                        .text_color(tokens.text_dim)
+                        .child("COMMITS"),
                 ),
         )
         .child(
@@ -2453,18 +2451,13 @@ fn render_scm_commits_dock(
                 .font_family(mono_font_family())
                 .text_size(px(10.5))
                 .text_color(tokens.text_dim)
-                .child(SharedString::from(if sp.history_loading {
-                    if french {
-                        "Chargement…".to_owned()
-                    } else {
-                        "Loading…".to_owned()
-                    }
-                } else if sp.commits.loaded {
+                .child(SharedString::from(if sp.commits.loaded {
                     sp.commits.count_label()
                 } else {
                     String::new()
                 })),
         )
+        .child(div().flex_1())
         .child(super::scm_navigation::button(
             div()
                 .id("scm-history-refs-help")

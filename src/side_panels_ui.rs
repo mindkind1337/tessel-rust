@@ -1064,52 +1064,63 @@ pub fn show_scm_history_section(
         );
     }
     ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         let chevron = if state.commits_open {
             Icon::ChevronDown
         } else {
             Icon::ChevronRight
         };
-        let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(14.0_f32), Sense::hover());
-        icons::paint(ui.painter(), icon_rect, chevron, pal.text_dim);
+        let toggle = history_icon_button(ui, chevron, "Commits", pal.text_dim);
         let heading = if commits.loaded {
-            format!("Commits ({})", commits.count_label())
+            format!("COMMITS {}", commits.count_label())
         } else {
-            "Commits".to_owned()
+            "COMMITS".into()
         };
-        if ui
-            .add(egui::Button::new(RichText::new(heading).strong().size(12.0_f32)).frame(false))
-            .clicked()
-        {
+        let heading = ui.add_sized(
+            egui::vec2((ui.available_width() - 52.0).max(16.0), 28.0),
+            egui::Button::new(
+                RichText::new(heading)
+                    .strong()
+                    .size(11.0)
+                    .color(pal.text_dim),
+            )
+            .right_text("")
+            .frame(false),
+        );
+        if toggle.clicked() || heading.clicked() {
             state.commits_open = !state.commits_open;
             if state.commits_open {
                 out = Some(SidePanelsAction::RefreshCommits);
             }
         }
-        let help = ui
-            .small_button("?")
-            .on_hover_text(crate::side_panels_model::history_refs_help(french));
-        help.widget_info(|| {
-            egui::WidgetInfo::labeled(
-                egui::WidgetType::Button,
-                true,
-                if french {
-                    "Que sont les refs ?"
-                } else {
-                    "What are refs?"
-                },
-            )
-        });
+        let help = history_icon_button(
+            ui,
+            Icon::Help,
+            if french {
+                "Que sont les refs ?"
+            } else {
+                "What are refs?"
+            },
+            pal.text_dim,
+        )
+        .on_hover_text(crate::side_panels_model::history_refs_help(french));
         ui.ctx().accesskit_node_builder(help.id, |node| {
             node.set_description(crate::side_panels_model::history_refs_help(french));
         });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
-                .small_button(if french { "Actualiser" } else { "Refresh" })
-                .clicked()
-            {
-                out = Some(SidePanelsAction::RefreshCommits);
-            }
-        });
+        if history_icon_button(
+            ui,
+            Icon::RefreshCw,
+            if french {
+                "Actualiser les commits"
+            } else {
+                "Refresh commits"
+            },
+            pal.text_dim,
+        )
+        .clicked()
+        {
+            out = Some(SidePanelsAction::RefreshCommits);
+        }
     });
 
     if !state.commits_open {
@@ -1158,6 +1169,7 @@ pub fn show_scm_history_section(
             for row in commits.visible_rows() {
                 let expanded = state.expanded_commits.contains(&row.node.hash);
                 ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
                     if commits
                         .outside
                         .as_ref()
@@ -1171,6 +1183,42 @@ pub fn show_scm_history_section(
                         crate::git_history_graph::draw(ui, &row.graph);
                     }
 
+                    let outside = commits
+                        .outside
+                        .as_ref()
+                        .is_some_and(|r| r.node.hash == row.node.hash);
+                    if outside {
+                        ui.label(
+                            RichText::new(&row.node.short_hash)
+                                .monospace()
+                                .size(11.0)
+                                .color(pal.text_dim),
+                        );
+                    } else {
+                        let chevron = if expanded {
+                            Icon::ChevronDown
+                        } else {
+                            Icon::ChevronRight
+                        };
+                        let (rect, response) =
+                            ui.allocate_exact_size(egui::vec2(12.0, 24.0), Sense::click());
+                        icons::paint(
+                            ui.painter(),
+                            egui::Rect::from_center_size(rect.center(), Vec2::splat(12.0)),
+                            chevron,
+                            pal.text_dim,
+                        );
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::WidgetType::Button,
+                                true,
+                                &row.node.subject,
+                            )
+                        });
+                        if response.clicked() {
+                            out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
+                        }
+                    }
                     let badges_width: f32 = row
                         .badges
                         .iter()
@@ -1198,6 +1246,7 @@ pub fn show_scm_history_section(
                                 pal.text
                             },
                         ))
+                        .right_text("")
                         .frame(false)
                         .truncate(),
                     );
@@ -1942,4 +1991,25 @@ pub fn show_review_modal(
         });
 
     out
+}
+
+fn history_icon_button(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    color: Color32,
+) -> egui::Response {
+    let response = ui.add(
+        egui::Button::new("")
+            .min_size(Vec2::splat(22.0))
+            .frame(false),
+    );
+    icons::paint(
+        ui.painter(),
+        egui::Rect::from_center_size(response.rect.center(), Vec2::splat(12.0)),
+        icon,
+        color,
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response.on_hover_text(label)
 }

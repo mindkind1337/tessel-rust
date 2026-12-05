@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "c440e99",
+  "last_verified_rust_commit": "8f0b4bd",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Captures synthétiques Vue, GPUI et Compatibility comparées. Dock Compatibility hors écran corrigé ; débordement de pile reproduit puis éliminé sur l’exécutable Windows final ; chevrons et titres natifs alignés. Les styles d’en-tête, lignes Compatibility, survol détaillé des commits et autres écarts Git restent ouverts."
+    "status": "En-têtes Commits et lignes Compatibility alignés ; 13 tests ciblés et captures des deux interfaces vérifiés. Clippy strict validé. Prochain lot : survol détaillé, métadonnées/statistiques locales et SSH, actions Timeline."
   },
   "reports": [
     {
@@ -875,6 +875,13 @@
       "completed": "Added a shared synthetic history capture for pinned Vue and both Rust renderers. Fixed the Compatibility Changes panel consuming the history dock space. Native ordinary rows now use chevrons instead of added short hashes. Windows MSVC desktop builds explicitly reserve an 8 MiB main stack after reproducing a 1 MiB overflow in the real capture executable.",
       "validation": "Final rebuilt Windows executable captured both renderers successfully; PE header verified an 8 MiB stack reserve. Pinned Vue capture reports three rows, 128 px badge bounds and +1 overflow. Full-panel Compatibility test at 800/500 px and native keyboard/pointer history regression pass. Three report-accounting tests, formatting and diff checks pass. Strict all-target/all-feature Clippy passes.",
       "remaining": "Header styling, Compatibility row chevrons, detailed commit hover, full visual acceptance and broader Git comparison gaps remain. No global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b685 (this publication)",
+      "completed": "Aligned Commits header labels/count placement and icon controls in both renderers. Compatibility history subjects align left with expansion chevrons and accessible help/refresh controls.",
+      "validation": "13 focused history tests pass (11 integration tests, native keyboard/pointer history navigation, full-panel Compatibility at two heights). Both rebuilt renderers captured and inspected in b3abd9bd74004e198a3a313f2b5c70d1. Three report-accounting tests and formatting pass. Strict all-target/all-feature Clippy and diff checks pass.",
+      "remaining": "Full commit hover with scoped local/SSH metadata and statistics, interactive copy/open/GitHub actions, and broader Git comparison gaps remain. No global parity claim."
     }
   ],
   "domains": [

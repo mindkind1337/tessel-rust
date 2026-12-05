@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Added a shared synthetic history capture for pinned Vue and both Rust renderers. Fixed the Compatibility Changes panel consuming the history dock space. Native ordinary rows now use chevrons instead of added short hashes. Windows MSVC desktop builds explicitly reserve an 8 MiB main stack after reproducing a 1 MiB overflow in the real capture executable.
+Aligned Commits header labels/count placement and icon controls in both renderers. Compatibility history subjects align left with expansion chevrons and accessible help/refresh controls.
 
-Final rebuilt Windows executable captured both renderers successfully; PE header verified an 8 MiB stack reserve. Pinned Vue capture reports three rows, 128 px badge bounds and +1 overflow. Full-panel Compatibility test at 800/500 px and native keyboard/pointer history regression pass. Three report-accounting tests, formatting and diff checks pass. Strict all-target/all-feature Clippy passes.
+13 focused history tests pass (11 integration tests, native keyboard/pointer history navigation, full-panel Compatibility at two heights). Both rebuilt renderers captured and inspected in b3abd9bd74004e198a3a313f2b5c70d1. Three report-accounting tests and formatting pass. Strict all-target/all-feature Clippy and diff checks pass.
 
 ## Travail ouvert
 
@@ -42,7 +42,7 @@ Final rebuilt Windows executable captured both renderers successfully; PE header
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-125-728076 | Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue | À faire |
+| task-125-728076 | Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue | En cours |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
