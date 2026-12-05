@@ -126,6 +126,13 @@ impl State {
         self.size = response.response.rect.size();
         self.card = Some(response.response.rect);
         if position(*anchor, self.size, viewport).distance(pos) > 0.5 {
+            ui.ctx()
+                .request_discard("commit hover changed size or placement");
+            if ui.ctx().will_discard() {
+                // Only the final layout pass may dispatch a card navigation action.
+                return None;
+            }
+            // Respect integrations with a one-pass budget, without spinning.
             ui.ctx().request_repaint();
         }
         Some(response.inner)
@@ -145,6 +152,63 @@ fn position(anchor: Rect, size: Vec2, viewport: Rect) -> Pos2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compatibility_hover_resize_is_placed_in_the_presented_frame() {
+        let ctx = egui::Context::default();
+        let viewport = Rect::from_min_size(Pos2::ZERO, egui::vec2(800., 500.));
+        let row = Rect::from_min_size(egui::pos2(500., 450.), egui::vec2(150., 24.));
+        let mut state = State::default();
+        state.advance(Some(("commit".into(), row)), false, 0.);
+        state.advance(Some(("commit".into(), row)), false, 0.5);
+        let mut render = |size: Vec2, time| {
+            let mut actions = Vec::new();
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(viewport),
+                    time: Some(time),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        if let Some(action) =
+                            state.show(ui, Some(("commit".into(), row)), Some(row), |ui, _| {
+                                ui.allocate_exact_size(size, egui::Sense::hover());
+                                "navigation"
+                            })
+                        {
+                            actions.push(action);
+                        }
+                    });
+                },
+            );
+            let card = state.geometry().unwrap().1;
+            assert!(
+                card.min
+                    .distance(super::position(row, card.size(), viewport))
+                    < 0.5,
+                "presented card must already use its new measured size: {card:?}"
+            );
+            assert!(card.bottom() <= viewport.bottom() - 4. + 0.5);
+            assert_eq!(
+                actions,
+                ["navigation"],
+                "discarded passes must not route actions"
+            );
+            (card, output.platform_output.num_completed_passes)
+        };
+        let (small, _) = render(egui::vec2(60., 20.), 1.);
+        let (large, passes) = render(egui::vec2(360., 180.), 2.);
+        assert!(large.height() > small.height());
+        assert!(
+            large.left() < row.left(),
+            "larger card must switch to the left"
+        );
+        assert!(passes > 1, "resize needs an immediate sizing pass");
+        let (stable, passes) = render(egui::vec2(360., 180.), 3.);
+        assert_eq!(large, stable);
+        assert_eq!(passes, 1, "settled card must not schedule redundant passes");
+    }
+
     #[test]
     fn compatibility_hover_uses_current_row_bounds_when_the_delay_expires() {
         let mut state = State::default();

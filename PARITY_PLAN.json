@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "10a7f87",
+  "last_verified_rust_commit": "f8c64b1",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-132-651724",
     "area": "Comparaison visuelle des survols Git",
-    "status": "Listes regroupees comme Vue, aides de commandes natives et ombres raccordees. Le passage chargement vers metadonnees agrandit les cartes en conservant leur ancrage dans les deux moteurs. 27 tests distincts et Clippy strict passent ; captures finales inspectees. GPUI 404 x 185,5 px, Compatibility 500 x 191 px ; parite exacte toujours ouverte."
+    "status": "Les cartes Compatibility recalculent leur position dans la meme image presentee lorsque les metadonnees changent leur taille. 12 tests passent, dont changement de cote, bornes de fenetre, action unique et absence de passe supplementaire au repos. Clippy strict valide."
   },
   "reports": [
     {
@@ -945,6 +945,13 @@
       "completed": "Shared Vue-style list block spacing, localized GPUI command hover help, GPUI backdrop blur and outer/inset shadows, Compatibility drop shadow. Both live-card tests verify growth from loading to completed data with preserved row anchoring.",
       "validation": "27 distinct tests pass: 11 hover and 18 Timeline cases, two repeated. Strict all-target/all-feature Clippy passes. Final all-feature build and hidden-window captures pass. Both images inspected: grouped bullets and shadows visible; GPUI card 404 x 185.5, Compatibility 500 x 191 logical pixels, 8 px row gap. Formatting, diff and three report-accounting checks pass.",
       "remaining": "Compatibility backdrop blur/inset highlight and intermediate resize-frame stability, detailed wrapping and file Timeline placement remain open. No full Git or global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b695 (this publication)",
+      "completed": "Compatibility history discards the obsolete sizing pass before showing resized cards. Only final-pass navigation results are dispatched. One-pass integrations retain a bounded next-frame fallback.",
+      "validation": "12 hover tests pass, including right-to-left growth near the bottom edge, viewport clamping, single action dispatch, one stable pass and first-presented-frame application metadata update. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
+      "remaining": "Compatibility backdrop blur/inset highlight, detailed wrapping, runtime capture of command help and file Timeline placement remain open. No full Git or global parity claim."
     }
   ],
   "domains": [

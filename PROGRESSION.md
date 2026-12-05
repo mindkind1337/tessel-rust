@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 308/364 (84.6 %) |
+| Cartes clôturées dans le tableau de Hopper | 309/365 (84.7 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Shared Vue-style list block spacing, localized GPUI command hover help, GPUI backdrop blur and outer/inset shadows, Compatibility drop shadow. Both live-card tests verify growth from loading to completed data with preserved row anchoring.
+Compatibility history discards the obsolete sizing pass before showing resized cards. Only final-pass navigation results are dispatched. One-pass integrations retain a bounded next-frame fallback.
 
-27 distinct tests pass: 11 hover and 18 Timeline cases, two repeated. Strict all-target/all-feature Clippy passes. Final all-feature build and hidden-window captures pass. Both images inspected: grouped bullets and shadows visible; GPUI card 404 x 185.5, Compatibility 500 x 191 logical pixels, 8 px row gap. Formatting, diff and three report-accounting checks pass.
+12 hover tests pass, including right-to-left growth near the bottom edge, viewport clamping, single action dispatch, one stable pass and first-presented-frame application metadata update. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
 
 ## Travail ouvert
 

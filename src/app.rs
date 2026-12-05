@@ -18619,8 +18619,7 @@ mod tests {
                 removed: 1,
             })),
         );
-        // The pointer remains still as the completed metadata enters the same card.
-        frame(&mut app, vec![]);
+        // The first presented frame must already use the completed card's placement.
         let (labels, _) = frame(&mut app, vec![]);
         find(&labels, "Fixture Author");
         find(&labels, "#12");
