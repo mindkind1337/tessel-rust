@@ -8,6 +8,7 @@ mod browser_input;
 mod chat_inputs;
 pub(crate) mod chat_view;
 pub(crate) mod chrome;
+mod commit_hover;
 pub(crate) mod editor_input;
 mod editor_syntax;
 mod editor_tool_inputs;
@@ -1738,6 +1739,14 @@ impl Render for TesselGpuiRoot {
         let mut snapshot = self.app.gpui_snapshot(grid_w, grid_h, SPLIT_DIVIDER_PX);
         snapshot.side_panels.history_body_height =
             snapshot.side_panels.history_height.visible(viewport_h);
+        if let Some(hover) = self.scm_input.history_hover.borrow().as_ref() {
+            let scope = (snapshot.side_panels.commits_open
+                && self
+                    .app
+                    .gpui_scm_navigation_current(snapshot.side_panels.scm_generation))
+            .then_some(snapshot.side_panels.scm_generation);
+            hover.update(cx, |state, cx| state.sync(scope, cx));
+        }
         if !self.app.state.panels.right_open
             || snapshot.side_panel.tab != crate::workspace::SideTab::Changes
         {

@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "2f1b27b",
+  "last_verified_rust_commit": "1665ae8",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-132-651724",
     "area": "Parité du survol des commits Git",
-    "status": "Lecture native des métadonnées retardée à l’ouverture effective et dimensions rapprochées de Vue ; 18 tests ciblés passent. Capture Vue instrumentée validée. Placement natif, délai de fermeture et comparaison visuelle Rust restent ouverts."
+    "status": "Historique natif : ancrage à la ligne et délais Vue validés, 23 tests distincts et Clippy strict passent. Compatibility et acceptation visuelle restent ouverts."
   },
   "reports": [
     {
@@ -910,6 +910,13 @@
       "completed": "Native history requests commit metadata only when its hover opens; brief passes perform no metadata read. Native Timeline/history card width, padding, corners and typography match the reference values. The isolated Vue capture now measures hover placement and lifecycle using synthetic events and data.",
       "validation": "18 focused tests pass: native hover delayed loading/live update/copy/open and all 17 Timeline regressions. Both ordinary and hover Vue capture modes pass. Strict all-target/all-feature Clippy passes; formatting and report checks pass.",
       "remaining": "Native row anchoring, 150 ms hide grace, quick reentry, Compatibility timing/positioning, full card styling and matched native captures remain open. No full Git or global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b690 (this publication)",
+      "completed": "Native project-history cards use a row-anchored overlay and Vue timing: 500 ms initial opening, 150 ms leave grace and 200 ms quick reentry. Moving between visible cards is immediate. Pending work and visible cards are invalidated with their SCM scope.",
+      "validation": "23 distinct focused tests pass: eight hover tests and 17 Timeline regressions (two overlap). Coverage includes delayed activation, measured placement, leave/reentry, card persistence, live metadata, copy/open, quick row switching and pending-work cancellation. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.",
+      "remaining": "Compatibility and file Timeline tooltip placement/timing, full styling, pointer triangle, selectable text and matching native runtime captures remain open. No full hover or Git parity claim."
     }
   ],
   "domains": [

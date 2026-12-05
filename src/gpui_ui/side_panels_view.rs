@@ -2402,6 +2402,11 @@ fn render_scm_commits_dock(
     tokens: &GpuiThemeTokens,
     cx: &mut Context<TesselGpuiRoot>,
 ) -> AnyElement {
+    let hover = input
+        .history_hover
+        .borrow_mut()
+        .get_or_insert_with(|| cx.new(|_| super::commit_hover::Hover::new(sp.scm_generation)))
+        .clone();
     let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
     let header = div()
         .id("gpui-scm-commits-toggle")
@@ -2634,6 +2639,45 @@ fn render_scm_commits_dock(
         let tooltip_owner = cx.entity().downgrade();
         let generation = sp.scm_generation;
         let theme = *tokens;
+        let anchor = hover.update(cx, |state, _| state.anchor(hash.clone()));
+        let measured = anchor.clone();
+        let enter_hover = hover.clone();
+        let click_hover = hover.clone();
+        let hover_key = hash.clone();
+        let factory: super::commit_hover::Factory = std::rc::Rc::new(move |cx| {
+            let owner = tooltip_owner.upgrade()?;
+            let current = owner.update(cx, |root, cx| {
+                if !root.app.gpui_scm_navigation_current(generation) {
+                    return false;
+                }
+                root.dispatch_action(
+                    GpuiAction::SidePanels(SidePanelsAction::LoadCommitInfo(tooltip_hash.clone())),
+                    cx,
+                );
+                true
+            });
+            if !current {
+                return None;
+            }
+            Some(
+                cx.new(|cx| {
+                    let subscription = Some(cx.observe(&owner, |_, _, cx| cx.notify()));
+                    TimelineTooltip {
+                        owner: tooltip_owner.clone(),
+                        target: TimelineTooltipTarget::History {
+                            generation,
+                            hash: tooltip_hash.clone(),
+                        },
+                        details: None,
+                        status: None,
+                        subscription,
+                        fr: french,
+                        tokens: theme,
+                    }
+                })
+                .into(),
+            )
+        });
         list = list.child(
             div()
                 .id(SharedString::from(row_id.clone()))
@@ -2654,38 +2698,20 @@ fn render_scm_commits_dock(
                 .when(sp.commits.selected.as_ref() == Some(&hash), |row| {
                     row.bg(tokens.accent_soft)
                 })
-                .hoverable_tooltip(move |_, cx| {
-                    if let Some(owner) = tooltip_owner.upgrade() {
-                        owner.update(cx, |root, cx| {
-                            if root.app.gpui_scm_navigation_current(generation) {
-                                root.dispatch_action(
-                                    GpuiAction::SidePanels(SidePanelsAction::LoadCommitInfo(
-                                        tooltip_hash.clone(),
-                                    )),
-                                    cx,
-                                );
-                            }
-                        });
-                    }
-                    cx.new(|cx| {
-                        let subscription = tooltip_owner
-                            .upgrade()
-                            .map(|owner| cx.observe(&owner, |_, _, cx| cx.notify()));
-                        TimelineTooltip {
-                            owner: tooltip_owner.clone(),
-                            target: TimelineTooltipTarget::History {
-                                generation,
-                                hash: tooltip_hash.clone(),
-                            },
-                            details: None,
-                            status: None,
-                            subscription,
-                            fr: french,
-                            tokens: theme,
+                .on_hover(move |inside, _, cx| {
+                    enter_hover.update(cx, |state, cx| {
+                        if *inside {
+                            state.enter(hover_key.clone(), anchor.clone(), factory.clone(), cx);
+                        } else {
+                            state.leave(cx);
                         }
-                    })
-                    .into()
+                    });
                 })
+                .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                    click_hover.update(cx, |state, cx| state.dismiss(cx));
+                })
+                .relative()
+                .child(super::commit_hover::measure(measured))
                 .px(px(12.0))
                 .py(px(2.0))
                 .rounded(px(tokens.radius_px - 1.0))
@@ -2869,6 +2895,7 @@ fn render_scm_commits_dock(
         ))
         .child(header)
         .child(list)
+        .child(hover)
         .into_any_element()
 }
 
@@ -4509,6 +4536,11 @@ impl gpui::Render for TimelineTooltip {
                         let _ = owner.update(cx, |root, cx| {
                             if !scope.current(root) {
                                 return;
+                            }
+                            if matches!(scope, TimelineTooltipTarget::History { .. })
+                                && let Some(hover) = root.scm_input.history_hover.borrow().as_ref()
+                            {
+                                hover.update(cx, |state, cx| state.dismiss(cx));
                             }
                             root.dispatch_action(open_action.clone(), cx)
                         });

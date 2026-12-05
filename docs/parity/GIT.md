@@ -375,3 +375,12 @@ Reference run `C:/Tessel-startup-qa/history-captures/history-vue-r7H06I` passed 
 Remaining: GPUI's standard tooltip still follows the pointer and uses a 500 ms hide delay; Vue anchors beside the row and uses 150 ms hide plus a 200 ms quick-reentry window. Compatibility timing/placement, borders/shadow/background, selectable text, and matched Rust hover captures remain unverified or different. This batch does not close full hover parity.
 
 Validation: 18 focused tests pass (native delayed metadata/live update/copy/open and all 17 Timeline regressions). Strict all-target/all-feature Clippy passes; formatting and report checks pass.
+
+
+### Row-anchored native history cards (b690)
+
+Native project-history cards now use an application-owned overlay instead of GPUI's generic pointer tooltip. The row records its layout bounds and the card measures its actual content before deferred drawing. Placement follows Vue's right-side preference, 8 px side gap, left fallback, and 4 px viewport inset. Loading-to-ready changes can resize and reposition the card without pointer movement.
+
+One controller is shared by the history rows: 500 ms initial entry, immediate entry while another card is visible or within 200 ms of hiding, and 150 ms leave grace. Entering the card cancels hiding. Clicking the row or opening its commit dismisses the card; copying remains available without dismissal. Project/generation changes, closing history or the panel, switching tabs and opening a modal invalidate its timers and visible card. Metadata is still loaded only when the card opens and its originating SCM scope is current.
+
+23 distinct focused tests pass: eight hover cases and 17 Timeline regressions, with two cases common to both filters. The native pointer test verifies the actual 8 px side gap, 100 ms persistence followed by hiding after 170 ms, immediate reentry, staying over the card for 220 ms, live metadata updates and copy/open controls. Controller tests cover right/left/clamped placement, cancelled brief entry, immediate row switching, expiration of quick reentry and project-change cancellation. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass. Compatibility and file Timeline still use their existing tooltip placement; styling, pointer triangle, selectable text and matched native runtime captures remain separate acceptance gaps. This is not complete hover or Git parity.

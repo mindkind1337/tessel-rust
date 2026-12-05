@@ -543,12 +543,66 @@ fn history_hover_updates_in_place_copies_hash_and_opens_commit(test: &mut gpui::
         std::thread::sleep(std::time::Duration::from_millis(15));
     }
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    let anchor = visual.debug_bounds(row).unwrap();
+    let card = visual.debug_bounds("timeline-hover").unwrap();
+    assert!(
+        (f32::from(card.right() - (anchor.left() - gpui::px(8.)))).abs() < 1.,
+        "card should sit eight pixels left of the row: {anchor:?} / {card:?}"
+    );
+    visual.simulate_mouse_move(
+        gpui::point(gpui::px(0.), gpui::px(0.)),
+        None,
+        Default::default(),
+    );
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(100));
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("timeline-hover")
+            .is_some()
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(70));
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("timeline-hover")
+            .is_none()
+    );
+    gpui::VisualTestContext::from_window(view.into(), cx).simulate_mouse_move(
+        anchor.center(),
+        None,
+        Default::default(),
+    );
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("timeline-hover")
+            .is_some(),
+        "reentry within 200ms should reopen immediately"
+    );
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     assert!(visual.debug_bounds("timeline-email-author").is_some());
     assert!(visual.debug_bounds("timeline-message-bullet").is_some());
     assert!(visual.debug_bounds("timeline-inline-links").is_some());
     assert!(visual.debug_bounds("timeline-open-github").is_some());
     let copy = visual.debug_bounds("timeline-copy-hash").unwrap().center();
     visual.simulate_mouse_move(copy, None, Default::default());
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(220));
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(
+        visual.debug_bounds("timeline-hover").is_some(),
+        "card must remain while hovered"
+    );
     visual.simulate_click(copy, Default::default());
     assert_eq!(
         cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()))

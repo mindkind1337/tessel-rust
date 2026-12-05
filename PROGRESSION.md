@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 304/359 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 305/361 (84.5 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Native history requests commit metadata only when its hover opens; brief passes perform no metadata read. Native Timeline/history card width, padding, corners and typography match the reference values. The isolated Vue capture now measures hover placement and lifecycle using synthetic events and data.
+Native project-history cards use a row-anchored overlay and Vue timing: 500 ms initial opening, 150 ms leave grace and 200 ms quick reentry. Moving between visible cards is immediate. Pending work and visible cards are invalidated with their SCM scope.
 
-18 focused tests pass: native hover delayed loading/live update/copy/open and all 17 Timeline regressions. Both ordinary and hover Vue capture modes pass. Strict all-target/all-feature Clippy passes; formatting and report checks pass.
+23 distinct focused tests pass: eight hover tests and 17 Timeline regressions (two overlap). Coverage includes delayed activation, measured placement, leave/reentry, card persistence, live metadata, copy/open, quick row switching and pending-work cancellation. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.
 
 ## Travail ouvert
 
-55 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+56 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,6 +42,7 @@ Native history requests commit metadata only when its hover opens; brief passes 
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
+| task-137-38002 | Aligner le survol Git Compatibility : ancrage à la ligne, délais 500/150/200 ms et lecture différée | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
