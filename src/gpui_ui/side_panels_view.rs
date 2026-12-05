@@ -2630,10 +2630,19 @@ fn render_scm_commits_dock(
         };
 
         let row_id = format!("scm-history-commit-{hash}");
-        let tip = format!(
-            "{} · {}\n{}",
-            row.node.author, row.node.date_short, row.node.message
-        );
+        let tip = sp
+            .commit_infos
+            .get(&hash)
+            .and_then(|value| value.as_ref())
+            .and_then(|value| value.as_ref().ok())
+            .map(|info| info.summary(french))
+            .unwrap_or_else(|| {
+                format!(
+                    "{} · {}\n{}",
+                    row.node.author, row.node.date_short, row.node.message
+                )
+            });
+        let hover_hash = hash.clone();
         let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
         list = list.child(
             div()
@@ -2655,6 +2664,16 @@ fn render_scm_commits_dock(
                 .when(sp.commits.selected.as_ref() == Some(&hash), |row| {
                     row.bg(tokens.accent_soft)
                 })
+                .on_hover(cx.listener(move |root, hovered, _, cx| {
+                    if *hovered {
+                        root.dispatch_action(
+                            GpuiAction::SidePanels(SidePanelsAction::LoadCommitInfo(
+                                hover_hash.clone(),
+                            )),
+                            cx,
+                        );
+                    }
+                }))
                 .tooltip(move |_, cx| {
                     cx.new(|_| super::chrome::ToolbarTooltip {
                         text: tip.clone().into(),

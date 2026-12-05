@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 300/354 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 301/355 (84.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Aligned Commits header labels/count placement and icon controls in both renderers. Compatibility history subjects align left with expansion chevrons and accessible help/refresh controls.
+Added on-demand, per-project commit hover metadata through the serialized local/SSH history worker. Full author/email, timestamp, message and Git show change counts are parsed and cached; old project replies are dropped. Both renderers consume this metadata foundation.
 
-13 focused history tests pass (11 integration tests, native keyboard/pointer history navigation, full-panel Compatibility at two heights). Both rebuilt renderers captured and inspected in b3abd9bd74004e198a3a313f2b5c70d1. Three report-accounting tests and formatting pass. Strict all-target/all-feature Clippy and diff checks pass.
+13 focused tests pass: six worker cases, project-switch cache invalidation, native keyboard/pointer navigation, authenticated isolated SSH metadata/statistics, three real-Git local cases, and Compatibility controls. Three report-accounting tests, formatting and diff checks pass. Strict all-target/all-feature Clippy passes.
 
 ## Travail ouvert
 

@@ -4,7 +4,7 @@ use super::{
     project_status::{capture, setup},
 };
 use crate::side_panels_model::{
-    COMMIT_PROBE_LIMIT, CommitChangedFile, CommitHistoryRow, CommitNode, history_refs,
+    COMMIT_PROBE_LIMIT, CommitChangedFile, CommitHistoryRow, CommitNode, commit_info, history_refs,
 };
 use std::{
     collections::VecDeque,
@@ -154,6 +154,20 @@ fn tree_script(root: &str, hash: &str, file: Option<&CommitChangedFile>) -> Resu
     }
     Ok(input)
 }
+fn info_script(root: &str, hash: &str) -> Result<String, String> {
+    if !valid_hash(hash) {
+        return Err("Invalid Git commit.".into());
+    }
+    Ok(repo(root)?
+        + &format!(
+            "git --no-pager show -s --no-show-signature --no-color '{}' {hash} -- || exit 2\nexec git --no-pager show --format= --numstat -z --no-show-signature --no-color --no-ext-diff --no-textconv {hash} --\n",
+            commit_info::FORMAT
+        ))
+}
+fn info(raw: &str, hash: &str) -> Result<commit_info::Info, String> {
+    let (info, remainder) = commit_info::Info::parse(raw, hash)?;
+    info.with_numstat(remainder)
+}
 fn valid_path(path: &str) -> bool {
     !path.contains(['\0', '\u{fffd}']) && path.split('/').all(|p| !matches!(p, "" | "." | ".."))
 }
@@ -198,10 +212,12 @@ fn files(raw: &str) -> Result<Vec<CommitChangedFile>, String> {
 pub(crate) enum Request {
     Log { base: Option<String> },
     Files(String),
+    Info(String),
 }
 pub(crate) enum Reply {
     Log(Vec<CommitHistoryRow>),
     Files(String, Vec<CommitChangedFile>),
+    Info(commit_info::Info),
 }
 impl Request {
     fn load(&self, ssh: tokio::process::Command, host: Host, root: &str) -> Result<Reply, String> {
@@ -210,6 +226,10 @@ impl Request {
                 let out = capture(ssh, host, &log_script(root, base.as_deref())?)?;
                 Ok(Reply::Log(rows(&out)?))
             }
+            Self::Info(hash) => Ok(Reply::Info(info(
+                &capture(ssh, host, &info_script(root, hash)?)?,
+                hash,
+            )?)),
             Self::Files(hash) => Ok(Reply::Files(
                 hash.clone(),
                 files(&capture(ssh, host, &tree_script(root, hash, None)?)?)?,
@@ -251,6 +271,7 @@ impl Source {
                     )
                     .map(Reply::Log)
                 }
+                Request::Info(hash) => commit_info::load(&root, hash).map(Reply::Info),
                 Request::Files(hash) if valid_hash(hash) => {
                     crate::side_panels_model::load_commit_files(&root, hash)
                         .map(|files| Reply::Files(hash.clone(), files))
@@ -397,7 +418,58 @@ mod tests {
         let (request, result) = wait(&mut worker);
         assert_eq!(request, Request::Files(missing));
         assert!(result.is_err());
-        assert!(source.load(&Request::Files("--all".into())).is_err());
+        assert!(
+            source
+                .clone()
+                .load(&Request::Files("--all".into()))
+                .is_err()
+        );
+        worker.request(Request::Info(hash.clone()));
+        worker.request(Request::Info(hash.clone()));
+        assert_eq!(worker.queue.len(), 1);
+        let (request, reply) = wait(&mut worker);
+        assert_eq!(request, Request::Info(hash.clone()));
+        let Ok(Reply::Info(details)) = reply else {
+            panic!("Expected commit details")
+        };
+        assert_eq!(details.hash, hash);
+        assert_eq!(details.email, "fixture@example.invalid");
+        assert_eq!(details.files, 1);
+        assert_eq!(details.added, 1);
+        assert_eq!(details.removed, 0);
+        assert!(source.load(&Request::Info("--all".into())).is_err());
+    }
+
+    #[test]
+    fn history_info_remote_framing_rejects_wrong_identity_and_incomplete_payloads() {
+        let hash = "a".repeat(40);
+        let metadata =
+            format!("{hash}\0Fixture\0fixture@example.invalid\x001700000000\0Subject\n\nBody\n\0");
+        let raw = format!("{metadata}2\t1\tfile\0");
+        let details = info(&raw, &hash).unwrap();
+        assert_eq!(details.timestamp, 1700000000);
+        assert_eq!((details.files, details.added, details.removed), (1, 2, 1));
+        assert_eq!(details.message, "Subject\n\nBody");
+        assert!(info(&raw, &"b".repeat(40)).is_err());
+        assert!(info(&format!("{metadata}2\t1\tfile"), &hash).is_err());
+        assert!(info(&raw.replace("1700000000", "9223372036854775807"), &hash).is_err());
+        assert!(info_script("/repo", "--all").is_err());
+        assert!(info_script("/repo", "a;touch sentinel").is_err());
+        let script = info_script("/repo", &hash).unwrap();
+        assert!(script.contains("--no-ext-diff --no-textconv"));
+        assert!(script.contains(commit_info::FORMAT));
+        let (tx, rx) = mpsc::channel();
+        let mut worker = Worker {
+            pending: Some(Pending {
+                epoch: 0,
+                request: Request::Info(hash),
+                reply: rx,
+            }),
+            ..Default::default()
+        };
+        worker.reset();
+        tx.send(Ok(Reply::Info(details))).ok().unwrap();
+        assert!(worker.poll_source(None).is_none());
     }
 
     #[test]
@@ -591,6 +663,49 @@ git merge -q --no-ff feature -m merge
         assert!(head.node.refs.iter().any(|r| r.contains("main")));
         let first = rows.iter().find(|r| r.node.subject == "first").unwrap();
         assert!(first.node.refs.contains(&"origin/main".into()));
+        let details = |hash: &str| match Request::Info(hash.into())
+            .load(ssh(), host.clone(), &root)
+            .unwrap()
+        {
+            Reply::Info(info) => info,
+            _ => panic!("Expected hover metadata"),
+        };
+        let first_info = details(&first.node.hash);
+        assert_eq!(
+            (first_info.files, first_info.added, first_info.removed),
+            (2, 3, 0)
+        );
+        assert_eq!(first_info.email, "test@example.invalid");
+        let second = rows.iter().find(|r| r.node.subject == "second").unwrap();
+        let second_info = details(&second.node.hash);
+        assert_eq!(second_info.message, "second\n\nbody line");
+        assert_eq!(
+            (second_info.files, second_info.added, second_info.removed),
+            (2, 1, 0)
+        );
+        let merge_info = details(&head.node.hash);
+        let reference = run(&(repo(&root).unwrap()
+            + &format!("git show --format= --shortstat {} --\n", head.node.hash)));
+        let count = |pattern| {
+            regex::Regex::new(pattern)
+                .unwrap()
+                .captures(&reference)
+                .map(|c| c[1].parse::<u64>().unwrap())
+                .unwrap_or(0)
+        };
+        assert_eq!(
+            (
+                merge_info.files as u64,
+                merge_info.added,
+                merge_info.removed
+            ),
+            (
+                count(r"(\d+) files? changed"),
+                count(r"(\d+) insertions?\(\+\)"),
+                count(r"(\d+) deletions?\(-\)")
+            )
+        );
+
         assert!(changed(&first.node.hash).iter().all(|f| f.status == "A"));
         assert_eq!(
             rows.iter()

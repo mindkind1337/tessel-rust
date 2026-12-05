@@ -1025,6 +1025,10 @@ fn local_commit_files_preserve_renames_stats_root_merge_and_literal_diffs() {
     run(&["add", "--all"]);
     run(&["commit", "-m", "root"]);
     let root = run(&["rev-parse", "HEAD"]).trim().to_owned();
+    let details = side_panels_model::commit_info::load(repo.path(), &root).unwrap();
+    assert_eq!(details.email, "fixture@example.invalid");
+    assert_eq!((details.files, details.added, details.removed), (2, 3, 0));
+    assert!(details.summary(true).contains("2 fichiers modifiés"));
     let files = load_commit_files(repo.path(), &root).unwrap();
     assert_eq!(files.len(), 2);
     assert!(
@@ -1051,6 +1055,8 @@ fn local_commit_files_preserve_renames_stats_root_merge_and_literal_diffs() {
     assert_eq!((rename.added, rename.removed), (Some(0), Some(0)));
     let patch = load_commit_file_diff(repo.path(), &hash, rename).unwrap();
     assert!(patch.contains("rename from old name.txt") && patch.contains("rename to new name.txt"));
+    let details = side_panels_model::commit_info::load(repo.path(), &hash).unwrap();
+    assert_eq!((details.files, details.added, details.removed), (4, 2, 0));
     let binary = files.iter().find(|f| f.path == "binary.bin").unwrap();
     assert_eq!((binary.added, binary.removed), (None, None));
     let literal = files.iter().find(|f| f.path == "[x].txt").unwrap();
@@ -1076,6 +1082,23 @@ fn local_commit_files_preserve_renames_stats_root_merge_and_literal_diffs() {
     run(&["commit", "-am", "main"]);
     run(&["merge", "--no-ff", "side", "-m", "merge"]);
     let merge = run(&["rev-parse", "HEAD"]).trim().to_owned();
+    let details = side_panels_model::commit_info::load(repo.path(), &merge).unwrap();
+    let reference = run(&["show", "--format=", "--shortstat", &merge]);
+    let count = |pattern| {
+        regex::Regex::new(pattern)
+            .unwrap()
+            .captures(&reference)
+            .map(|c| c[1].parse::<u64>().unwrap())
+            .unwrap_or(0)
+    };
+    assert_eq!(
+        (details.files as u64, details.added, details.removed),
+        (
+            count(r"(\d+) files? changed"),
+            count(r"(\d+) insertions?\(\+\)"),
+            count(r"(\d+) deletions?\(-\)")
+        )
+    );
     let files = load_commit_files(repo.path(), &merge).unwrap();
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].path, "side.txt");

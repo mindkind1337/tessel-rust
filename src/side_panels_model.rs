@@ -24,6 +24,8 @@ use crate::git;
 pub mod branch_compare;
 #[path = "commit_files.rs"]
 pub mod commit_files;
+#[path = "commit_info.rs"]
+pub mod commit_info;
 #[path = "history_refs.rs"]
 pub mod history_refs;
 

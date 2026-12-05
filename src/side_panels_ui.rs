@@ -43,6 +43,7 @@ pub enum SidePanelsAction {
     DeleteSession(SessionHistoryEntry),
     CopyText(String),
     RefreshCommits,
+    LoadCommitInfo(String),
     ToggleExpandCommit(String),
     OpenCommitDiff {
         commit_hash: String,
@@ -112,6 +113,7 @@ pub struct SidePanelsUiState {
     last_commit_reveal: u64,
     pub history_loading: bool,
     pub history_error: Option<String>,
+    pub commit_infos: crate::side_panels_model::commit_info::Cache,
     pub commit_files_loading: BTreeSet<String>,
     pub commit_files_errors: BTreeMap<String, String>,
     pub expanded_commits: BTreeSet<String>,
@@ -1256,7 +1258,20 @@ pub fn show_scm_history_section(
                         subject_btn.scroll_to_me(None);
                         state.last_commit_reveal = commits.focus_generation;
                     }
-                    if subject_btn.on_hover_text(&row.node.message).clicked() {
+                    if subject_btn.hovered()
+                        && !state.commit_infos.contains_key(&row.node.hash)
+                        && out.is_none()
+                    {
+                        out = Some(SidePanelsAction::LoadCommitInfo(row.node.hash.clone()));
+                    }
+                    let tooltip = state
+                        .commit_infos
+                        .get(&row.node.hash)
+                        .and_then(|value| value.as_ref())
+                        .and_then(|value| value.as_ref().ok())
+                        .map(|info| info.summary(french))
+                        .unwrap_or_else(|| row.node.message.clone());
+                    if subject_btn.on_hover_text(tooltip).clicked() {
                         out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
                     }
                     for badge in row.badges.iter().take(2) {

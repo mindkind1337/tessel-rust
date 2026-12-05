@@ -14184,6 +14184,7 @@ impl Tessel {
             self.side_panels_ui.commit_files_errors.clear();
             self.side_panels_ui.expanded_commits.clear();
             self.side_panels_ui.commit_files_cache.clear();
+            self.side_panels_ui.commit_infos.clear();
             self.scm_panel.reset();
             self.pending_scm_discard = None;
             self.commit_in_flight = false;
@@ -14656,6 +14657,11 @@ impl Tessel {
                 self.side_panels_ui.focus_generation = self.scm_commits_cache.focus_generation;
                 self.side_panels_ui.history_error = None;
             }
+            (Request::Info(requested), Ok(Reply::Info(info))) if requested == info.hash => {
+                self.side_panels_ui
+                    .commit_infos
+                    .insert(requested, Some(Ok(info)));
+            }
             (Request::Files(requested), Ok(Reply::Files(hash, files))) if requested == hash => {
                 self.side_panels_ui.commit_files_loading.remove(&hash);
                 self.side_panels_ui.commit_files_errors.remove(&hash);
@@ -14667,6 +14673,11 @@ impl Tessel {
                     .unwrap_or_else(|| "Invalid history reply.".into());
                 match request {
                     Request::Log { .. } => self.side_panels_ui.history_error = Some(error),
+                    Request::Info(hash) => {
+                        self.side_panels_ui
+                            .commit_infos
+                            .insert(hash, Some(Err(error)));
+                    }
                     Request::Files(hash) => {
                         self.side_panels_ui.commit_files_loading.remove(&hash);
                         self.side_panels_ui.commit_files_errors.insert(hash, error);
@@ -14687,6 +14698,7 @@ impl Tessel {
         self.side_panels_ui.history_error = None;
         self.side_panels_ui.expanded_commits.clear();
         self.side_panels_ui.commit_files_cache.clear();
+        self.side_panels_ui.commit_infos.clear();
         self.side_panels_ui.commit_files_errors.clear();
         self.side_panels_ui.commit_files_loading.clear();
         if self.history_source().is_some() {
@@ -15249,6 +15261,20 @@ impl Tessel {
             SidePanelsAction::RefreshCommits => {
                 self.side_panels_ui.commits_open = true;
                 self.refresh_scm_commits();
+            }
+            SidePanelsAction::LoadCommitInfo(hash) => {
+                self.sync_git_project();
+                if self
+                    .scm_commits_cache
+                    .visible_rows()
+                    .any(|r| r.node.hash == hash)
+                    && !self.side_panels_ui.commit_infos.contains_key(&hash)
+                    && self.history_source().is_some()
+                {
+                    self.side_panels_ui.commit_infos.insert(hash.clone(), None);
+                    self.remote_history
+                        .request(crate::remote::project_history::Request::Info(hash));
+                }
             }
             SidePanelsAction::ToggleExpandCommit(hash) => self.toggle_history_commit(hash),
             SidePanelsAction::OpenCommitDiff {
@@ -18491,6 +18517,21 @@ mod tests {
         let ctx = egui::Context::default();
         app.handle_side_panels_action(
             &ctx,
+            crate::side_panels_ui::SidePanelsAction::LoadCommitInfo(hash.clone()),
+        );
+        assert!(matches!(
+            app.side_panels_ui.commit_infos.get(&hash),
+            Some(None)
+        ));
+        assert!(
+            app.gpui_snapshot(1000., 700., 2.5)
+                .side_panels
+                .commit_infos
+                .contains_key(&hash)
+        );
+
+        app.handle_side_panels_action(
+            &ctx,
             crate::side_panels_ui::SidePanelsAction::ToggleExpandCommit(hash.clone()),
         );
         let _ = ctx.run(Default::default(), |ctx| {
@@ -18500,6 +18541,12 @@ mod tests {
         app.state.add_remote_project(&key, "/second").unwrap();
         app.sync_git_project();
         assert!(app.scm_commits_cache.rows.is_empty());
+        assert!(app.side_panels_ui.commit_infos.is_empty());
+        app.handle_side_panels_action(
+            &ctx,
+            crate::side_panels_ui::SidePanelsAction::LoadCommitInfo(hash.clone()),
+        );
+        assert!(app.side_panels_ui.commit_infos.is_empty());
         assert!(app.side_panels_ui.expanded_commits.is_empty());
         app.handle_side_panels_action(
             &ctx,

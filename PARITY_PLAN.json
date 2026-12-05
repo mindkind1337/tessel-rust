@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "8f0b4bd",
+  "last_verified_rust_commit": "418f5d2",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "En-têtes Commits et lignes Compatibility alignés ; 13 tests ciblés et captures des deux interfaces vérifiés. Clippy strict validé. Prochain lot : survol détaillé, métadonnées/statistiques locales et SSH, actions Timeline."
+    "status": "Métadonnées et statistiques de survol validées en local et sur SSH authentifié isolé (13 tests ciblés). Clippy strict validé. Carte Timeline interactive, actions et synchronisation du survol restent ouvertes."
   },
   "reports": [
     {
@@ -882,6 +882,13 @@
       "completed": "Aligned Commits header labels/count placement and icon controls in both renderers. Compatibility history subjects align left with expansion chevrons and accessible help/refresh controls.",
       "validation": "13 focused history tests pass (11 integration tests, native keyboard/pointer history navigation, full-panel Compatibility at two heights). Both rebuilt renderers captured and inspected in b3abd9bd74004e198a3a313f2b5c70d1. Three report-accounting tests and formatting pass. Strict all-target/all-feature Clippy and diff checks pass.",
       "remaining": "Full commit hover with scoped local/SSH metadata and statistics, interactive copy/open/GitHub actions, and broader Git comparison gaps remain. No global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b686 (this publication)",
+      "completed": "Added on-demand, per-project commit hover metadata through the serialized local/SSH history worker. Full author/email, timestamp, message and Git show change counts are parsed and cached; old project replies are dropped. Both renderers consume this metadata foundation.",
+      "validation": "13 focused tests pass: six worker cases, project-switch cache invalidation, native keyboard/pointer navigation, authenticated isolated SSH metadata/statistics, three real-Git local cases, and Compatibility controls. Three report-accounting tests, formatting and diff checks pass. Strict all-target/all-feature Clippy passes.",
+      "remaining": "Interactive Timeline-style card, GitHub link, live tooltip refresh, relative/local dates, copy/open actions and exact hover timing remain open. No complete history parity claim."
     }
   ],
   "domains": [
