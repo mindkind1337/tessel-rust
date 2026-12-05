@@ -107,6 +107,12 @@ impl State {
                         pal.text_strong.gamma_multiply(0.14),
                     ))
                     .corner_radius(6)
+                    .shadow(egui::epaint::Shadow {
+                        offset: [0, 16],
+                        blur: 36,
+                        spread: 0,
+                        color: egui::Color32::from_black_alpha(61),
+                    })
                     .inner_margin(egui::Margin::symmetric(12, 10))
                     .show(ui, |ui| {
                         ui.set_max_width(474.);

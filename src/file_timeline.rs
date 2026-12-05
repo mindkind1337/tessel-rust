@@ -662,6 +662,17 @@ pub fn message_lines(message: &str) -> impl Iterator<Item = (bool, &str)> {
     })
 }
 
+/// Vue groups adjacent bullet lines into one list, even across blank lines.
+/// The middle flag starts a paragraph/list block (8px margin, rather than per-item spacing).
+pub fn message_layout_lines(message: &str) -> impl Iterator<Item = (bool, bool, &str)> {
+    let mut previous_bullet = false;
+    message_lines(message).map(move |(bullet, line)| {
+        let starts_block = !bullet || !previous_bullet;
+        previous_bullet = bullet;
+        (bullet, starts_block, line)
+    })
+}
+
 #[derive(Debug)]
 pub struct MessagePart<'a> {
     pub text: &'a str,
@@ -980,9 +991,15 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
         icon(ui, '\u{ea82}', None, pal.text_dim);
         ui.label(details.heading.trim_start_matches(", "));
     });
-    for (bullet, line) in message_lines(&details.text) {
+    ui.spacing_mut().item_spacing.y = 0.;
+    for (bullet, starts_block, line) in message_layout_lines(&details.text) {
+        if starts_block {
+            ui.add_space(8.);
+        }
         ui.horizontal_wrapped(|ui| {
+            ui.set_min_height(18.75);
             if bullet {
+                ui.add_space(12.);
                 ui.label("•");
             }
             ui.spacing_mut().item_spacing.x = 0.;
@@ -999,6 +1016,7 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
             }
         });
     }
+    ui.spacing_mut().item_spacing.y = 8.;
     if let Some(rx) = details.stats {
         if let Some(stats) = *rx.borrow() {
             ui.separator();
@@ -1254,6 +1272,22 @@ mod tests {
                 (true, "third"),
                 (false, "+literal"),
                 (false, "-")
+            ]
+        );
+    }
+
+    #[test]
+    fn file_timeline_message_layout_groups_lists_like_vue() {
+        assert_eq!(
+            message_layout_lines("Title\n\n- one\n\n* two\nParagraph\n+ three\r\n- four")
+                .collect::<Vec<_>>(),
+            [
+                (false, true, "Title"),
+                (true, true, "one"),
+                (true, false, "two"),
+                (false, true, "Paragraph"),
+                (true, true, "three"),
+                (true, false, "four")
             ]
         );
     }

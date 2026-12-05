@@ -520,6 +520,9 @@ fn history_hover_updates_in_place_copies_hash_and_opens_commit(test: &mut gpui::
             .debug_bounds("timeline-hover")
             .is_some()
     );
+    let loading_card = gpui::VisualTestContext::from_window(view.into(), cx)
+        .debug_bounds("timeline-hover")
+        .unwrap();
     // Keep the pointer still: the same hover entity must update when its worker completes.
     loop {
         view.update(cx, |root, _, cx| {
@@ -545,6 +548,10 @@ fn history_hover_updates_in_place_copies_hash_and_opens_commit(test: &mut gpui::
     let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
     let anchor = visual.debug_bounds(row).unwrap();
     let card = visual.debug_bounds("timeline-hover").unwrap();
+    assert!(
+        card.size.height > loading_card.size.height,
+        "completed metadata must resize the loading card"
+    );
     assert!(
         (f32::from(card.right() - (anchor.left() - gpui::px(8.)))).abs() < 1.,
         "card should sit eight pixels left of the row: {anchor:?} / {card:?}"

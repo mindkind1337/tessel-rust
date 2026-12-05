@@ -4369,6 +4369,20 @@ impl gpui::Render for TimelineTooltip {
                 .line_height(px(18.75))
                 .child(glyph.to_string())
         };
+        let bg = self.tokens.surface_3;
+        let fg = self.tokens.text_strong;
+        let border = self.tokens.border;
+        let help = move |label: &'static str| {
+            move |_: &mut gpui::Window, cx: &mut gpui::App| {
+                cx.new(|_| super::chrome::ToolbarTooltip {
+                    text: label.into(),
+                    bg,
+                    fg,
+                    border,
+                })
+                .into()
+            }
+        };
         let mut panel = div()
             .debug_selector(|| "timeline-hover".into())
             .flex()
@@ -4378,6 +4392,11 @@ impl gpui::Render for TimelineTooltip {
             .px(px(12.))
             .py(px(10.))
             .rounded(px(6.))
+            .shadow(vec![
+                gpui::BoxShadow::new(px(0.), px(16.), gpui::rgba(0x0000003d)).blur_radius(px(36.)),
+                gpui::BoxShadow::new(px(0.), px(1.), gpui::rgba(0xffffff0f)).inset(),
+            ])
+            .backdrop_filter(vec![gpui::Filter::Blur(px(40.))])
             .bg(rgba_with_alpha(self.tokens.backdrop, 0.9))
             .border_1()
             .border_color(rgba_with_alpha(self.tokens.text_strong, 0.14))
@@ -4449,7 +4468,9 @@ impl gpui::Render for TimelineTooltip {
                 head.child(icon('\u{ea82}').text_color(self.tokens.text_dim))
                     .child(d.heading.trim_start_matches(", ").to_owned()),
             );
-            for (index, (bullet, line)) in crate::file_timeline::message_lines(&d.text).enumerate()
+            let mut message = div().flex().flex_col();
+            for (index, (bullet, starts_block, line)) in
+                crate::file_timeline::message_layout_lines(&d.text).enumerate()
             {
                 let mut label = String::new();
                 let mut runs = Vec::new();
@@ -4495,18 +4516,22 @@ impl gpui::Render for TimelineTooltip {
                                 }),
                         );
                 }
-                panel = panel.child(if bullet {
+                let row = if bullet {
                     div()
                         .flex()
                         .debug_selector(|| "timeline-message-bullet".into())
                         .items_start()
                         .gap_1()
-                        .pl_2()
+                        .pl(px(12.))
                         .child("•")
                         .child(text)
                 } else {
                     text
-                });
+                };
+                message = message.child(row.when(index > 0 && starts_block, |row| row.mt(px(8.))));
+            }
+            if !d.text.trim().is_empty() {
+                panel = panel.child(message);
             }
             let separator = || {
                 div()
@@ -4559,6 +4584,7 @@ impl gpui::Render for TimelineTooltip {
                     }))
                     .role(gpui::Role::Button)
                     .aria_label(crate::file_timeline::copy_hash_label(self.fr))
+                    .tooltip(help(crate::file_timeline::copy_hash_label(self.fr)))
                     .child(icon('\u{ebcc}'));
                 let owner = self.owner.clone();
                 let scope = self.target.clone();
@@ -4566,6 +4592,11 @@ impl gpui::Render for TimelineTooltip {
                 let open = div()
                     .id("timeline-open-commit")
                     .debug_selector(|| "timeline-open-commit".into())
+                    .tooltip(help(if self.fr {
+                        "Ouvrir le commit"
+                    } else {
+                        "Open Commit"
+                    }))
                     .cursor_pointer()
                     .text_color(self.tokens.accent)
                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -4597,6 +4628,11 @@ impl gpui::Render for TimelineTooltip {
                             div()
                                 .id("timeline-open-github")
                                 .debug_selector(|| "timeline-open-github".into())
+                                .tooltip(help(if self.fr {
+                                    "Ouvrir sur GitHub"
+                                } else {
+                                    "Open on GitHub"
+                                }))
                                 .cursor_pointer()
                                 .text_color(self.tokens.accent)
                                 .on_click(cx.listener(move |_, _, _, cx| {

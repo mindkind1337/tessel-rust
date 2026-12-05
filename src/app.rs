@@ -18604,6 +18604,7 @@ mod tests {
                 .iter()
                 .any(|(text, _)| text == "Loading…" || text == "Chargement…")
         );
+        let loading_card = app.side_panels_ui.history_hover.geometry().unwrap().1;
         app.side_panels_ui.commit_infos.insert(
             hash.clone(),
             Some(Ok(crate::side_panels_model::commit_info::Info {
@@ -18629,6 +18630,10 @@ mod tests {
                 .any(|(text, _)| text == "2 files changed," || text == "2 fichiers modifiés,")
         );
         let (anchor, card) = app.side_panels_ui.history_hover.geometry().unwrap();
+        assert!(
+            card.height() > loading_card.height(),
+            "completed metadata must resize the loading card"
+        );
         assert!(
             (card.right() - (anchor.left() - 8.)).abs() < 1.,
             "card must anchor beside the entire row: {anchor:?} {card:?}"
