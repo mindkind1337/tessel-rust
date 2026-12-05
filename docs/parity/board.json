@@ -5,7 +5,7 @@
     "To do": 7,
     "Doing": 30,
     "Review": 17,
-    "Done": 301
+    "Done": 302
   },
   "open": [
     {
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "Doing",
-      "id": "task-125-728076",
-      "title": "Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue"
     },
     {
       "state": "Doing",
@@ -192,6 +187,11 @@
       "state": "Doing",
       "id": "task-109-819103",
       "title": "Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust"
+    },
+    {
+      "state": "Doing",
+      "id": "task-125-728076",
+      "title": "Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue"
     },
     {
       "state": "Review",

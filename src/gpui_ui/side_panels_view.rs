@@ -2630,20 +2630,11 @@ fn render_scm_commits_dock(
         };
 
         let row_id = format!("scm-history-commit-{hash}");
-        let tip = sp
-            .commit_infos
-            .get(&hash)
-            .and_then(|value| value.as_ref())
-            .and_then(|value| value.as_ref().ok())
-            .map(|info| info.summary(french))
-            .unwrap_or_else(|| {
-                format!(
-                    "{} · {}\n{}",
-                    row.node.author, row.node.date_short, row.node.message
-                )
-            });
         let hover_hash = hash.clone();
-        let (bg, fg, border) = (tokens.surface, tokens.text, tokens.border);
+        let tooltip_hash = hash.clone();
+        let tooltip_owner = cx.entity().downgrade();
+        let generation = sp.scm_generation;
+        let theme = *tokens;
         list = list.child(
             div()
                 .id(SharedString::from(row_id.clone()))
@@ -2674,12 +2665,23 @@ fn render_scm_commits_dock(
                         );
                     }
                 }))
-                .tooltip(move |_, cx| {
-                    cx.new(|_| super::chrome::ToolbarTooltip {
-                        text: tip.clone().into(),
-                        bg,
-                        fg,
-                        border,
+                .hoverable_tooltip(move |_, cx| {
+                    cx.new(|cx| {
+                        let subscription = tooltip_owner
+                            .upgrade()
+                            .map(|owner| cx.observe(&owner, |_, _, cx| cx.notify()));
+                        TimelineTooltip {
+                            owner: tooltip_owner.clone(),
+                            target: TimelineTooltipTarget::History {
+                                generation,
+                                hash: tooltip_hash.clone(),
+                            },
+                            details: None,
+                            status: None,
+                            subscription,
+                            fr: french,
+                            tokens: theme,
+                        }
                     })
                     .into()
                 })
@@ -4185,8 +4187,10 @@ fn render_timeline(
                             }
                             TimelineTooltip {
                                 owner: owner.clone(),
-                                path: hover_path.clone(),
+                                target: TimelineTooltipTarget::File(hover_path.clone()),
                                 details,
+                                status: None,
+                                subscription: None,
                                 fr,
                                 tokens: theme,
                             }
@@ -4255,15 +4259,80 @@ fn render_empty_note(text: &str, tokens: &GpuiThemeTokens) -> AnyElement {
         .into_any_element()
 }
 
+#[derive(Clone)]
+enum TimelineTooltipTarget {
+    File(std::path::PathBuf),
+    History { generation: u64, hash: String },
+}
+impl TimelineTooltipTarget {
+    fn current(&self, root: &mut TesselGpuiRoot) -> bool {
+        match self {
+            Self::File(_) => true,
+            Self::History { generation, .. } => root.app.gpui_scm_navigation_current(*generation),
+        }
+    }
+    fn open(&self, hash: &str) -> GpuiAction {
+        match self {
+            Self::File(path) => GpuiAction::Timeline(crate::file_timeline::Action::Open(
+                path.clone(),
+                Some(hash.into()),
+                false,
+            )),
+            Self::History { .. } => {
+                GpuiAction::SidePanels(SidePanelsAction::SelectHistoryCommit(hash.into()))
+            }
+        }
+    }
+}
+
 struct TimelineTooltip {
     owner: gpui::WeakEntity<TesselGpuiRoot>,
-    path: std::path::PathBuf,
+    target: TimelineTooltipTarget,
     fr: bool,
     details: Option<crate::file_timeline::Details>,
+    status: Option<&'static str>,
+    // Keep the owner observation alive while this hover card is open.
+    subscription: Option<gpui::Subscription>,
     tokens: GpuiThemeTokens,
 }
 impl gpui::Render for TimelineTooltip {
     fn render(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _ = &self.subscription;
+        if let TimelineTooltipTarget::History { generation, hash } = &self.target {
+            let info = self.owner.upgrade().and_then(|owner| {
+                owner
+                    .read(cx)
+                    .app
+                    .gpui_history_hover_info(*generation, hash)
+                    .cloned()
+            });
+            self.details = None;
+            self.status = match info {
+                Some(Some(Ok(info))) => {
+                    self.details = Some(crate::file_timeline::Details::from_commit_info(
+                        &info,
+                        self.fr,
+                        chrono::Utc::now().timestamp(),
+                    ));
+                    None
+                }
+                Some(Some(Err(_))) => Some(if self.fr {
+                    "Détails indisponibles. Actualisez l’historique pour réessayer."
+                } else {
+                    "Details unavailable. Refresh history to retry."
+                }),
+                Some(None) => Some(if self.fr {
+                    "Chargement…"
+                } else {
+                    "Loading…"
+                }),
+                None => Some(if self.fr {
+                    "Ce commit n’est plus actif."
+                } else {
+                    "This commit is no longer active."
+                }),
+            };
+        }
         let mut panel = div()
             .debug_selector(|| "timeline-hover".into())
             .flex()
@@ -4276,6 +4345,9 @@ impl gpui::Render for TimelineTooltip {
             .text_color(self.tokens.text)
             .text_size(px(12.))
             .whitespace_normal();
+        if let Some(status) = self.status {
+            panel = panel.child(status);
+        }
         if let Some(d) = &self.details {
             let mut head = div().flex().items_center().gap_1();
             if let Some(icon) = &d.avatar {
@@ -4303,6 +4375,7 @@ impl gpui::Render for TimelineTooltip {
                 head = if let Some(target) = target {
                     let target = target.clone();
                     let owner = self.owner.clone();
+                    let scope = self.target.clone();
                     head.child(
                         name.id("timeline-email-author")
                             .debug_selector(|| "timeline-email-author".into())
@@ -4311,6 +4384,9 @@ impl gpui::Render for TimelineTooltip {
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.stop_propagation();
                                 let _ = owner.update(cx, |root, cx| {
+                                    if !scope.current(root) {
+                                        return;
+                                    }
                                     root.dispatch_action(
                                         GpuiAction::Timeline(
                                             crate::file_timeline::Action::OpenMail(target.clone()),
@@ -4352,6 +4428,7 @@ impl gpui::Render for TimelineTooltip {
                     text = text.child(styled);
                 } else {
                     let owner = self.owner.clone();
+                    let scope = self.target.clone();
                     text = text
                         .debug_selector(|| "timeline-inline-links".into())
                         .child(
@@ -4359,6 +4436,9 @@ impl gpui::Render for TimelineTooltip {
                                 .on_click(ranges, move |i, _, cx| {
                                     cx.stop_propagation();
                                     let _ = owner.update(cx, |root, cx| {
+                                        if !scope.current(root) {
+                                            return;
+                                        }
                                         root.dispatch_action(
                                             GpuiAction::Timeline(actions[i].clone()),
                                             cx,
@@ -4395,6 +4475,8 @@ impl gpui::Render for TimelineTooltip {
             }
             if let Some(hash) = &d.hash {
                 let copy = hash.clone();
+                let copy_owner = self.owner.clone();
+                let copy_scope = self.target.clone();
                 let action = div()
                     .id("timeline-copy-hash")
                     .debug_selector(|| "timeline-copy-hash".into())
@@ -4402,12 +4484,18 @@ impl gpui::Render for TimelineTooltip {
                     .text_color(self.tokens.accent)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.stop_propagation();
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
+                        let _ = copy_owner.update(cx, |root, cx| {
+                            if copy_scope.current(root) {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                    copy.clone(),
+                                ));
+                            }
+                        });
                     }))
                     .child(crate::file_timeline::copy_hash_label(self.fr));
                 let owner = self.owner.clone();
-                let path = self.path.clone();
-                let id = hash.clone();
+                let scope = self.target.clone();
+                let open_action = self.target.open(hash);
                 let open = div()
                     .id("timeline-open-commit")
                     .debug_selector(|| "timeline-open-commit".into())
@@ -4416,20 +4504,17 @@ impl gpui::Render for TimelineTooltip {
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.stop_propagation();
                         let _ = owner.update(cx, |root, cx| {
-                            root.dispatch_action(
-                                GpuiAction::Timeline(crate::file_timeline::Action::Open(
-                                    path.clone(),
-                                    Some(id.clone()),
-                                    false,
-                                )),
-                                cx,
-                            )
+                            if !scope.current(root) {
+                                return;
+                            }
+                            root.dispatch_action(open_action.clone(), cx)
                         });
                     }))
                     .child(hash[..7].to_owned());
                 let mut commands = div().flex().flex_wrap().gap_1().child(open).child(action);
                 if let Some(url) = d.github_url() {
                     let owner = self.owner.clone();
+                    let scope = self.target.clone();
                     commands = commands.child(
                         div()
                             .id("timeline-open-github")
@@ -4439,6 +4524,9 @@ impl gpui::Render for TimelineTooltip {
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.stop_propagation();
                                 let _ = owner.update(cx, |root, cx| {
+                                    if !scope.current(root) {
+                                        return;
+                                    }
                                     root.dispatch_action(
                                         GpuiAction::Timeline(
                                             crate::file_timeline::Action::OpenWeb(url.clone()),

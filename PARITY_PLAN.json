@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "418f5d2",
+  "last_verified_rust_commit": "1c2f007",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-98-298064",
     "area": "Résumé et fichiers de comparaison de branche",
-    "status": "Métadonnées et statistiques de survol validées en local et sur SSH authentifié isolé (13 tests ciblés). Clippy strict validé. Carte Timeline interactive, actions et synchronisation du survol restent ouvertes."
+    "status": "Carte interactive GPUI validée par interactions natives ; 25 tests ciblés passent, dont SSH authentifié et régressions Timeline. Clippy strict validé. Compatibility et comparaison visuelle/comportementale restent ouvertes."
   },
   "reports": [
     {
@@ -889,6 +889,13 @@
       "completed": "Added on-demand, per-project commit hover metadata through the serialized local/SSH history worker. Full author/email, timestamp, message and Git show change counts are parsed and cached; old project replies are dropped. Both renderers consume this metadata foundation.",
       "validation": "13 focused tests pass: six worker cases, project-switch cache invalidation, native keyboard/pointer navigation, authenticated isolated SSH metadata/statistics, three real-Git local cases, and Compatibility controls. Three report-accounting tests, formatting and diff checks pass. Strict all-target/all-feature Clippy passes.",
       "remaining": "Interactive Timeline-style card, GitHub link, live tooltip refresh, relative/local dates, copy/open actions and exact hover timing remain open. No complete history parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b687 (this publication)",
+      "completed": "Native history reuses the interactive Timeline hover renderer with live metadata updates, scoped copy/open actions, relative/local date formatting and sanitized GitHub links. Opening a history commit selects and expands it idempotently.",
+      "validation": "25 focused tests pass: the new native history hover interaction, 17 Timeline regressions, six history worker tests and authenticated isolated SSH metadata/GitHub-origin validation. Strict all-target/all-feature Clippy, formatting, diff checks and three report-accounting tests pass.",
+      "remaining": "Compatibility interactive hover, exact reference timing/positioning and matched visual acceptance remain open. No complete history parity claim."
     }
   ],
   "domains": [

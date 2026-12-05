@@ -44,6 +44,7 @@ pub enum SidePanelsAction {
     CopyText(String),
     RefreshCommits,
     LoadCommitInfo(String),
+    SelectHistoryCommit(String),
     ToggleExpandCommit(String),
     OpenCommitDiff {
         commit_hash: String,

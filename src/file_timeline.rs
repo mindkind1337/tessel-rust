@@ -597,35 +597,7 @@ impl Stats {
     }
 }
 fn github_repository(remote: &str) -> Option<String> {
-    let remote = remote.trim();
-    let path = if let Some(path) = remote.strip_prefix("git@github.com:") {
-        path.to_owned()
-    } else {
-        let url = url::Url::parse(remote).ok()?;
-        if !matches!(url.scheme(), "https" | "http" | "ssh" | "git")
-            || !url
-                .host_str()
-                .is_some_and(|host| host.eq_ignore_ascii_case("github.com"))
-            || url.query().is_some()
-            || url.fragment().is_some()
-        {
-            return None;
-        }
-        url.path().strip_prefix('/')?.to_owned()
-    };
-    let path = path.trim_end_matches('/');
-    let path = path.strip_suffix(".git").unwrap_or(path);
-    let (owner, repo) = path.split_once('/')?;
-    if ![owner, repo].iter().all(|p| {
-        !p.is_empty()
-            && *p != "."
-            && *p != ".."
-            && p.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-    }) {
-        return None;
-    }
-    Some(format!("https://github.com/{owner}/{repo}"))
+    crate::side_panels_model::commit_info::github_repository(remote)
 }
 
 impl Commit {
@@ -752,6 +724,38 @@ fn author_mailto(address: &str) -> Option<String> {
 }
 
 impl Details {
+    pub fn from_commit_info(
+        info: &crate::side_panels_model::commit_info::Info,
+        fr: bool,
+        now: i64,
+    ) -> Self {
+        let origin = Arc::new(std::sync::OnceLock::new());
+        let _ = origin.set(info.github_repo.clone());
+        let (_, stats) = tokio::sync::watch::channel(Some(Stats {
+            files: info.files as u64,
+            insertions: info.added,
+            deletions: info.removed,
+        }));
+        Self {
+            origin,
+            stats: Some(stats),
+            heading: format!(
+                ", {} ({})",
+                time_words(info.timestamp, now, fr, true),
+                crate::regional_date::long_local(info.timestamp.saturating_mul(1000), fr)
+                    .unwrap_or_default()
+            ),
+            author: Some((info.author.clone(), author_mailto(&info.email))),
+            text: info.message.clone(),
+            hash: Some(info.hash.clone()),
+            avatar: Some(Avatar::for_author(if info.email.is_empty() {
+                &info.author
+            } else {
+                &info.email
+            })),
+        }
+    }
+
     pub fn repository_url(&self) -> Option<&str> {
         self.origin.get()?.as_deref()
     }

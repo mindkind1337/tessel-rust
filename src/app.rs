@@ -15262,6 +15262,21 @@ impl Tessel {
                 self.side_panels_ui.commits_open = true;
                 self.refresh_scm_commits();
             }
+            SidePanelsAction::SelectHistoryCommit(hash) => {
+                self.sync_git_project();
+                if self
+                    .scm_commits_cache
+                    .visible_rows()
+                    .any(|row| row.node.hash == hash)
+                {
+                    self.scm_commits_cache.selected = Some(hash.clone());
+                    self.scm_commits_cache.focus_generation =
+                        self.scm_commits_cache.focus_generation.wrapping_add(1);
+                    if !self.side_panels_ui.expanded_commits.contains(&hash) {
+                        self.toggle_history_commit(hash);
+                    }
+                }
+            }
             SidePanelsAction::LoadCommitInfo(hash) => {
                 self.sync_git_project();
                 if self

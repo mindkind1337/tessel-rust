@@ -13,6 +13,7 @@ pub fn valid_hash(hash: &str) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Info {
     pub hash: String,
+    pub github_repo: Option<String>,
     pub author: String,
     pub email: String,
     pub timestamp: i64,
@@ -47,6 +48,7 @@ impl Info {
         Ok((
             Self {
                 hash: hash.into(),
+                github_repo: None,
                 author,
                 email,
                 timestamp,
@@ -144,6 +146,10 @@ pub fn load(root: &Path, hash: &str) -> Result<Info, String> {
     if !remainder.is_empty() {
         return Err("Unexpected commit metadata payload.".into());
     }
+    let mut info = info;
+    info.github_repo = run_git_safe(root, &["remote", "get-url", "origin"])
+        .ok()
+        .and_then(|url| github_repository(&url));
     info.with_numstat(&run_git_safe(
         root,
         &[
@@ -159,4 +165,36 @@ pub fn load(root: &Path, hash: &str) -> Result<Info, String> {
             "--",
         ],
     )?)
+}
+
+pub fn github_repository(remote: &str) -> Option<String> {
+    let remote = remote.trim();
+    let path = if let Some(path) = remote.strip_prefix("git@github.com:") {
+        path.to_owned()
+    } else {
+        let url = url::Url::parse(remote).ok()?;
+        if !matches!(url.scheme(), "https" | "http" | "ssh" | "git")
+            || !url
+                .host_str()
+                .is_some_and(|host| host.eq_ignore_ascii_case("github.com"))
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return None;
+        }
+        url.path().strip_prefix('/')?.to_owned()
+    };
+    let path = path.trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, repo) = path.split_once('/')?;
+    if ![owner, repo].iter().all(|p| {
+        !p.is_empty()
+            && *p != "."
+            && *p != ".."
+            && p.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    }) {
+        return None;
+    }
+    Some(format!("https://github.com/{owner}/{repo}"))
 }

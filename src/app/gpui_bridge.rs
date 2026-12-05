@@ -4280,6 +4280,21 @@ impl Tessel {
             .gpui_resize_count
     }
 
+    pub(crate) fn gpui_history_hover_info(
+        &self,
+        generation: u64,
+        hash: &str,
+    ) -> Option<&Option<Result<crate::side_panels_model::commit_info::Info, String>>> {
+        if self.scm_state.selection_generation() != generation
+            || !self.state.panels.right_open
+            || self.state.panels.right_tab != SideTab::Changes
+            || self.gpui_has_open_modal()
+        {
+            return None;
+        }
+        self.side_panels_ui.commit_infos.get(hash)
+    }
+
     pub(crate) fn gpui_scm_navigation_current(&mut self, generation: u64) -> bool {
         self.sync_git_project();
         self.state.panels.right_open

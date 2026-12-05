@@ -160,13 +160,17 @@ fn info_script(root: &str, hash: &str) -> Result<String, String> {
     }
     Ok(repo(root)?
         + &format!(
-            "git --no-pager show -s --no-show-signature --no-color '{}' {hash} -- || exit 2\nexec git --no-pager show --format= --numstat -z --no-show-signature --no-color --no-ext-diff --no-textconv {hash} --\n",
+            "git --no-pager show -s --no-show-signature --no-color '{}' {hash} -- || exit 2\ngit remote get-url origin 2>/dev/null || :\nprintf '\\0'\nexec git --no-pager show --format= --numstat -z --no-show-signature --no-color --no-ext-diff --no-textconv {hash} --\n",
             commit_info::FORMAT
         ))
 }
 fn info(raw: &str, hash: &str) -> Result<commit_info::Info, String> {
-    let (info, remainder) = commit_info::Info::parse(raw, hash)?;
-    info.with_numstat(remainder)
+    let (mut info, remainder) = commit_info::Info::parse(raw, hash)?;
+    let (origin, statistics) = remainder
+        .split_once('\0')
+        .ok_or("Missing commit origin framing.")?;
+    info.github_repo = commit_info::github_repository(origin);
+    info.with_numstat(statistics)
 }
 fn valid_path(path: &str) -> bool {
     !path.contains(['\0', '\u{fffd}']) && path.split('/').all(|p| !matches!(p, "" | "." | ".."))
@@ -445,9 +449,13 @@ mod tests {
         let hash = "a".repeat(40);
         let metadata =
             format!("{hash}\0Fixture\0fixture@example.invalid\x001700000000\0Subject\n\nBody\n\0");
-        let raw = format!("{metadata}2\t1\tfile\0");
+        let raw = format!("{metadata}https://token@github.com/fixture/repo.git\n\x002\t1\tfile\0");
         let details = info(&raw, &hash).unwrap();
         assert_eq!(details.timestamp, 1700000000);
+        assert_eq!(
+            details.github_repo.as_deref(),
+            Some("https://github.com/fixture/repo")
+        );
         assert_eq!((details.files, details.added, details.removed), (1, 2, 1));
         assert_eq!(details.message, "Subject\n\nBody");
         assert!(info(&raw, &"b".repeat(40)).is_err());
@@ -670,7 +678,13 @@ git merge -q --no-ff feature -m merge
             Reply::Info(info) => info,
             _ => panic!("Expected hover metadata"),
         };
+        run(&(repo(&root).unwrap()
+            + "git config remote.origin.url 'git@github.com:fixture/repo.git'\n"));
         let first_info = details(&first.node.hash);
+        assert_eq!(
+            first_info.github_repo.as_deref(),
+            Some("https://github.com/fixture/repo")
+        );
         assert_eq!(
             (first_info.files, first_info.added, first_info.removed),
             (2, 3, 0)

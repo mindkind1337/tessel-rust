@@ -426,3 +426,157 @@ fn history_keyboard_traversal_and_pointer_preview_pin(test: &mut gpui::TestAppCo
     })
     .unwrap();
 }
+
+#[gpui::test]
+fn history_hover_updates_in_place_copies_hash_and_opens_commit(test: &mut gpui::TestAppContext) {
+    let cx = &mut gpui::TestAppContext::build_with_text_system(
+        test.dispatcher.clone(),
+        None,
+        gpui_platform::current_platform(true).text_system(),
+    );
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("repo");
+    std::fs::create_dir(&project).unwrap();
+    let git = |args: &[&str]| crate::git::run(&project, args, None).unwrap();
+    git(&["init", "-b", "main"]);
+    git(&["config", "user.name", "Fixture"]);
+    git(&["config", "user.email", "fixture@example.invalid"]);
+    git(&["config", "core.hooksPath", "/nonexistent"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    git(&[
+        "remote",
+        "add",
+        "origin",
+        "https://secret@github.com/fixture/repo.git",
+    ]);
+    std::fs::write(project.join("file.txt"), "first\n").unwrap();
+    git(&["add", "file.txt"]);
+    git(&["commit", "-m", "Subject", "-m", "- details `code` #12"]);
+    let hash = git(&["rev-parse", "HEAD"]).trim().to_owned();
+    let row: &'static str = Box::leak(format!("scm-history-commit-{hash}").into_boxed_str());
+    let view = cx.add_window(|_, cx| {
+        let mut root = TesselGpuiRoot::new_in_dir(Some(temp.path().join("state")), false, cx);
+        root.app.synthetic_native_profiles(temp.path());
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(project.clone()));
+        root.app
+            .apply_gpui_action(GpuiAction::SelectSideTab(SideTab::Changes));
+        root.app.apply_gpui_action(GpuiAction::SidePanels(
+            crate::side_panels_ui::SidePanelsAction::RefreshCommits,
+        ));
+        root
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        let ready = view
+            .update(cx, |root, _, cx| {
+                if root.poll_backend(cx) {
+                    cx.notify();
+                }
+                root.app
+                    .gpui_snapshot(960., 640., 4.)
+                    .side_panels
+                    .commits
+                    .loaded
+            })
+            .unwrap();
+        if ready {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    cx.refresh().unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    let position = visual.debug_bounds(row).unwrap().center();
+    visual.simulate_mouse_move(position, None, Default::default());
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(550));
+    cx.run_until_parked();
+    cx.refresh().unwrap();
+    assert!(
+        gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("timeline-hover")
+            .is_some()
+    );
+    // Keep the pointer still: the same hover entity must update when its worker completes.
+    loop {
+        view.update(cx, |root, _, cx| {
+            if root.poll_backend(cx) {
+                cx.notify();
+            }
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.refresh().unwrap();
+        if gpui::VisualTestContext::from_window(view.into(), cx)
+            .debug_bounds("timeline-hover-stats")
+            .is_some()
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "hover did not update in place"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    assert!(visual.debug_bounds("timeline-email-author").is_some());
+    assert!(visual.debug_bounds("timeline-message-bullet").is_some());
+    assert!(visual.debug_bounds("timeline-inline-links").is_some());
+    assert!(visual.debug_bounds("timeline-open-github").is_some());
+    let copy = visual.debug_bounds("timeline-copy-hash").unwrap().center();
+    visual.simulate_mouse_move(copy, None, Default::default());
+    visual.simulate_click(copy, Default::default());
+    assert_eq!(
+        cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
+            .as_deref(),
+        Some(hash.as_str())
+    );
+    let mut visual = gpui::VisualTestContext::from_window(view.into(), cx);
+    let open = visual
+        .debug_bounds("timeline-open-commit")
+        .unwrap()
+        .center();
+    visual.simulate_mouse_move(open, None, Default::default());
+    visual.simulate_click(open, Default::default());
+    view.update(cx, |root, _, _| {
+        let sp = root.app.gpui_snapshot(960., 640., 4.).side_panels;
+        assert_eq!(sp.commits.selected.as_deref(), Some(hash.as_str()));
+        assert!(sp.expanded_commits.contains(&hash));
+        root.app.apply_gpui_action(GpuiAction::SidePanels(
+            crate::side_panels_ui::SidePanelsAction::SelectHistoryCommit(hash.clone()),
+        ));
+        assert!(
+            root.app
+                .gpui_snapshot(960., 640., 4.)
+                .side_panels
+                .expanded_commits
+                .contains(&hash)
+        );
+        assert_eq!(
+            sp.commit_infos[&hash]
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .github_repo
+                .as_deref(),
+            Some("https://github.com/fixture/repo")
+        );
+        let generation = sp.scm_generation;
+        let other = temp.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        root.app
+            .apply_gpui_action(GpuiAction::AddProjectPath(other));
+        assert!(!root.app.gpui_scm_navigation_current(generation));
+        assert!(
+            root.app
+                .gpui_history_hover_info(generation, &hash)
+                .is_none()
+        );
+    })
+    .unwrap();
+}
