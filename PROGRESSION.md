@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 306/361 (84.8 %) |
+| Cartes clôturées dans le tableau de Hopper | 307/363 (84.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Compatibility history uses a row-anchored interactive area with Vue entry/leave/reentry timing. Brief pointer passes do not request metadata. Row movement during the opening delay updates its anchor. Cache/context changes and closing history reset pending cards. Text labels are selectable.
+Shared synthetic Vue/Rust hover capture data and hidden-window Rust pointer capture with geometry reports. Refined card background, contrast, 20 px avatars, separators and comma-separated change totals in both renderers.
 
-37 distinct tests pass: 11 hover tests, 17 Timeline regressions and 14 history integration tests (five repeated cases across suites). The full-panel Compatibility case verifies deferred reads, row-relative geometry, hide/reentry, card persistence, live data and copy/open. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.
+26 distinct tests pass: 11 hover tests and 17 Timeline tests, with two repeated cases. Strict all-target/all-feature Clippy passes. Rebuilt GPUI and Compatibility captures inspected: 8 px row gap preserved, card dimensions 404 x 193.5 and 500 x 165 logical pixels. Formatting, diff and three report tests pass.
 
 ## Travail ouvert
 
-55 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+56 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -73,6 +73,7 @@ Compatibility history uses a row-anchored interactive area with Vue entry/leave/
 | task-109-819103 | Compléter l’accès clavier des barres et boutons de mutation Git, aligner Compatibility et comparer les captures/focus Vue–Rust | En cours |
 | task-125-728076 | Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue | En cours |
 | task-132-651724 | Comparer et aligner le placement et la temporisation des survols Git avec la référence Vue | En cours |
+| task-139-642387 | Aligner la présentation des cartes de survol Git Rust sur la référence Vue | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |

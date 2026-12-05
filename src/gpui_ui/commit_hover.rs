@@ -27,8 +27,14 @@ pub(super) struct Hover {
     show: Option<Task<()>>,
     hide: Option<Task<()>>,
     hidden_at: Option<Instant>,
+    #[cfg(feature = "visual-test")]
+    geometry: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 impl Hover {
+    #[cfg(feature = "visual-test")]
+    pub fn captured_geometry(&self) -> Option<(Bounds<Pixels>, Bounds<Pixels>)> {
+        Some((self.visible.as_ref()?.anchor.get(), self.geometry.get()?))
+    }
     pub fn new(scope: u64) -> Self {
         Self {
             scope: Some(scope),
@@ -122,11 +128,15 @@ impl Render for Hover {
             }))
             .child(visible.view.clone())
             .into_any_element();
+        #[cfg(feature = "visual-test")]
+        let geometry = self.geometry.clone();
         canvas(
             move |_, window, cx| {
                 let mut card = card;
                 let size = card.layout_as_root(AvailableSpace::min_size(), window, cx);
                 let origin = position(anchor.get(), size, window.viewport_size());
+                #[cfg(feature = "visual-test")]
+                geometry.set(Some(Bounds::new(origin, size)));
                 window.defer_draw(card, origin, 100, None);
             },
             |_, _, _, _| {},

@@ -93,5 +93,13 @@
     "category": "remote branches",
     "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
   },
-  "hasMore": false
+  "hasMore": false,
+  "hover": {
+    "email": "fixture@example.invalid",
+    "message": "Preserve named references and a long commit subject for truncation\n\n- Preserve `code` and #12\n- Keep the original document",
+    "files": 2,
+    "added": 7,
+    "removed": 3,
+    "githubRepo": "https://github.com/fixture/repo"
+  }
 }

@@ -11,9 +11,15 @@ pub struct State {
     size: Vec2,
 }
 impl State {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "visual-test"))]
     pub fn geometry(&self) -> Option<(Rect, Rect)> {
         Some((self.visible.as_ref()?.1, self.card?))
+    }
+    #[cfg(feature = "visual-test")]
+    pub fn capture_ready(&self, viewport: Rect) -> bool {
+        self.geometry().is_some_and(|(row, card)| {
+            position(row, card.size(), viewport).distance(card.min) < 0.5
+        })
     }
     pub fn reset(&mut self) {
         *self = Self::default();
@@ -95,12 +101,17 @@ impl State {
             .sense(egui::Sense::hover())
             .show(ui.ctx(), |ui| {
                 egui::Frame::new()
-                    .fill(pal.surface)
-                    .stroke(egui::Stroke::new(1_f32, pal.border))
+                    .fill(pal.backdrop.gamma_multiply(0.9))
+                    .stroke(egui::Stroke::new(
+                        1_f32,
+                        pal.text_strong.gamma_multiply(0.14),
+                    ))
                     .corner_radius(6)
                     .inner_margin(egui::Margin::symmetric(12, 10))
                     .show(ui, |ui| {
-                        ui.set_max_width(480.);
+                        ui.set_max_width(474.);
+                        ui.visuals_mut().override_text_color = Some(pal.text_strong);
+                        ui.style_mut().override_font_id = Some(egui::FontId::proportional(12.5));
                         ui.style_mut().interaction.selectable_labels = true;
                         content(ui, key)
                     })

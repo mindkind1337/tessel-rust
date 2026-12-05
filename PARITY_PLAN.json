@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "a493c2f",
+  "last_verified_rust_commit": "994d65e",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -54,7 +54,7 @@
       "name": "First comparable visual/runtime acceptance report",
       "exit": "Synthetic matched captures for shell, settings, Files, terminal and browser; list all differences and remediation tasks.",
       "card": "task-13-672313",
-      "checkpoint": "Cible du 2 décembre manquée. Au 4 décembre, cinq écrans ont une comparaison à taille égale ; la validation de composition du navigateur et les écarts restent ouverts. Les survols Git ont des contrôles fonctionnels et une capture Vue instrumentée, mais pas encore une comparaison visuelle native complète."
+      "checkpoint": "Cible du 2 décembre manquée. Cinq écrans ont une comparaison à taille égale ; la composition du navigateur et les écarts restent ouverts. Les cartes de survol Git sont maintenant capturées dans les deux moteurs et comparées à Vue ; icônes, espacement et changements de taille restent ouverts."
     },
     {
       "id": "M5",
@@ -68,7 +68,7 @@
   "current_work": {
     "card": "task-132-651724",
     "area": "Comparaison visuelle des survols Git",
-    "status": "Ancrage et délais de l’historique portés dans GPUI et Compatibility. 37 tests distincts et Clippy strict passent sur le dernier lot. Captures comparées, changement de taille et style complet restent ouverts."
+    "status": "Captures synthetiques Vue, GPUI et Compatibility comparees. Fond, contraste, avatars et separateurs corriges ; 26 tests distincts et Clippy strict passent. Icones, espacement exact, ombre/flou et redimensionnement restent ouverts."
   },
   "reports": [
     {
@@ -923,7 +923,14 @@
       "build": "b691 (this publication)",
       "completed": "Compatibility history uses a row-anchored interactive area with Vue entry/leave/reentry timing. Brief pointer passes do not request metadata. Row movement during the opening delay updates its anchor. Cache/context changes and closing history reset pending cards. Text labels are selectable.",
       "validation": "37 distinct tests pass: 11 hover tests, 17 Timeline regressions and 14 history integration tests (five repeated cases across suites). The full-panel Compatibility case verifies deferred reads, row-relative geometry, hide/reentry, card persistence, live data and copy/open. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.",
-      "remaining": "Full card styling, pointer triangle, file Timeline placement/timing and matching native visual acceptance remain open. M4 is marked delayed because its December 2 acceptance target remains unmet. No full Git or global parity claim."
+      "remaining": "Full card styling, file Timeline placement/timing and matching native visual acceptance remain open. M4 is marked delayed because its December 2 acceptance target remains unmet. No full Git or global parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b692 (this publication)",
+      "completed": "Shared synthetic Vue/Rust hover capture data and hidden-window Rust pointer capture with geometry reports. Refined card background, contrast, 20 px avatars, separators and comma-separated change totals in both renderers.",
+      "validation": "26 distinct tests pass: 11 hover tests and 17 Timeline tests, with two repeated cases. Strict all-target/all-feature Clippy passes. Rebuilt GPUI and Compatibility captures inspected: 8 px row gap preserved, card dimensions 404 x 193.5 and 500 x 165 logical pixels. Formatting, diff and three report tests pass.",
+      "remaining": "Command icons, exact spacing/wrapping, shadow/blur, dynamic resize and file Timeline placement remain open. The reference explicitly hides the pointer triangle. No full Git or global parity claim."
     }
   ],
   "domains": [

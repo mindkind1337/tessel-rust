@@ -19,6 +19,8 @@ mod file_icons;
 mod guest_comparison_view;
 mod guest_document_input;
 mod guest_history_graph;
+#[cfg(feature = "visual-test")]
+mod history_capture;
 pub mod icons;
 mod image_menu;
 mod issues_menu;
@@ -2516,29 +2518,12 @@ pub fn run_gpui_app(maximized: bool) -> Result<(), String> {
                 Ok(handle) => {
                     #[cfg(feature = "visual-test")]
                     if let Some(path) = capture_path {
-                        cx.defer(move |cx| {
-                            let window_handle: gpui::AnyWindowHandle = handle.into();
-                            let result = window_handle
-                                .update(cx, |_, window, cx| {
-                                    window.draw(cx).clear(cx);
-                                    let saved = window.render_to_image().and_then(|image| {
-                                        image.save(path)?;
-                                        Ok(())
-                                    });
-                                    // Release the platform IME handler while the app is still alive.
-                                    window.blur(cx);
-                                    window.draw(cx).clear(cx);
-                                    window.remove_window();
-                                    saved
-                                })
-                                .and_then(|result| result);
-                            if let Err(error) = result
-                                && let Ok(mut slot) = open_error_slot.lock()
-                            {
-                                *slot = Some(format!("GPUI capture failed: {error}"));
-                            }
-                            cx.quit();
-                        });
+                        history_capture::capture(
+                            handle.into(),
+                            path.into(),
+                            open_error_slot.clone(),
+                            cx,
+                        );
                         return;
                     }
                     let _ = handle;

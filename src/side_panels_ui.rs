@@ -112,6 +112,8 @@ pub struct SidePanelsUiState {
     // SCM Commit History
     pub commits_open: bool,
     pub history_hover: history_hover::State,
+    #[cfg(feature = "visual-test")]
+    pub history_first_row: Option<egui::Rect>,
     pub history_height: crate::side_panels_model::HistoryHeight,
     history_drag_start: Option<(f32, f32)>,
     pub focus_generation: u64,
@@ -1139,6 +1141,10 @@ pub fn show_scm_history_section(
         return out;
     }
 
+    #[cfg(feature = "visual-test")]
+    {
+        state.history_first_row = None;
+    }
     let mut candidate = None;
     let mut anchor = None;
     egui::ScrollArea::vertical()
@@ -1331,6 +1337,10 @@ pub fn show_scm_history_section(
                         }
                     }
                 });
+                #[cfg(feature = "visual-test")]
+                if state.history_first_row.is_none() {
+                    state.history_first_row = Some(row_response.response.rect);
+                }
                 if state.history_hover.key() == Some(row.node.hash.as_str()) {
                     anchor = Some(row_response.response.rect);
                 }

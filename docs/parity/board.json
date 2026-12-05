@@ -3,9 +3,9 @@
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
     "To do": 7,
-    "Doing": 31,
+    "Doing": 32,
     "Review": 17,
-    "Done": 306
+    "Done": 307
   },
   "open": [
     {
@@ -197,6 +197,11 @@
       "state": "Doing",
       "id": "task-132-651724",
       "title": "Comparer et aligner le placement et la temporisation des survols Git avec la référence Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-139-642387",
+      "title": "Aligner la présentation des cartes de survol Git Rust sur la référence Vue"
     },
     {
       "state": "Review",

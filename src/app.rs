@@ -1746,6 +1746,27 @@ impl Tessel {
         self.scm_commits_cache = crate::side_panels_model::CommitHistoryPage::from_probe(
             crate::side_panels_model::history_refs::build(&nodes, &context),
         );
+        if std::env::args().any(|a| a == "--history-hover-fixture") {
+            self.state.language = crate::i18n::Language::French;
+            crate::i18n::set_language(self.state.language);
+            let item = &fixture["items"][0];
+            let h = &fixture["hover"];
+            let hash = item["id"].as_str().unwrap().to_owned();
+            self.side_panels_ui.commit_infos.insert(
+                hash.clone(),
+                Some(Ok(crate::side_panels_model::commit_info::Info {
+                    hash,
+                    author: item["author"].as_str().unwrap().into(),
+                    email: h["email"].as_str().unwrap().into(),
+                    timestamp: item["timestamp"].as_i64().unwrap(),
+                    message: h["message"].as_str().unwrap().into(),
+                    files: h["files"].as_u64().unwrap() as usize,
+                    added: h["added"].as_u64().unwrap(),
+                    removed: h["removed"].as_u64().unwrap(),
+                    github_repo: Some(h["githubRepo"].as_str().unwrap().into()),
+                })),
+            );
+        }
     }
     #[cfg(feature = "visual-test")]
     fn install_visual_terminal(&mut self, terminal: Terminal) {
@@ -16300,6 +16321,13 @@ impl eframe::App for Tessel {
             input.modifiers = egui::Modifiers::NONE;
             input.dropped_files.clear();
             input.hovered_files.clear();
+            if std::env::args().any(|a| a == "--history-hover-fixture")
+                && let Some(anchor) = self.side_panels_ui.history_first_row
+            {
+                input
+                    .events
+                    .push(egui::Event::PointerMoved(anchor.center()));
+            }
         }
     }
 
@@ -16314,7 +16342,15 @@ impl eframe::App for Tessel {
         if let Ok(path) = std::env::var("TESSEL_SETTLED_SCREENSHOT") {
             self.visual_frames += 1;
             if self.visual_frames == 6 {
-                if std::env::args().any(|arg| arg == "--floating-fixture")
+                if std::env::args().any(|a| a == "--history-hover-fixture")
+                    && !self
+                        .side_panels_ui
+                        .history_hover
+                        .capture_ready(ctx.viewport_rect())
+                {
+                    self.visual_frames -= 1;
+                    ctx.request_repaint_after(std::time::Duration::from_millis(25));
+                } else if std::env::args().any(|arg| arg == "--floating-fixture")
                     && !self.floating.capture_ready()
                 {
                     self.visual_frames -= 1;
@@ -16333,6 +16369,19 @@ impl eframe::App for Tessel {
                         image::ColorType::Rgba8,
                     ) {
                         self.error = e.to_string();
+                    }
+                    if std::env::args().any(|a| a == "--history-hover-fixture")
+                        && let Some((row, card)) = self.side_panels_ui.history_hover.geometry()
+                    {
+                        let report = serde_json::json!({"scale":ctx.pixels_per_point(),
+                            "row":[row.min.x,row.min.y,row.width(),row.height()],
+                            "card":[card.min.x,card.min.y,card.width(),card.height()]});
+                        if let Err(error) = std::fs::write(
+                            Path::new(&path).with_extension("json"),
+                            report.to_string(),
+                        ) {
+                            self.error = error.to_string();
+                        }
                     }
                     self.finish_exit(ctx);
                 }
@@ -18577,7 +18626,7 @@ mod tests {
         assert!(
             labels
                 .iter()
-                .any(|(text, _)| text == "2 files changed" || text == "2 fichiers modifiés")
+                .any(|(text, _)| text == "2 files changed," || text == "2 fichiers modifiés,")
         );
         let (anchor, card) = app.side_panels_ui.history_hover.geometry().unwrap();
         assert!(

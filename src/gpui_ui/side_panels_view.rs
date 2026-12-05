@@ -4365,13 +4365,15 @@ impl gpui::Render for TimelineTooltip {
             .debug_selector(|| "timeline-hover".into())
             .flex()
             .flex_col()
-            .gap_1()
+            .gap(px(8.))
             .max_w(px(500.))
             .px(px(12.))
             .py(px(10.))
             .rounded(px(6.))
-            .bg(self.tokens.surface_3)
-            .text_color(self.tokens.text)
+            .bg(rgba_with_alpha(self.tokens.backdrop, 0.9))
+            .border_1()
+            .border_color(rgba_with_alpha(self.tokens.text_strong, 0.14))
+            .text_color(self.tokens.text_strong)
             .text_size(px(12.5))
             .line_height(px(18.75))
             .whitespace_normal();
@@ -4385,16 +4387,18 @@ impl gpui::Render for TimelineTooltip {
                     .flex_none()
                     .flex()
                     .flex_col()
-                    .p(px(2.))
+                    .p(px(5. / 3.))
+                    .rounded(px(3.))
+                    .overflow_hidden()
                     .bg(gpui::rgb(0xf0f0f0));
                 let color = rgb_tuple((icon.rgb[0], icon.rgb[1], icon.rgb[2]));
                 for row in icon.cells.as_chunks::<5>().0 {
-                    grid = grid.child(
-                        div().flex().children(
-                            row.iter()
-                                .map(|on| div().size(px(4.)).when(*on, |cell| cell.bg(color))),
-                        ),
-                    );
+                    grid =
+                        grid.child(div().flex().children(
+                            row.iter().map(|on| {
+                                div().size(px(10. / 3.)).when(*on, |cell| cell.bg(color))
+                            }),
+                        ));
                 }
                 head = head.child(grid);
             }
@@ -4441,7 +4445,7 @@ impl gpui::Render for TimelineTooltip {
                     let start = label.len();
                     label.push_str(part.text);
                     let mut run = window.text_style().to_run(part.text.len());
-                    run.color = gpui::rgb_to_hsla(self.tokens.text);
+                    run.color = gpui::rgb_to_hsla(self.tokens.text_strong);
                     if let Some(action) = part.action {
                         ranges.push(start..label.len());
                         actions.push(action);
@@ -4490,16 +4494,33 @@ impl gpui::Render for TimelineTooltip {
                     text
                 });
             }
+            let separator = || {
+                div()
+                    .h(px(1.))
+                    .mx(px(-12.))
+                    .bg(rgba_with_alpha(self.tokens.text_strong, 0.14))
+            };
             if let Some(stats) = d.stats.as_ref().and_then(|rx| *rx.borrow()) {
                 let (files, added, removed) = stats.labels(self.fr);
-                panel = panel.child(
+                panel = panel.child(separator()).child(
                     div()
                         .debug_selector(|| "timeline-hover-stats".into())
                         .flex()
                         .flex_wrap()
                         .gap_1()
-                        .child(files)
-                        .children(added.map(|s| div().text_color(self.tokens.ok_green).child(s)))
+                        .child(format!(
+                            "{files}{}",
+                            if added.is_some() || removed.is_some() {
+                                ","
+                            } else {
+                                ""
+                            }
+                        ))
+                        .children(added.map(|s| {
+                            div()
+                                .text_color(self.tokens.ok_green)
+                                .child(format!("{s}{}", if removed.is_some() { "," } else { "" }))
+                        }))
                         .children(removed.map(|s| div().text_color(self.tokens.danger).child(s))),
                 );
             }
@@ -4577,7 +4598,7 @@ impl gpui::Render for TimelineTooltip {
                             }),
                     );
                 }
-                panel = panel.child(commands);
+                panel = panel.child(separator()).child(commands);
             }
         }
         panel

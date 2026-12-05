@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$Executable,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
-    [ValidateSet('gpui', 'compat', 'both')][string]$Renderer = 'both'
+    [ValidateSet('gpui', 'compat', 'both')][string]$Renderer = 'both',
+    [switch]$Hover
 )
 $ErrorActionPreference = 'Stop'
 $binaryPath = (Resolve-Path -LiteralPath $Executable).Path
@@ -18,6 +19,7 @@ try {
         $env:TESSEL_SETTLED_SCREENSHOT = if ($renderer -eq 'compat') { $png } else { $null }
         $data = Join-Path $runDirectory "$renderer-data"
         $arguments = @('--renderer', $renderer, '--history-fixture', '--data-dir', ('"' + $data + '"'))
+        if ($Hover) { $arguments += '--history-hover-fixture' }
         $process = Start-Process -FilePath $binaryPath -ArgumentList $arguments -WorkingDirectory $runDirectory -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $runDirectory "$renderer-stderr.txt") -RedirectStandardOutput (Join-Path $runDirectory "$renderer-stdout.txt")
         if (-not $process.WaitForExit(30000)) {
             $process.Kill()
@@ -25,6 +27,9 @@ try {
         }
         if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $png)) {
             throw "History capture failed. Inspect $runDirectory"
+        }
+        if ($Hover -and -not (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($png, 'json')))) {
+            throw "Hover geometry report missing. Inspect $runDirectory"
         }
         Write-Output $png
     }

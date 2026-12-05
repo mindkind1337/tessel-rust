@@ -892,18 +892,24 @@ pub enum DetailsAction {
 }
 pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Option<DetailsAction> {
     let mut action = None;
-    ui.set_max_width(480.);
+    ui.set_max_width(474.);
+    let pal = crate::theme::active(ui.ctx()).spec().ui;
+    ui.visuals_mut().override_text_color = Some(pal.text_strong);
     let github = details.github_url();
     let repo = details.origin.get().and_then(Option::as_deref);
     ui.horizontal(|ui| {
         if let Some(icon) = details.avatar {
             use eframe::egui::{Color32, Rect, Sense, vec2};
-            let (rect, _) = ui.allocate_exact_size(vec2(24., 24.), Sense::hover());
-            ui.painter().rect_filled(rect, 0., Color32::from_gray(240));
+            let (rect, _) = ui.allocate_exact_size(vec2(20., 20.), Sense::hover());
+            ui.painter().rect_filled(rect, 3., Color32::from_gray(240));
             for (i, _) in icon.cells.iter().enumerate().filter(|(_, on)| **on) {
-                let pos = rect.min + vec2(2. + (i % 5) as f32 * 4., 2. + (i / 5) as f32 * 4.);
+                let pos = rect.min
+                    + vec2(
+                        (5. + (i % 5) as f32 * 10.) / 3.,
+                        (5. + (i / 5) as f32 * 10.) / 3.,
+                    );
                 ui.painter().rect_filled(
-                    Rect::from_min_size(pos, vec2(4., 4.)),
+                    Rect::from_min_size(pos, vec2(10. / 3., 10. / 3.)),
                     0.,
                     Color32::from_rgb(icon.rgb[0], icon.rgb[1], icon.rgb[2]),
                 );
@@ -912,7 +918,11 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
         if let Some((author, target)) = details.author {
             if let Some(target) = target {
                 if ui
-                    .link(eframe::egui::RichText::new(author).strong())
+                    .link(
+                        eframe::egui::RichText::new(author)
+                            .strong()
+                            .color(pal.accent),
+                    )
                     .on_hover_text(&target)
                     .clicked()
                 {
@@ -945,11 +955,22 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
     }
     if let Some(rx) = details.stats {
         if let Some(stats) = *rx.borrow() {
+            ui.separator();
             let (files, added, removed) = stats.labels(fr);
             ui.horizontal_wrapped(|ui| {
-                ui.label(files);
+                ui.label(format!(
+                    "{files}{}",
+                    if added.is_some() || removed.is_some() {
+                        ","
+                    } else {
+                        ""
+                    }
+                ));
                 if let Some(s) = added {
-                    ui.colored_label(crate::theme_palettes::WARP_OK_GREEN, s);
+                    ui.colored_label(
+                        crate::theme_palettes::WARP_OK_GREEN,
+                        format!("{s}{}", if removed.is_some() { "," } else { "" }),
+                    );
                 }
                 if let Some(s) = removed {
                     ui.colored_label(ui.visuals().error_fg_color, s);
@@ -961,6 +982,7 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
         }
     }
     if let Some(hash) = details.hash {
+        ui.separator();
         ui.horizontal_wrapped(|ui| {
             if ui
                 .link(&hash[..7])

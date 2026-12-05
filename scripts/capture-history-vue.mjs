@@ -18,8 +18,8 @@ const fixture = JSON.parse(await fs.readFile(new URL('../tests/fixtures/history_
 // Rust's fixture stores Unix seconds; Vue's scmHistory API returns milliseconds.
 for (const item of fixture.items) item.timestamp *= 1000;
 if (captureHover) {
- fixture.items[0].authorEmail = 'fixture@example.invalid';
- fixture.items[0].message += '\n\n- Preserve `code` and #12\n- Keep the original document';
+ fixture.items[0].authorEmail = fixture.hover.email;
+ fixture.items[0].message = fixture.hover.message;
 }
 await fs.writeFile(path.join(run, 'index.html'), '<html><body><div id="app"></div><script type="module" src="/main.js"></script></body></html>');
 await fs.writeFile(path.join(run, 'main.js'), `
@@ -29,7 +29,7 @@ import {setUiLanguage} from '/@fs/${source}/i18n/index.js';
 await setUiLanguage('fr');
 import '/@fs/${source}/style.css';
 import '/@fs/${source}/sourceControl.css';
-window.shellApi={scm:{history:async()=>(${JSON.stringify(fixture)}),commitFiles:async()=>({ok:true,entries:[]}),commitInfo:async()=>({ok:true,stats:{files:2,insertions:7,deletions:3},webUrl:'https://github.com/fixture/repo/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'})}};
+window.shellApi={scm:{history:async()=>(${JSON.stringify(fixture)}),commitFiles:async()=>({ok:true,entries:[]}),commitInfo:async()=>({ok:true,stats:${JSON.stringify({files:fixture.hover.files,insertions:fixture.hover.added,deletions:fixture.hover.removed})},webUrl:${JSON.stringify(fixture.hover.githubRepo+"/commit/"+fixture.items[0].id)}})}};
 document.body.style.cssText='margin:0;width:${width}px;height:800px';
 createApp({render:()=>h('div',{style:'margin-left:auto;width:330px;height:800px;display:flex;flex-direction:column;background:var(--surface)'},[h(History,{root:'/synthetic/history',base:'origin/stable'})])}).mount('#app');
 `);
