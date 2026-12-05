@@ -74,6 +74,9 @@ pub enum SidePanelsAction {
     CloseReviewModal,
 }
 
+#[path = "compat_history_hover.rs"]
+mod history_hover;
+
 #[derive(Default)]
 pub struct SidePanelsUiState {
     // Dashboard
@@ -108,6 +111,7 @@ pub struct SidePanelsUiState {
 
     // SCM Commit History
     pub commits_open: bool,
+    pub history_hover: history_hover::State,
     pub history_height: crate::side_panels_model::HistoryHeight,
     history_drag_start: Option<(f32, f32)>,
     pub focus_generation: u64,
@@ -1131,9 +1135,12 @@ pub fn show_scm_history_section(
     });
 
     if !state.commits_open {
+        state.history_hover.reset();
         return out;
     }
 
+    let mut candidate = None;
+    let mut anchor = None;
     egui::ScrollArea::vertical()
         .id_salt("scm_history_commits_scroll")
         .max_height(
@@ -1175,7 +1182,7 @@ pub fn show_scm_history_section(
             }
             for row in commits.visible_rows() {
                 let expanded = state.expanded_commits.contains(&row.node.hash);
-                ui.horizontal(|ui| {
+                let row_response = ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     if commits
                         .outside
@@ -1263,37 +1270,6 @@ pub fn show_scm_history_section(
                         subject_btn.scroll_to_me(None);
                         state.last_commit_reveal = commits.focus_generation;
                     }
-                    if subject_btn.hovered()
-                        && !state.commit_infos.contains_key(&row.node.hash)
-                        && out.is_none()
-                    {
-                        out = Some(SidePanelsAction::LoadCommitInfo(row.node.hash.clone()));
-                    }
-                    let subject_btn = subject_btn.on_hover_ui(|ui| {
-                        match state.commit_infos.get(&row.node.hash) {
-                            Some(Some(Ok(info))) => {
-                                if let Some(action) = hover(ui, info) {
-                                    out = Some(action);
-                                }
-                            }
-                            Some(Some(Err(_))) => {
-                                ui.label(if french {
-                                    "Détails indisponibles. Actualisez l’historique pour réessayer."
-                                } else {
-                                    "Details unavailable. Refresh history to retry."
-                                });
-                            }
-                            _ => {
-                                ui.label(if french {
-                                    "Chargement…"
-                                } else {
-                                    "Loading…"
-                                });
-                                ui.ctx()
-                                    .request_repaint_after(std::time::Duration::from_millis(80));
-                            }
-                        }
-                    });
                     if subject_btn.clicked() {
                         out = Some(SidePanelsAction::ToggleExpandCommit(row.node.hash.clone()));
                     }
@@ -1355,6 +1331,17 @@ pub fn show_scm_history_section(
                         }
                     }
                 });
+                if state.history_hover.key() == Some(row.node.hash.as_str()) {
+                    anchor = Some(row_response.response.rect);
+                }
+                if row_response.response.contains_pointer()
+                    && !commits
+                        .outside
+                        .as_ref()
+                        .is_some_and(|r| r.node.hash == row.node.hash)
+                {
+                    candidate = Some((row.node.hash.clone(), row_response.response.rect));
+                }
 
                 if expanded {
                     if let Some(error) = state.commit_files_errors.get(&row.node.hash) {
@@ -1412,7 +1399,41 @@ pub fn show_scm_history_section(
             }
         });
 
-    out
+    if out.is_some() {
+        state.history_hover.dismiss(ui.input(|i| i.time));
+        return out;
+    }
+    let infos = &state.commit_infos;
+    let action = state
+        .history_hover
+        .show(ui, candidate, anchor, |ui, hash| match infos.get(hash) {
+            Some(Some(Ok(info))) => hover(ui, info),
+            Some(Some(Err(_))) => {
+                ui.label(if french {
+                    "Détails indisponibles. Actualisez l’historique pour réessayer."
+                } else {
+                    "Details unavailable. Refresh history to retry."
+                });
+                None
+            }
+            pending => {
+                ui.label(if french {
+                    "Chargement…"
+                } else {
+                    "Loading…"
+                });
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(80));
+                pending
+                    .is_none()
+                    .then(|| SidePanelsAction::LoadCommitInfo(hash.to_owned()))
+            }
+        })
+        .flatten();
+    if matches!(action, Some(SidePanelsAction::SelectHistoryCommit(_))) {
+        state.history_hover.dismiss(ui.input(|i| i.time));
+    }
+    action
 }
 
 // ============================================================================

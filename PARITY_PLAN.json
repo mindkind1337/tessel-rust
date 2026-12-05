@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "1665ae8",
+  "last_verified_rust_commit": "a493c2f",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -50,11 +50,11 @@
     {
       "id": "M4",
       "target": "2026-12-02",
-      "state": "doing",
+      "state": "delayed",
       "name": "First comparable visual/runtime acceptance report",
       "exit": "Synthetic matched captures for shell, settings, Files, terminal and browser; list all differences and remediation tasks.",
       "card": "task-13-672313",
-      "checkpoint": "Cinq écrans comparés à taille égale. Le navigateur combine la capture de la barre et celle de WebView2 à sa position mesurée. La validation de la composition à l’écran et le suivi des écarts restent ouverts."
+      "checkpoint": "Cible du 2 décembre manquée. Au 4 décembre, cinq écrans ont une comparaison à taille égale ; la validation de composition du navigateur et les écarts restent ouverts. Les survols Git ont des contrôles fonctionnels et une capture Vue instrumentée, mais pas encore une comparaison visuelle native complète."
     },
     {
       "id": "M5",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-132-651724",
-    "area": "Parité du survol des commits Git",
-    "status": "Historique natif : ancrage à la ligne et délais Vue validés, 23 tests distincts et Clippy strict passent. Compatibility et acceptation visuelle restent ouverts."
+    "area": "Comparaison visuelle des survols Git",
+    "status": "Ancrage et délais de l’historique portés dans GPUI et Compatibility. 37 tests distincts et Clippy strict passent sur le dernier lot. Captures comparées, changement de taille et style complet restent ouverts."
   },
   "reports": [
     {
@@ -917,6 +917,13 @@
       "completed": "Native project-history cards use a row-anchored overlay and Vue timing: 500 ms initial opening, 150 ms leave grace and 200 ms quick reentry. Moving between visible cards is immediate. Pending work and visible cards are invalidated with their SCM scope.",
       "validation": "23 distinct focused tests pass: eight hover tests and 17 Timeline regressions (two overlap). Coverage includes delayed activation, measured placement, leave/reentry, card persistence, live metadata, copy/open, quick row switching and pending-work cancellation. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.",
       "remaining": "Compatibility and file Timeline tooltip placement/timing, full styling, pointer triangle, selectable text and matching native runtime captures remain open. No full hover or Git parity claim."
+    },
+    {
+      "date": "2026-12-04",
+      "build": "b691 (this publication)",
+      "completed": "Compatibility history uses a row-anchored interactive area with Vue entry/leave/reentry timing. Brief pointer passes do not request metadata. Row movement during the opening delay updates its anchor. Cache/context changes and closing history reset pending cards. Text labels are selectable.",
+      "validation": "37 distinct tests pass: 11 hover tests, 17 Timeline regressions and 14 history integration tests (five repeated cases across suites). The full-panel Compatibility case verifies deferred reads, row-relative geometry, hide/reentry, card persistence, live data and copy/open. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.",
+      "remaining": "Full card styling, pointer triangle, file Timeline placement/timing and matching native visual acceptance remain open. M4 is marked delayed because its December 2 acceptance target remains unmet. No full Git or global parity claim."
     }
   ],
   "domains": [

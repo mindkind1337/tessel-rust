@@ -14185,6 +14185,7 @@ impl Tessel {
             self.side_panels_ui.expanded_commits.clear();
             self.side_panels_ui.commit_files_cache.clear();
             self.side_panels_ui.commit_infos.clear();
+            self.side_panels_ui.history_hover.reset();
             self.scm_panel.reset();
             self.pending_scm_discard = None;
             self.commit_in_flight = false;
@@ -14724,6 +14725,7 @@ impl Tessel {
         self.side_panels_ui.expanded_commits.clear();
         self.side_panels_ui.commit_files_cache.clear();
         self.side_panels_ui.commit_infos.clear();
+        self.side_panels_ui.history_hover.reset();
         self.side_panels_ui.commit_files_errors.clear();
         self.side_panels_ui.commit_files_loading.clear();
         if self.history_source().is_some() {
@@ -16302,6 +16304,12 @@ impl eframe::App for Tessel {
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        if !self.state.panels.right_open
+            || self.state.panels.right_tab != workspace::SideTab::Changes
+            || self.gpui_has_open_modal()
+        {
+            self.side_panels_ui.history_hover.reset();
+        }
         #[cfg(feature = "visual-test")]
         if let Ok(path) = std::env::var("TESSEL_SETTLED_SCREENSHOT") {
             self.visual_frames += 1;
@@ -18485,7 +18493,6 @@ mod tests {
         std::fs::create_dir(&project).unwrap();
         app.install_history_visual_fixture(&project);
         let hash = app.scm_commits_cache.rows.last().unwrap().node.hash.clone();
-        app.side_panels_ui.commit_infos.insert(hash.clone(), None);
         let ctx = egui::Context::default();
         ctx.style_mut(|style| {
             style.interaction.tooltip_delay = 0.;
@@ -18530,6 +18537,15 @@ mod tests {
         frame(&mut app, vec![]);
         let (labels, _) = frame(&mut app, vec![]);
         let subject = find(&labels, "Initial commit");
+        for _ in 0..2 {
+            frame(&mut app, vec![egui::Event::PointerMoved(subject)]);
+        }
+        assert!(
+            !app.side_panels_ui.commit_infos.contains_key(&hash),
+            "brief hover must not request Git metadata"
+        );
+        assert!(app.side_panels_ui.history_hover.key().is_none());
+        app.side_panels_ui.commit_infos.insert(hash.clone(), None);
         for _ in 0..4 {
             frame(&mut app, vec![egui::Event::PointerMoved(subject)]);
         }
@@ -18563,6 +18579,27 @@ mod tests {
                 .iter()
                 .any(|(text, _)| text == "2 files changed" || text == "2 fichiers modifiés")
         );
+        let (anchor, card) = app.side_panels_ui.history_hover.geometry().unwrap();
+        assert!(
+            (card.right() - (anchor.left() - 8.)).abs() < 1.,
+            "card must anchor beside the entire row: {anchor:?} {card:?}"
+        );
+        frame(
+            &mut app,
+            vec![egui::Event::PointerMoved(egui::pos2(0., 0.))],
+        );
+        frame(&mut app, vec![]);
+        assert!(app.side_panels_ui.history_hover.key().is_some());
+        frame(&mut app, vec![]);
+        assert!(app.side_panels_ui.history_hover.key().is_none());
+        frame(&mut app, vec![egui::Event::PointerMoved(subject)]);
+        assert_eq!(
+            app.side_panels_ui.history_hover.key(),
+            Some(hash.as_str()),
+            "quick reentry should be immediate"
+        );
+        frame(&mut app, vec![]);
+        let (labels, _) = frame(&mut app, vec![]);
         let copy = labels
             .iter()
             .find(|(text, _)| {
@@ -18589,6 +18626,9 @@ mod tests {
             ]
         };
         frame(&mut app, vec![egui::Event::PointerMoved(copy)]);
+        frame(&mut app, vec![]);
+        frame(&mut app, vec![]);
+        assert_eq!(app.side_panels_ui.history_hover.key(), Some(hash.as_str()));
         let (_, commands) = frame(&mut app, click(copy));
         assert!(
             commands

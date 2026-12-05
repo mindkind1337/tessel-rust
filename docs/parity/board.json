@@ -2,10 +2,10 @@
   "date": "2026-12-04",
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
-    "To do": 8,
+    "To do": 7,
     "Doing": 31,
     "Review": 17,
-    "Done": 305
+    "Done": 306
   },
   "open": [
     {
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "To do",
-      "id": "task-137-38002",
-      "title": "Aligner le survol Git Compatibility : ancrage à la ligne, délais 500/150/200 ms et lecture différée"
     },
     {
       "state": "Doing",

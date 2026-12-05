@@ -4,7 +4,7 @@ Suivi du 2026-12-04 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 305/361 (84.5 %) |
+| Cartes clôturées dans le tableau de Hopper | 306/361 (84.8 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -20,18 +20,18 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 | Establish project dashboard, source baseline and acceptance gates | 2026-11-28 | Terminé |
 | Finish structured SSH forms in GPUI and Compatibility | 2026-11-29 | En retard |
 | Audit the 20 domains into an exhaustive reference-scenario backlog | 2026-11-30 | En retard |
-| First comparable visual/runtime acceptance report | 2026-12-02 | En cours |
+| First comparable visual/runtime acceptance report | 2026-12-02 | En retard |
 | Close all parity gaps and deliver verified release | À estimer | À faire |
 
 ## Dernière livraison
 
-Native project-history cards use a row-anchored overlay and Vue timing: 500 ms initial opening, 150 ms leave grace and 200 ms quick reentry. Moving between visible cards is immediate. Pending work and visible cards are invalidated with their SCM scope.
+Compatibility history uses a row-anchored interactive area with Vue entry/leave/reentry timing. Brief pointer passes do not request metadata. Row movement during the opening delay updates its anchor. Cache/context changes and closing history reset pending cards. Text labels are selectable.
 
-23 distinct focused tests pass: eight hover tests and 17 Timeline regressions (two overlap). Coverage includes delayed activation, measured placement, leave/reentry, card persistence, live metadata, copy/open, quick row switching and pending-work cancellation. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.
+37 distinct tests pass: 11 hover tests, 17 Timeline regressions and 14 history integration tests (five repeated cases across suites). The full-panel Compatibility case verifies deferred reads, row-relative geometry, hide/reentry, card persistence, live data and copy/open. Strict all-target/all-feature Clippy, formatting, diff and report-accounting checks pass.
 
 ## Travail ouvert
 
-56 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+55 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,7 +42,6 @@ Native project-history cards use a row-anchored overlay and Vue timing: 500 ms i
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-137-38002 | Aligner le survol Git Compatibility : ancrage à la ligne, délais 500/150/200 ms et lecture différée | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
