@@ -2,8 +2,8 @@
   "date": "2026-12-11",
   "scope": "Cartes attribuées à Hopper sur le tableau Tessel ; les cartes terminées ne prouvent pas à elles seules la parité.",
   "counts": {
-    "To do": 8,
-    "Doing": 32,
+    "To do": 7,
+    "Doing": 33,
     "Review": 17,
     "Done": 312
   },
@@ -42,11 +42,6 @@
       "state": "To do",
       "id": "task-255-765278",
       "title": "Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux"
-    },
-    {
-      "state": "To do",
-      "id": "task-8-306115",
-      "title": "Aligner l’en-tête compact et le mode remplissage de la Timeline Compatibility sur Vue, puis capturer le rendu"
     },
     {
       "state": "Doing",
@@ -207,6 +202,11 @@
       "state": "Doing",
       "id": "task-139-642387",
       "title": "Aligner la présentation des cartes de survol Git Rust sur la référence Vue"
+    },
+    {
+      "state": "Doing",
+      "id": "task-8-306115",
+      "title": "Aligner l’en-tête compact et le mode remplissage de la Timeline Compatibility sur Vue, puis capturer le rendu"
     },
     {
       "state": "Review",

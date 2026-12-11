@@ -385,6 +385,8 @@ pub struct UiState {
     resize: Option<(f32, u16)>,
     #[cfg(test)]
     sash: Option<eframe::egui::Rect>,
+    #[cfg(test)]
+    header_controls: Option<[eframe::egui::Rect; 4]>,
 }
 impl UiState {
     pub fn reset(&mut self) {
@@ -934,9 +936,9 @@ pub enum DetailsAction {
     OpenCommit(String),
     Route(Action),
 }
-pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Option<DetailsAction> {
+fn codicon_font(ui: &mut eframe::egui::Ui) -> (eframe::egui::FontFamily, bool) {
     use eframe::egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
-    use eframe::egui::{FontData, FontFamily, FontId};
+    use eframe::egui::{FontData, FontFamily};
     let family = FontFamily::Name("tessel-codicon".into());
     let icons_ready = ui.fonts(|f| f.definitions().families.contains_key(&family));
     if !icons_ready {
@@ -950,6 +952,12 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
         ));
         ui.ctx().request_repaint();
     }
+    (family, icons_ready)
+}
+
+pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Option<DetailsAction> {
+    use eframe::egui::FontId;
+    let (family, icons_ready) = codicon_font(ui);
     let icon = |ui: &mut eframe::egui::Ui, glyph: char, label: Option<&str>, color| {
         use eframe::egui::{Align2, Sense, WidgetInfo, WidgetType, vec2};
         let (rect, response) = ui.allocate_exact_size(
@@ -1224,50 +1232,133 @@ pub fn compat(
 ) -> Option<Action> {
     state.sync(snap.scope.clone());
     let mut action = None;
+    use eframe::egui::{
+        self, Align, FontId, Layout, Rect, RichText, Sense, WidgetInfo, WidgetType,
+    };
+    let (family, icons_ready) = codicon_font(ui);
+    let (header, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.), Sense::hover());
+    let commands_width = if snap.shown { 72. } else { 0. };
+    let title_right = (header.left() + if fr { 116. } else { 94. })
+        .min((header.right() - commands_width).max(header.left()));
+    let title_rect = Rect::from_min_max(header.min, egui::pos2(title_right, header.bottom()));
+    let title = format!(
+        "{} {}",
+        if snap.shown { "▾" } else { "▸" },
+        if fr { "Chronologie" } else { "Timeline" }
+    );
     if ui
-        .selectable_label(snap.shown, if fr { "Chronologie" } else { "Timeline" })
+        .put(title_rect, egui::Button::new(title).frame(false).truncate())
         .clicked()
     {
         action = Some(Action::Toggle);
     }
     if !snap.shown {
+        state.reset();
         return action;
     }
-    ui.menu_button(
-        if fr {
-            "Filtrer la chronologie"
-        } else {
-            "Filter Timeline"
-        },
-        |ui| {
-            for source in [Source::Git, Source::Local] {
-                if ui
-                    .selectable_label(source.enabled(snap.sources), source.label(fr))
-                    .clicked()
-                {
-                    action = Some(Action::ToggleSource(source));
-                    ui.close();
-                }
-            }
-        },
-    );
-    if let Some(file) = &snap.file {
-        ui.horizontal(|ui| {
-            ui.label(snap.file_label(file, fr));
-            if ui
-                .selectable_label(snap.pinned, snap.pin_label(fr))
-                .clicked()
-            {
-                action = Some(Action::TogglePin(file.clone()));
-            }
-            if ui
-                .small_button(if fr { "Actualiser" } else { "Refresh" })
-                .clicked()
-            {
-                action = Some(Action::Refresh(file.clone(), false));
-            }
-        });
+    let button_rect = |offset: f32| {
+        Rect::from_min_size(
+            egui::pos2(header.right() - offset, header.top() + 3.),
+            egui::vec2(22., 22.),
+        )
+    };
+    let pin_rect = button_rect(70.);
+    let refresh_rect = button_rect(46.);
+    let filter_rect = button_rect(22.);
+    #[cfg(test)]
+    {
+        state.header_controls = Some([title_rect, pin_rect, refresh_rect, filter_rect]);
     }
+    let icon_text = |glyph: char| {
+        if icons_ready {
+            RichText::new(glyph.to_string()).font(FontId::new(16., family.clone()))
+        } else {
+            RichText::new(" ").size(16.)
+        }
+    };
+    if let Some(file) = &snap.file {
+        let label_rect = Rect::from_min_max(
+            egui::pos2(title_right, header.top()),
+            egui::pos2(pin_rect.left().max(title_right), header.bottom()),
+        );
+        if ui
+            .put(
+                label_rect,
+                egui::Label::new(snap.file_label(file, fr))
+                    .truncate()
+                    .sense(Sense::click()),
+            )
+            .on_hover_text(file.display().to_string())
+            .clicked()
+        {
+            action = Some(Action::Toggle);
+        }
+    }
+    let pin_label = snap.pin_label(fr);
+    let pin = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(pin_rect), |ui| {
+            ui.add_enabled(
+                snap.file.is_some(),
+                egui::Button::new(icon_text(if snap.pinned { '\u{eba0}' } else { '\u{eb2b}' }))
+                    .frame(false)
+                    .selected(snap.pinned)
+                    .min_size(pin_rect.size()),
+            )
+        })
+        .inner;
+    pin.widget_info(|| WidgetInfo::labeled(WidgetType::Button, snap.file.is_some(), pin_label));
+    if pin.on_hover_text(pin_label).clicked()
+        && let Some(file) = &snap.file
+    {
+        action = Some(Action::TogglePin(file.clone()));
+    }
+    let refresh_label = if fr { "Actualiser" } else { "Refresh" };
+    let refresh = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(refresh_rect), |ui| {
+            ui.add_enabled(
+                snap.file.is_some(),
+                egui::Button::new(icon_text('\u{eb37}'))
+                    .frame(false)
+                    .min_size(refresh_rect.size()),
+            )
+        })
+        .inner;
+    refresh.widget_info(|| {
+        WidgetInfo::labeled(WidgetType::Button, snap.file.is_some(), refresh_label)
+    });
+    if refresh.on_hover_text(refresh_label).clicked()
+        && let Some(file) = &snap.file
+    {
+        action = Some(Action::Refresh(file.clone(), false));
+    }
+    let filter_label = if fr {
+        "Filtrer la chronologie"
+    } else {
+        "Filter Timeline"
+    };
+    let filter = ui
+        .scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(filter_rect)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.menu_button(icon_text('\u{eaf1}'), |ui| {
+                    for source in [Source::Git, Source::Local] {
+                        if ui
+                            .selectable_label(source.enabled(snap.sources), source.label(fr))
+                            .clicked()
+                        {
+                            action = Some(Action::ToggleSource(source));
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+            },
+        )
+        .inner;
+    filter.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, filter_label));
+    filter.on_hover_text(filter_label);
     if let Some(status) = snap.status(fr) {
         ui.label(status);
     }
@@ -1342,6 +1433,100 @@ pub fn compat(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn file_timeline_compact_header_routes_controls_without_toggling_section() {
+        use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2, Rect};
+        fn find(shape: &egui::Shape, text: &str) -> Option<Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.job.text == text => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| find(s, text)),
+                _ => None,
+            }
+        }
+        let ctx = egui::Context::default();
+        let mut state = UiState::default();
+        let file = PathBuf::from("very-long-file-name-that-must-not-displace-the-actions.txt");
+        let snap = Snapshot {
+            shown: true,
+            file: Some(file.clone()),
+            data: Some(Ok(Arc::new(History {
+                dirty: true,
+                ..Default::default()
+            }))),
+            ..Default::default()
+        };
+        let render = |state: &mut UiState, events| {
+            let mut action = None;
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900., 600.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::SidePanel::right("files")
+                        .exact_width(330.)
+                        .show(ctx, |ui| {
+                            action = compat(ui, &snap, false, state);
+                        });
+                },
+            );
+            (action, output)
+        };
+        render(&mut state, vec![]);
+        let (_, output) = render(&mut state, vec![]);
+        let controls = state.header_controls.unwrap();
+        for control in controls {
+            assert!((control.center().y - controls[0].center().y).abs() < 1.);
+        }
+        let row = output
+            .shapes
+            .iter()
+            .find_map(|s| find(&s.shape, "Uncommitted Changes"))
+            .unwrap();
+        assert!(
+            row.y - controls[0].top() < 60.,
+            "header must leave room for the history"
+        );
+        let click = |state: &mut UiState, pos| {
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            render(state, vec![Event::PointerMoved(pos), button(true)]);
+            render(state, vec![button(false)])
+        };
+        assert!(
+            matches!(click(&mut state, controls[1].center()).0, Some(Action::TogglePin(p)) if p == file)
+        );
+        assert!(
+            matches!(click(&mut state, controls[2].center()).0, Some(Action::Refresh(p, false)) if p == file)
+        );
+        let (action, _) = click(&mut state, controls[3].center());
+        assert!(
+            action.is_none(),
+            "opening the filter must not collapse Timeline"
+        );
+        let (_, output) = render(&mut state, vec![]);
+        let git = output
+            .shapes
+            .iter()
+            .find_map(|s| find(&s.shape, Source::Git.label(false)))
+            .unwrap();
+        assert!(matches!(
+            click(&mut state, git).0,
+            Some(Action::ToggleSource(Source::Git))
+        ));
+        assert!(matches!(
+            click(&mut state, controls[0].center()).0,
+            Some(Action::Toggle)
+        ));
+    }
+
     #[test]
     fn file_timeline_compat_resize_preserves_preference_and_commits_on_release() {
         use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2, Rect};

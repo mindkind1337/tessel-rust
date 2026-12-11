@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "61d3d43",
+  "last_verified_rust_commit": "48058dc",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-8-306115",
-    "area": "Dimensionnement Timeline Compatibility",
-    "status": "Hauteur réglable et persistée au relâchement; défilement adapté à la place disponible. 21 tests Timeline passent. En-tête compact et remplissage du panneau dossier replié restent ouverts."
+    "area": "En-tête Timeline Compatibility",
+    "status": "En-tête compact et boutons Codicon raccordés. 22 tests Timeline et 14 tests de survol passent (32 cas distincts). Remplissage et captures restent ouverts."
   },
   "reports": [
     {
@@ -966,6 +966,13 @@
       "completed": "Compatibility Timeline now uses its saved body height and a draggable divider instead of a fixed 160 px scrolling area. Resize persistence occurs on release; viewport constraints preserve the preferred height.",
       "validation": "21 Timeline tests pass, including pointer-driven resize, a single release save, restoring the preferred height and existing hover/copy/diff cases. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
       "remaining": "Compact header layout, folder-folded fill mode and matched visual validation remain open. The migration is not complete; milestone dates already marked delayed remain missed, with no verified final delivery estimate."
+    },
+    {
+      "date": "2026-12-11",
+      "build": "b698 (this publication)",
+      "completed": "Compatibility Timeline places its title, truncated filename and pin/refresh/filter commands in a compact single-row header with reference Codicons and localized accessible button names.",
+      "validation": "22 Timeline tests and 14 hover tests pass (32 distinct cases). A fresh-context test exposed an attempt to use the icon font before registration; the fix reserves blank command cells until the font is ready, and all affected tests now pass. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
+      "remaining": "Folder-folded fill mode and matched runtime captures remain open. No complete Timeline or global parity claim."
     }
   ],
   "domains": [

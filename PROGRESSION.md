@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-Compatibility Timeline now uses its saved body height and a draggable divider instead of a fixed 160 px scrolling area. Resize persistence occurs on release; viewport constraints preserve the preferred height.
+Compatibility Timeline places its title, truncated filename and pin/refresh/filter commands in a compact single-row header with reference Codicons and localized accessible button names.
 
-21 Timeline tests pass, including pointer-driven resize, a single release save, restoring the preferred height and existing hover/copy/diff cases. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
+22 Timeline tests and 14 hover tests pass (32 distinct cases). A fresh-context test exposed an attempt to use the icon font before registration; the fix reserves blank command cells until the font is ready, and all affected tests now pass. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
 
 ## Travail ouvert
 
@@ -42,7 +42,6 @@ Compatibility Timeline now uses its saved body height and a draggable divider in
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
-| task-8-306115 | Aligner l’en-tête compact et le mode remplissage de la Timeline Compatibility sur Vue, puis capturer le rendu | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |
@@ -75,6 +74,7 @@ Compatibility Timeline now uses its saved body height and a draggable divider in
 | task-125-728076 | Aligner les styles d’en-tête et les lignes Compatibility de l’historique (chevrons, texte aligné à gauche), puis porter le survol détaillé des commits Vue | En cours |
 | task-132-651724 | Comparer et aligner le placement et la temporisation des survols Git avec la référence Vue | En cours |
 | task-139-642387 | Aligner la présentation des cartes de survol Git Rust sur la référence Vue | En cours |
+| task-8-306115 | Aligner l’en-tête compact et le mode remplissage de la Timeline Compatibility sur Vue, puis capturer le rendu | En cours |
 | task-2-428976 | Compléter les aperçus PDF/images distants dans GPUI avec les mêmes octets originaux et contrôles de pages que la vue locale | En revue |
 | task-6-256737 | Raccorder les aperçus Office distants GPUI et leurs états chargement/erreur, avec rafraîchissement asynchrone | En revue |
 | task-8-268913 | Corriger les tableaux GPUI coupés silencieusement à 400 lignes et 32 colonnes : affichage virtualisé et défilement horizontal | En revue |
