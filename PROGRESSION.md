@@ -25,9 +25,9 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl√
 
 ## Derni√®re livraison
 
-Compatibility Timeline places its title, truncated filename and pin/refresh/filter commands in a compact single-row header with reference Codicons and localized accessible button names.
+Compatibility supports folding the project folder and filling its free room with the expanded Outline and Timeline sections while preserving saved pane heights.
 
-22 Timeline tests and 14 hover tests pass (32 distinct cases). A fresh-context test exposed an attempt to use the icon font before registration; the fix reserves blank command cells until the font is ready, and all affected tests now pass. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
+Passing suites: 26 Compatibility cases (one unrelated WebView2 HTML case ignored), 22 Timeline cases, 17 standalone explorer cases and 24 standalone panel cases. Counts are per suite and include repeated cases. The strengthened persistence test reads saved non-default heights, closes the profile owner before reopening, and checks the Outline chevron; the title-selection regression also passes. Final strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
 
 ## Travail ouvert
 

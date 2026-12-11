@@ -4,7 +4,7 @@
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "48058dc",
+  "last_verified_rust_commit": "18d7c09",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -67,8 +67,8 @@
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
     "card": "task-8-306115",
-    "area": "En-tête Timeline Compatibility",
-    "status": "En-tête compact et boutons Codicon raccordés. 22 tests Timeline et 14 tests de survol passent (32 cas distincts). Remplissage et captures restent ouverts."
+    "area": "Remplissage de l’explorateur Compatibility",
+    "status": "Repli, partage de place, clics du chevron/titre et vraie réouverture du profil validés. Hauteurs non standard conservées. Clippy strict toutes cibles valide; captures comparées ouvertes."
   },
   "reports": [
     {
@@ -973,6 +973,13 @@
       "completed": "Compatibility Timeline places its title, truncated filename and pin/refresh/filter commands in a compact single-row header with reference Codicons and localized accessible button names.",
       "validation": "22 Timeline tests and 14 hover tests pass (32 distinct cases). A fresh-context test exposed an attempt to use the icon font before registration; the fix reserves blank command cells until the font is ready, and all affected tests now pass. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
       "remaining": "Folder-folded fill mode and matched runtime captures remain open. No complete Timeline or global parity claim."
+    },
+    {
+      "date": "2026-12-11",
+      "build": "b699 (this publication)",
+      "completed": "Compatibility supports folding the project folder and filling its free room with the expanded Outline and Timeline sections while preserving saved pane heights.",
+      "validation": "Passing suites: 26 Compatibility cases (one unrelated WebView2 HTML case ignored), 22 Timeline cases, 17 standalone explorer cases and 24 standalone panel cases. Counts are per suite and include repeated cases. The strengthened persistence test reads saved non-default heights, closes the profile owner before reopening, and checks the Outline chevron; the title-selection regression also passes. Final strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
+      "remaining": "Matched visual captures and full explorer parity remain open. No global completion claim."
     }
   ],
   "domains": [

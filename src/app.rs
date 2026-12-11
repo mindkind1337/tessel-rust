@@ -6541,12 +6541,21 @@ impl Tessel {
             .map(|d| d.path.clone());
         let actions_enabled = self.file_actions_ready();
         let timeline = self.timeline_snapshot(true);
+        let outline_id = egui::Id::new("compat-files-outline-open");
+        let mut outline_open =
+            ui.data_mut(|d| d.get_persisted::<bool>(outline_id).unwrap_or(false));
+        let fill = !self.state.editor_prefs.explorer_folder_shown;
+        let expanded = usize::from(outline_open) + usize::from(timeline.shown);
+        let fill_body = (ui.available_height() - 84.).max(0.) / expanded.max(1) as f32;
+        let timeline_fill = fill.then_some(28. + if timeline.shown { fill_body } else { 0. });
+        let outline_fill = fill.then_some(28. + if outline_open { fill_body } else { 0. });
         let (timeline_action, resized) = crate::file_timeline::compat_panel(
             ui,
             &timeline,
             crate::i18n::is_french(),
             &mut self.timeline.ui,
             &mut self.state.editor_prefs.explorer_timeline_height,
+            timeline_fill,
         );
         if resized {
             self.save();
@@ -6559,16 +6568,41 @@ impl Tessel {
             }
         }
         let old_prefs = self.state.editor_prefs;
-        egui::TopBottomPanel::bottom("files-outline-section")
-            .resizable(false)
-            .show_inside(ui, |ui| {
-                egui::CollapsingHeader::new(if crate::i18n::is_french() {
-                    "Plan"
-                } else {
-                    "Outline"
-                })
-                .default_open(false)
-                .show(ui, |ui| {
+        let outline_panel = egui::TopBottomPanel::bottom("files-outline-section").resizable(false);
+        let outline_panel = if let Some(height) = outline_fill {
+            outline_panel.exact_height(height)
+        } else {
+            outline_panel
+        };
+        outline_panel.show_inside(ui, |ui| {
+            let title = if crate::i18n::is_french() {
+                "Plan"
+            } else {
+                "Outline"
+            };
+            let header = ui.horizontal(|ui| {
+                ui.label(if outline_open { "▾" } else { "▸" });
+                ui.label(title);
+            });
+            let response = ui.interact(
+                header.response.rect,
+                ui.make_persistent_id("outline-toggle"),
+                egui::Sense::click(),
+            );
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(
+                    egui::WidgetType::CollapsingHeader,
+                    ui.is_enabled(),
+                    outline_open,
+                    title,
+                )
+            });
+            if response.clicked() {
+                outline_open = !outline_open;
+                ui.data_mut(|d| d.insert_persisted(outline_id, outline_open));
+            }
+            if outline_open {
+                ui.scope(|ui| {
                     ui.menu_button("⋯", |ui| {
                         let label = if crate::i18n::is_french() {
                             "Suivre le curseur"
@@ -6616,26 +6650,44 @@ impl Tessel {
                         });
                         return;
                     };
-                    crate::json_outline_panel::show(
-                        ui,
-                        doc,
-                        self.state.editor_prefs.outline_sort,
-                        self.state.editor_prefs.outline_follow_cursor,
-                        self.state.editor_prefs.outline_filter_on_type,
-                    );
+                    if fill {
+                        let height = ui.available_height();
+                        crate::json_outline_panel::show_sized(
+                            ui,
+                            doc,
+                            self.state.editor_prefs.outline_sort,
+                            self.state.editor_prefs.outline_follow_cursor,
+                            self.state.editor_prefs.outline_filter_on_type,
+                            height,
+                        );
+                    } else {
+                        crate::json_outline_panel::show(
+                            ui,
+                            doc,
+                            self.state.editor_prefs.outline_sort,
+                            self.state.editor_prefs.outline_follow_cursor,
+                            self.state.editor_prefs.outline_filter_on_type,
+                        );
+                    }
                 });
-            });
+            }
+        });
         if old_prefs != self.state.editor_prefs {
             self.save();
         }
         let can_insert = self.explorer_terminal_id().is_some();
+        let folder_shown = self.state.editor_prefs.explorer_folder_shown;
         let tree_action = self.explorer_tree.show(
             ui,
             root.as_deref(),
             active.as_deref(),
             actions_enabled,
             can_insert,
+            &mut self.state.editor_prefs.explorer_folder_shown,
         );
+        if folder_shown != self.state.editor_prefs.explorer_folder_shown {
+            self.save();
+        }
         let new_dotfiles = self.explorer_tree.show_dotfiles();
         let new_compact = self.explorer_tree.compact_folders();
         if self.state.editor_prefs.show_git_ignored != new_dotfiles
@@ -19902,6 +19954,116 @@ $lock.Dispose()
         );
         assert!(app.documents[0].tools.match_case);
         assert_eq!(app.documents[0].text, "alpha\nbeta ph");
+    }
+
+    #[test]
+    fn compatibility_explorer_folded_folder_shares_room_and_preserves_heights() {
+        fn find(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.text() == label => {
+                    Some(t.visual_bounding_rect().center())
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(|s| find(s, label)),
+                _ => None,
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("project");
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("fixture.json");
+        std::fs::write(&path, r#"{"first":1,"second":2}"#).unwrap();
+        let mut app = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        app.state.add_project(&root).unwrap();
+        app.documents = vec![Document::open(&root, &path).unwrap()];
+        app.active_document = 0;
+        app.view = View::Files;
+        app.state.editor_prefs.timeline_shown = true;
+        app.state.editor_prefs.explorer_timeline_height = 280;
+        app.state.editor_prefs.explorer_outline_height = 160;
+        let ctx = egui::Context::default();
+        ctx.style_mut(|s| s.animation_time = 0.);
+        let frame = |app: &mut Tessel, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1000., 800.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::SidePanel::right("files")
+                        .exact_width(330.)
+                        .show(ctx, |ui| app.explorer(ui));
+                },
+            )
+        };
+        let locate = |output: &egui::FullOutput, label| {
+            output
+                .shapes
+                .iter()
+                .find_map(|s| find(&s.shape, label))
+                .unwrap_or_else(|| panic!("missing {label}"))
+        };
+        let click = |app: &mut Tessel, pos| {
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            frame(app, vec![egui::Event::PointerMoved(pos), button(true)]);
+            frame(app, vec![button(false)]);
+            frame(app, vec![])
+        };
+        frame(&mut app, vec![]);
+        let output = frame(&mut app, vec![]);
+        let timeline = if crate::i18n::is_french() {
+            "▾ Chronologie"
+        } else {
+            "▾ Timeline"
+        };
+        let outline = if crate::i18n::is_french() {
+            "Plan"
+        } else {
+            "Outline"
+        };
+        let fixed_y = locate(&output, timeline).y;
+        let folder = locate(&output, "▾ project");
+        let output = click(&mut app, folder);
+        assert!(!app.state.editor_prefs.explorer_folder_shown);
+        assert!(app.error.is_empty(), "{}", app.error);
+        let folded: Workspace = serde_json::from_slice(
+            &std::fs::read(temp.path().join("state/workspace.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(!folded.editor_prefs.explorer_folder_shown);
+        assert_eq!(folded.editor_prefs.explorer_timeline_height, 280);
+        assert_eq!(folded.editor_prefs.explorer_outline_height, 160);
+        let fill_y = locate(&output, timeline).y;
+        assert!(
+            fill_y < fixed_y - 100.,
+            "Timeline should expand into the folded folder's room"
+        );
+        let output = click(&mut app, locate(&output, "▸"));
+        let shared_y = locate(&output, timeline).y;
+        assert!(
+            shared_y > fill_y + 100.,
+            "opening Outline must share the free room"
+        );
+        assert!(locate(&output, outline).y < shared_y);
+        let output = click(&mut app, locate(&output, "▸ project"));
+        assert!(app.state.editor_prefs.explorer_folder_shown);
+        assert!((locate(&output, timeline).y - fixed_y).abs() < 2.);
+        assert_eq!(app.state.editor_prefs.explorer_timeline_height, 280);
+        assert_eq!(app.state.editor_prefs.explorer_outline_height, 160);
+        assert!(app.error.is_empty(), "{}", app.error);
+        drop(app);
+        let restored = Tessel::new_for_gpui_in_dir(Some(temp.path().join("state")), false, || {});
+        assert!(restored.error.is_empty(), "{}", restored.error);
+        assert!(restored.state.editor_prefs.explorer_folder_shown);
+        assert_eq!(restored.state.editor_prefs.explorer_timeline_height, 280);
     }
 
     #[test]

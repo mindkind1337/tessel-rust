@@ -1109,6 +1109,7 @@ impl ExplorerTree {
         active: Option<&Path>,
         actions_enabled: bool,
         can_insert: bool,
+        shown: &mut bool,
     ) -> Option<TreeAction> {
         self.set_root(root);
         self.poll();
@@ -1141,7 +1142,15 @@ impl ExplorerTree {
         let new_target_dir = self.selected_target_dir(&root_path);
 
         ui.horizontal(|ui| {
-            ui.strong(root_title);
+            if ui
+                .selectable_label(
+                    *shown,
+                    format!("{} {root_title}", if *shown { "▾" } else { "▸" }),
+                )
+                .clicked()
+            {
+                *shown = !*shown;
+            }
             if self.is_loading() || self.content_search_task.is_some() {
                 ui.spinner();
             }
@@ -1186,6 +1195,11 @@ impl ExplorerTree {
                 }
             });
         });
+
+        if !*shown {
+            self.last_row_rects.clear();
+            return emitted;
+        }
 
         // `.explorer-tools`: filename filter + bounded project content search toggle
         ui.horizontal(|ui| {
@@ -2577,7 +2591,7 @@ mod native_filter_tests {
                 },
                 |cx| {
                     egui::CentralPanel::default().show(cx, |ui| {
-                        action = tree.show(ui, Some(dir.path()), None, true, false);
+                        action = tree.show(ui, Some(dir.path()), None, true, false, &mut true);
                     });
                 },
             );

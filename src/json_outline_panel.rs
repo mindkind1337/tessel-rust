@@ -233,6 +233,17 @@ struct Find {
 }
 
 pub fn show(ui: &mut egui::Ui, doc: &mut Document, sort: Sort, follow: bool, filter: bool) {
+    show_sized(ui, doc, sort, follow, filter, 160.);
+}
+
+pub fn show_sized(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    sort: Sort,
+    follow: bool,
+    filter: bool,
+    height: f32,
+) {
     let id = ui.id().with("json-outline-cache");
     let cache = ui.data(|data| data.get_temp::<Cache>(id));
     let mut cache = Cache::current(cache, doc, sort);
@@ -370,7 +381,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Document, sort: Sort, follow: bool, fil
         d.insert_temp(id, cache.clone());
     });
     egui::ScrollArea::vertical()
-        .max_height(160.0)
+        .max_height(height.max(0.))
         .show(ui, |ui| {
             draw(ui, &rows, doc, scroll || navigate || select_first, tree_id);
         });

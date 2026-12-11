@@ -1162,10 +1162,14 @@ pub fn compat_panel(
     fr: bool,
     state: &mut UiState,
     height: &mut u16,
+    fill_height: Option<f32>,
 ) -> (Option<Action>, bool) {
     use eframe::egui::{self, Sense};
     let max = (ui.available_height() - 150.).clamp(44., 2000.);
     let mut save = false;
+    if fill_height.is_some() {
+        state.resize = None;
+    }
     if let Some((start_y, start_height)) = state.resize {
         if let Some(pointer) = ui.input(|i| i.pointer.interact_pos()) {
             *height = (f32::from(start_height) + start_y - pointer.y)
@@ -1178,14 +1182,16 @@ pub fn compat_panel(
         }
     }
     let panel = egui::TopBottomPanel::bottom("files-timeline-section").resizable(false);
-    let panel = if snap.shown {
+    let panel = if let Some(height) = fill_height {
+        panel.exact_height(height.max(28.))
+    } else if snap.shown {
         panel.exact_height(f32::from((*height).clamp(44, 2000)).min(max) + 28.)
     } else {
         panel
     };
     let action = panel
         .show_inside(ui, |ui| {
-            if snap.shown {
+            if snap.shown && fill_height.is_none() {
                 let (rect, response) = ui.allocate_exact_size(
                     egui::vec2(ui.available_width(), 4.),
                     Sense::click_and_drag(),
@@ -1552,7 +1558,7 @@ mod tests {
                     egui::SidePanel::right("files")
                         .exact_width(300.)
                         .show(ctx, |ui| {
-                            save |= compat_panel(ui, &snap, false, state, height).1;
+                            save |= compat_panel(ui, &snap, false, state, height, None).1;
                         });
                 },
             );
