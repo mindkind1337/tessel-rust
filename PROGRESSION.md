@@ -1,10 +1,10 @@
 # Conversion de Tessel en Rust
 
-Suivi du 2026-12-04 · Début le 2 novembre 2026.
+Suivi du 2026-12-11 · Début le 2 novembre 2026.
 
 | Indicateur | Progression |
 |---|---|
-| Cartes clôturées dans le tableau de Hopper | 311/367 (84.7 %) |
+| Cartes clôturées dans le tableau de Hopper | 312/369 (84.6 %) |
 | Domaines avec un premier inventaire de scénarios | 20/20 (100 %) |
 | Parcours inventoriés avec parité vérifiée | 25/204 (12.3%) |
 | Écrans comparés à taille égale (Vue et GPUI) | 5/5 (100 %) |
@@ -25,13 +25,13 @@ Les cartes varient en taille et comprennent des travaux de suivi. Le taux de cl�
 
 ## Dernière livraison
 
-File Timeline uses independent row-anchored hover controllers in GPUI and Compatibility. Project/file/revision identity invalidates delayed or visible cards and guards native card actions. Entry, leave grace and quick reentry follow the reference timings.
+Compatibility Timeline now uses its saved body height and a draggable divider instead of a fixed 160 px scrolling area. Resize persistence occurs on release; viewport constraints preserve the preferred height.
 
-20 Timeline tests and 14 hover tests pass, including real native copy/open controls, 8 px row anchoring, delayed opening and stale identity rejection. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting tests pass. The two suites overlap in four tests (30 distinct tests). No new static capture is claimed for this behavioral batch.
+21 Timeline tests pass, including pointer-driven resize, a single release save, restoring the preferred height and existing hover/copy/diff cases. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.
 
 ## Travail ouvert
 
-56 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
+57 cartes ouvertes au relevé. La colonne indique la dernière étape enregistrée. Les cartes sans sous-étapes mesurées gardent leur état qualitatif.
 
 | Carte | Tâche | Progression |
 |---|---|---|
@@ -42,6 +42,7 @@ File Timeline uses independent row-anchored hover controllers in GPUI and Compat
 | task-25-653849 | Isoler les fixtures Live Share parallèles des quotas globaux de mutations | À faire |
 | task-145-123205 | Parité du navigateur latéral : raccorder les commandes de capture et du coffre avec leurs états d’accès, puis comparer les rangées d’outils à Vue | À faire |
 | task-255-765278 | Aperçu Markdown SSH et Live Share : charger les images relatives depuis le projet distant et vérifier l’isolation des fichiers locaux | À faire |
+| task-8-306115 | Aligner l’en-tête compact et le mode remplissage de la Timeline Compatibility sur Vue, puis capturer le rendu | À faire |
 | task-2-534720 | Terminer le travail Rust de Franklin : vérifier les raccordements réels et corriger les écarts SSH et sécurité avec tests | En cours |
 | task-3-586889 | Afficher les dates et l’affectation des cartes dans GPUI et Compatibility, avec contrôles natifs et tests | En cours |
 | task-8-15747 | Relire et intégrer les dialogues de Franklin : bornes réseau, coffre Linear et raccordements UI | En cours |

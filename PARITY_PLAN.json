@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "updated": "2026-12-04",
+  "updated": "2026-12-11",
   "started": "2026-11-02",
   "objective": "100% native Rust clone of Tessel: same appearance, workflows and behavior. No Electron/Vue application wrapper.",
   "reference_commit": "36f02babd0c4b948ec04caf279cc704101472418",
-  "last_verified_rust_commit": "42ca17f",
+  "last_verified_rust_commit": "61d3d43",
   "baseline_complete": false,
   "metric_rule": "No overall percentage before the reference scenario inventory is complete. Domain certification counts below are audit coverage, not percentage of code written. A passing unit suite or a commit does not certify a domain.",
   "scope_rule": "These 20 domains seed the inventory from MIGRATION.md; they are not an exhaustive feature denominator. Preserve all source features and add reference deltas explicitly.",
@@ -66,9 +66,9 @@
   ],
   "schedule_note": "Dates M2-M4 are provisional targets, not completion promises. Re-estimate at each checkpoint. Final delivery date remains unestimated until the scenario audit exposes remaining scope and dependencies.",
   "current_work": {
-    "card": "task-132-651724",
-    "area": "Parité des cartes Git et Timeline",
-    "status": "Timeline native et Compatibility raccordées aux cartes ancrées. Les actions périmées sont refusées après changement de projet, fichier ou révision. 20 tests Timeline et 14 tests de survol passent; Clippy strict toutes cibles et fonctionnalités valide."
+    "card": "task-8-306115",
+    "area": "Dimensionnement Timeline Compatibility",
+    "status": "Hauteur réglable et persistée au relâchement; défilement adapté à la place disponible. 21 tests Timeline passent. En-tête compact et remplissage du panneau dossier replié restent ouverts."
   },
   "reports": [
     {
@@ -959,6 +959,13 @@
       "completed": "File Timeline uses independent row-anchored hover controllers in GPUI and Compatibility. Project/file/revision identity invalidates delayed or visible cards and guards native card actions. Entry, leave grace and quick reentry follow the reference timings.",
       "validation": "20 Timeline tests and 14 hover tests pass, including real native copy/open controls, 8 px row anchoring, delayed opening and stale identity rejection. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting tests pass. The two suites overlap in four tests (30 distinct tests). No new static capture is claimed for this behavioral batch.",
       "remaining": "Full visual comparison, Compatibility backdrop blur/inset highlight, detailed wrapping and command-help runtime capture remain open. No full Git or global parity claim."
+    },
+    {
+      "date": "2026-12-11",
+      "build": "b697 (this publication)",
+      "completed": "Compatibility Timeline now uses its saved body height and a draggable divider instead of a fixed 160 px scrolling area. Resize persistence occurs on release; viewport constraints preserve the preferred height.",
+      "validation": "21 Timeline tests pass, including pointer-driven resize, a single release save, restoring the preferred height and existing hover/copy/diff cases. Strict all-target/all-feature Clippy, formatting, diff and three report-accounting checks pass.",
+      "remaining": "Compact header layout, folder-folded fill mode and matched visual validation remain open. The migration is not complete; milestone dates already marked delayed remain missed, with no verified final delivery estimate."
     }
   ],
   "domains": [

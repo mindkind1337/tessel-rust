@@ -382,6 +382,9 @@ pub enum Action {
 pub struct UiState {
     hover: crate::side_panels_ui::history_hover::State,
     scope: Option<Scope>,
+    resize: Option<(f32, u16)>,
+    #[cfg(test)]
+    sash: Option<eframe::egui::Rect>,
 }
 impl UiState {
     pub fn reset(&mut self) {
@@ -1143,6 +1146,76 @@ pub fn details_ui(ui: &mut eframe::egui::Ui, details: Details, fr: bool) -> Opti
     action
 }
 
+/// The saved height is the body height, as in Vue's usePaneResize.
+/// Viewport constraints affect presentation without overwriting that preference.
+pub fn compat_panel(
+    ui: &mut eframe::egui::Ui,
+    snap: &Snapshot,
+    fr: bool,
+    state: &mut UiState,
+    height: &mut u16,
+) -> (Option<Action>, bool) {
+    use eframe::egui::{self, Sense};
+    let max = (ui.available_height() - 150.).clamp(44., 2000.);
+    let mut save = false;
+    if let Some((start_y, start_height)) = state.resize {
+        if let Some(pointer) = ui.input(|i| i.pointer.interact_pos()) {
+            *height = (f32::from(start_height) + start_y - pointer.y)
+                .round()
+                .clamp(44., max) as u16;
+        }
+        if !ui.input(|i| i.pointer.primary_down()) || !snap.shown {
+            state.resize = None;
+            save = *height != start_height;
+        }
+    }
+    let panel = egui::TopBottomPanel::bottom("files-timeline-section").resizable(false);
+    let panel = if snap.shown {
+        panel.exact_height(f32::from((*height).clamp(44, 2000)).min(max) + 28.)
+    } else {
+        panel
+    };
+    let action = panel
+        .show_inside(ui, |ui| {
+            if snap.shown {
+                let (rect, response) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), 4.),
+                    Sense::click_and_drag(),
+                );
+                #[cfg(test)]
+                {
+                    state.sash = Some(rect);
+                }
+                let response = response.on_hover_cursor(egui::CursorIcon::ResizeVertical);
+                response.widget_info(|| {
+                    egui::WidgetInfo::slider(
+                        true,
+                        f64::from(*height),
+                        if fr {
+                            "Redimensionner la chronologie"
+                        } else {
+                            "Resize Timeline"
+                        },
+                    )
+                });
+                if response.drag_started() {
+                    state.resize = ui
+                        .input(|i| i.pointer.press_origin())
+                        .map(|p| (p.y, *height));
+                    state.hover.reset();
+                    ui.ctx().request_repaint();
+                }
+                ui.painter().line_segment(
+                    [rect.left_center(), rect.right_center()],
+                    ui.visuals().widgets.noninteractive.bg_stroke,
+                );
+            }
+            compat(ui, snap, fr, state)
+        })
+        .inner;
+    (action, save)
+}
+
 pub fn compat(
     ui: &mut eframe::egui::Ui,
     snap: &Snapshot,
@@ -1203,7 +1276,8 @@ pub fn compat(
         let mut anchor = None;
         eframe::egui::ScrollArea::vertical()
             .id_salt("timeline")
-            .max_height(160.)
+            .max_height(ui.available_height())
+            .auto_shrink([false, false])
             .show(ui, |ui| {
                 for row in history.rows(chrono::Utc::now().timestamp(), fr) {
                     let key = row.key().unwrap_or_else(|| "working".into());
@@ -1268,6 +1342,80 @@ pub fn compat(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn file_timeline_compat_resize_preserves_preference_and_commits_on_release() {
+        use eframe::egui::{self, Event, Modifiers, PointerButton, Pos2, Rect};
+        let ctx = egui::Context::default();
+        let mut state = UiState::default();
+        let snap = Snapshot {
+            shown: true,
+            ..Default::default()
+        };
+        let mut height = 220;
+        let render = |state: &mut UiState, height: &mut u16, screen_height, events| {
+            let mut save = false;
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(900., screen_height),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::SidePanel::right("files")
+                        .exact_width(300.)
+                        .show(ctx, |ui| {
+                            save |= compat_panel(ui, &snap, false, state, height).1;
+                        });
+                },
+            );
+            save
+        };
+        render(&mut state, &mut height, 700., vec![]);
+        let old = state.sash.unwrap().center();
+        let pointer = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        render(
+            &mut state,
+            &mut height,
+            700.,
+            vec![Event::PointerMoved(old), pointer(old, true)],
+        );
+        let moved = old - egui::vec2(0., 60.);
+        assert!(!render(
+            &mut state,
+            &mut height,
+            700.,
+            vec![Event::PointerMoved(moved)]
+        ));
+        assert!(!render(&mut state, &mut height, 700., vec![]));
+        assert_eq!(height, 280);
+        assert!(render(
+            &mut state,
+            &mut height,
+            700.,
+            vec![pointer(moved, false)]
+        ));
+        assert!(state.resize.is_none());
+        assert!(!render(&mut state, &mut height, 700., vec![]));
+        let resized = state.sash.unwrap().center();
+        assert!((old.y - resized.y - 60.).abs() < 1.);
+        render(&mut state, &mut height, 300., vec![]);
+        assert_eq!(
+            height, 280,
+            "a small viewport must not replace the saved preference"
+        );
+        state = UiState::default();
+        render(&mut state, &mut height, 700., vec![]);
+        assert!((state.sash.unwrap().center().y - resized.y).abs() < 1.);
+    }
+
     #[test]
     fn file_timeline_compat_hover_defers_anchors_and_invalidates_scope() {
         use eframe::egui::{self, Pos2, Rect};

@@ -6541,22 +6541,23 @@ impl Tessel {
             .map(|d| d.path.clone());
         let actions_enabled = self.file_actions_ready();
         let timeline = self.timeline_snapshot(true);
-        egui::TopBottomPanel::bottom("files-timeline-section")
-            .resizable(false)
-            .show_inside(ui, |ui| {
-                if let Some(action) = crate::file_timeline::compat(
-                    ui,
-                    &timeline,
-                    crate::i18n::is_french(),
-                    &mut self.timeline.ui,
-                ) {
-                    if let crate::file_timeline::Action::OpenWeb(url) = action {
-                        self.open_web_link(ui.ctx(), url);
-                    } else {
-                        self.timeline_action(action);
-                    }
-                }
-            });
+        let (timeline_action, resized) = crate::file_timeline::compat_panel(
+            ui,
+            &timeline,
+            crate::i18n::is_french(),
+            &mut self.timeline.ui,
+            &mut self.state.editor_prefs.explorer_timeline_height,
+        );
+        if resized {
+            self.save();
+        }
+        if let Some(action) = timeline_action {
+            if let crate::file_timeline::Action::OpenWeb(url) = action {
+                self.open_web_link(ui.ctx(), url);
+            } else {
+                self.timeline_action(action);
+            }
+        }
         let old_prefs = self.state.editor_prefs;
         egui::TopBottomPanel::bottom("files-outline-section")
             .resizable(false)
